@@ -149,7 +149,7 @@ The owner decides. Answers move to "Decided".
 - **Run** — one execution of the pipeline on the golden set or on a held-out set, with config and results recorded.
 - **Run registry** — where all runs are stored; the source of numbers for specs.
 - **Incomplete run** — a run that stopped at its budget before it asked every question of its question set; it is recorded, and it is neither compared with another run nor used as a baseline.
-- **Baseline** — the first full run of the end-to-end skeleton; the reference point for thresholds.
+- **Baseline** — the first complete run of the end-to-end skeleton on the golden set that passes its check and that the owner accepts; the reference point for thresholds.
 - **Judge** — an LLM that scores an answer against a rubric.
 - **Calibration** — comparing judge verdicts with human labels; it yields TPR (the share of correct answers the judge accepted) and TNR (the share of incorrect answers the judge rejected).
 - **Slice** — a thin end-to-end piece of functionality that can be accepted on its own.
