@@ -122,6 +122,7 @@ Cycle for one spec:
 - Changes reach `main` through one pull request per spec, squash-merged by the owner; titles follow Conventional Commits. The convention is in the constitution under "Development Workflow".
 - Out of scope: operating a service, claims beyond WixQA, training models, editing the dataset, a general-purpose framework. See the constitution, "Scope and Non-Goals".
 - Embedding model: OpenAI `text-embedding-3-small`.
+- Generation model for the baseline (owner's decision of 2026-11-29): OpenAI `gpt-6-luna`, the smallest model of the current family. `gpt-5-nano` was considered and set aside: OpenAI's deprecations page lists it for shutdown on 2026-12-11, after which a baseline made with it could not be repeated. Other generation models are compared with the baseline in an experiment of their own.
 - Vector store: PostgreSQL with the pgvector extension.
 - Python tooling: Python 3.14; uv manages the environment and the dependencies, and `uv.lock` is the lock file; tests run with pytest; CI runs on GitHub Actions.
 - Where the commands run (owner's decision of 2026-11-24): every command that needs the dataset host or the embedding provider runs on GitHub Actions, started by hand, with the provider key stored as a repository secret.
@@ -135,7 +136,6 @@ The owner decides. Answers move to "Decided".
 | # | Decision | Blocks spec |
 |---|---|---|
 | 1 | Hand labelling: how many questions of the golden set are hand-labelled | 4 |
-| 2 | Generation model for baseline | 3 |
 | 3 | Budget for one full evaluation run | 3 |
 | 4 | Judge model | 4 |
 | 5 | Application scope: API only, or also UI and deployment | 6 |
