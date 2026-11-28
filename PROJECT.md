@@ -38,7 +38,7 @@ Binding on every spec. The constitution gives the exact definitions; this sectio
 4. **A human label belongs to an answer.** A label stores the run identifier and the answer hash; calibration accepts only labels from its own run.
 5. **The judge is calibrated on every labelled run.** The report carries TPR and TNR; the judge checks groundedness against the context the generator saw.
 6. **One change, one run.** The run config sits next to the results; an experiment differs from baseline by one parameter.
-7. **Failures are separate categories.** An "I don't know" answer, an error, a timeout, and an exhausted call limit are counted apart from retrieval misses.
+7. **Failures are separate categories.** An "I don't know" answer, an error, a timeout, an exhausted call limit, and a question that was not asked because the run stopped at its budget are counted apart from retrieval misses.
 8. **Breakdowns.** Every metric is reported separately for single-article and multi-article questions.
 9. **Cost and latency are part of a run's result.**
 
@@ -88,7 +88,7 @@ Our seven additions, adopted by the owner on 2026-11-19:
 Notes for whoever wires these in:
 
 - Spec Kit keeps a spec technology-agnostic. The checks of addition 3 name commands, so they sit in their own section, apart from the user scenarios and success criteria.
-- Spec Kit offers presets, project-local template overrides, and extensions for changes like these. Additions 3, 5 and 7 are carried by project-local overrides in `.specify/templates/overrides/`: `spec-template.md` adds the "Acceptance Checks" and "Evidence" sections, and `tasks-template.md` makes tests required and first. Spec Kit reads an override in place of its own template, which stays unchanged. The constitution (version 1.2.0) states the rules of additions 1, 2, 5, 6 and 7. The experiment template of addition 4 is not implemented yet; its mechanism is chosen when it is implemented.
+- Spec Kit offers presets, project-local template overrides, and extensions for changes like these. Additions 3, 5 and 7 are carried by project-local overrides in `.specify/templates/overrides/`: `spec-template.md` adds the "Acceptance Checks" and "Evidence" sections, and `tasks-template.md` makes tests required and first. Spec Kit reads an override in place of its own template, which stays unchanged. The constitution (version 1.3.0) states the rules of additions 1, 2, 5, 6 and 7. The experiment template of addition 4 is not implemented yet; its mechanism is chosen when it is implemented.
 
 ## Roles and cycle
 
@@ -115,7 +115,7 @@ Cycle for one spec:
 - Approach: spec-driven development with GitHub Spec Kit, plus the seven additions listed under "Process".
 - Spec Kit version 1.4.2, initialised for Claude Code with shell scripts; its files live in `.specify/` and `.claude/skills/`.
 - Templates: the spec and tasks templates in `.specify/templates/overrides/` are this project's versions, made from the Spec Kit 1.4.2 templates. After a Spec Kit upgrade they are compared with the new stock templates.
-- Constitution: version 1.2.0, in `.specify/memory/constitution.md`. Version 1.0.0 was approved by the owner on 2026-11-23; the amendment of 2026-11-25 records the Python tooling; the amendment of 2026-11-27 adds the rules for held-out sets.
+- Constitution: version 1.3.0, in `.specify/memory/constitution.md`. Version 1.0.0 was approved by the owner on 2026-11-23; the amendment of 2026-11-25 records the Python tooling; the amendment of 2026-11-27 adds the rules for held-out sets; the amendment of 2026-11-29 adds the status `not_asked` and the incomplete run, and records the generation model of the baseline and the budget of a run.
 - Implementation language: Python.
 - Language of specs, README, and UI: English.
 - Source code: GitHub. Task tracking: a GitHub Project, one issue per spec; a spec's tasks stay in its `tasks.md`.
@@ -148,6 +148,7 @@ The owner decides. Answers move to "Decided".
 - **Held-out set** — a fixed list of questions kept apart from the golden set: used rarely, and never to choose a setting.
 - **Run** — one execution of the pipeline on the golden set or on a held-out set, with config and results recorded.
 - **Run registry** — where all runs are stored; the source of numbers for specs.
+- **Incomplete run** — a run that stopped at its budget before it asked every question of its question set; it is recorded, and it is neither compared with another run nor used as a baseline.
 - **Baseline** — the first full run of the end-to-end skeleton; the reference point for thresholds.
 - **Judge** — an LLM that scores an answer against a rubric.
 - **Calibration** — comparing judge verdicts with human labels; it yields TPR (the share of correct answers the judge accepted) and TNR (the share of incorrect answers the judge rejected).
