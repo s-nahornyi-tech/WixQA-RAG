@@ -675,3 +675,178 @@ def skeleton_registry(temporary_root: Path) -> SkeletonRegistryCopy:
     shutil.copytree(EXAMPLE_SETS, copy.sets_dir)
     shutil.copytree(EXAMPLE_RUNS_INVALID_003, copy.runs_dir)
     return copy
+
+
+# --- The run on the example of spec 3 (specs/003-end-to-end-skeleton, "Acceptance Checks") -----
+
+STAND_IN = REPOSITORY_ROOT / "tests" / "data" / "stand-in"
+EXAMPLE_CONFIGS = REPOSITORY_ROOT / "tests" / "data" / "configs"
+
+# Where the acceptance checks AC-002 to AC-013 and AC-023 of spec 3 write their run records:
+# `--runs-dir data/runs`, in the folder `data/` that Git ignores.
+MADE_RUNS = REPOSITORY_ROOT / "data" / "runs"
+
+# The schema of the index `harness` in the store (spec 1's data-model.md, "Index"), and the
+# place of its build record for a build with `--data-dir` (spec 1's contracts/cli.md).
+HARNESS_INDEX_SCHEMA = "idx_harness"
+HARNESS_BUILD_RECORD = REPOSITORY_ROOT / "data" / "indexes" / "harness"
+
+
+@dataclass(frozen=True)
+class HarnessExample:
+    """The example of the spec's "Acceptance Checks", read from `tests/data/harness` and
+    `tests/data/configs` and put together by hand, without code of the package: the passages,
+    the urls, the questions, and the context of data-model.md, "The layout
+    `passages-question-v1`"."""
+
+    def articles(self) -> dict[str, dict]:
+        """Article id -> its row of the corpus file, in the order of the file."""
+        text = (HARNESS_DATA / "hx.jsonl").read_text(encoding="utf-8")
+        rows = [json.loads(line) for line in text.split("\n") if line.strip()]
+        return {row["id"]: row for row in rows}
+
+    def url(self, article_id: str) -> str:
+        return self.articles()[article_id]["url"]
+
+    def passage(self, article_id: str) -> str:
+        """The one passage of an example article under `line-pack-v1`: its non-empty lines,
+        stripped and joined by a line feed (spec 1's research.md, section 12). Every article
+        of the harness is shorter than one passage."""
+        contents = self.articles()[article_id]["contents"]
+        lines = [line.strip() for line in contents.replace("\r", "\n").split("\n") if line.strip()]
+        text = "\n".join(lines)
+        assert 0 < len(text) <= 2000, "an article of the harness gives exactly one passage"
+        return text
+
+    def context(self, article_ids: list[str]) -> str:
+        """The context of the passages of these articles, in this order: the line `Passages:`,
+        an empty line, and for each passage the line `[i] <url>` followed by its text, with an
+        empty line between two passages and no line feed at the end."""
+        passages = [
+            f"[{number}] {self.url(article_id)}\n{self.passage(article_id)}"
+            for number, article_id in enumerate(article_ids, 1)
+        ]
+        return "\n\n".join(["Passages:", *passages])
+
+    def sources(self, article_ids: list[str]) -> list[dict]:
+        """The sources of FR-006 for a list without a repeated article."""
+        return [
+            {"article_id": article_id, "url": self.url(article_id)} for article_id in article_ids
+        ]
+
+    def questions(self, version: str = "harness") -> dict[str, str]:
+        """Question identifier -> the question as published, in the order of the set."""
+        record = json.loads((EXAMPLE_SETS / f"{version}.json").read_text(encoding="utf-8"))
+        published: dict[str, str] = {}
+        for part in ("hxa", "hxb", "hxc"):
+            text = (HARNESS_DATA / f"{part}.jsonl").read_text(encoding="utf-8")
+            rows = [json.loads(line) for line in text.split("\n") if line.strip()]
+            for number, row in enumerate(rows, 1):
+                published[f"{part}-{number:03d}"] = row["question"]
+        return {question["id"]: published[question["id"]] for question in record["questions"]}
+
+    def config(self, name: str = "harness") -> dict:
+        return json.loads((EXAMPLE_CONFIGS / f"{name}.json").read_text(encoding="utf-8"))
+
+
+@pytest.fixture(scope="session")
+def harness_example() -> HarnessExample:
+    """What the example of spec 3 holds; see `HarnessExample`."""
+    return HarnessExample()
+
+
+@dataclass(frozen=True)
+class MadeRuns:
+    """A runs directory of the checkout that `run make` writes into, read by hand."""
+
+    directory: Path
+
+    def run_ids(self) -> list[str]:
+        """The names of everything that the runs directory holds, sorted."""
+        if not self.directory.is_dir():
+            return []
+        return sorted(path.name for path in self.directory.iterdir())
+
+    def only_run(self) -> str:
+        """The identifier of the one run of the directory."""
+        runs = self.run_ids()
+        assert len(runs) == 1, f"{self.directory} holds exactly one directory; it holds {runs}"
+        return runs[0]
+
+    def run_named(self, name: str) -> str:
+        """The identifier of the one run whose name in the identifier is `name`."""
+        runs = [run for run in self.run_ids() if run.endswith(f"Z-{name}")]
+        assert len(runs) == 1, f"one run named {name} expected in {self.directory}; got {runs}"
+        return runs[0]
+
+    def file_names(self, run: str) -> list[str]:
+        return sorted(path.name for path in (self.directory / run).iterdir())
+
+    def text(self, run: str, name: str) -> str:
+        return (self.directory / run / name).read_text(encoding="utf-8")
+
+    def run_document(self, run: str) -> dict:
+        return json.loads(self.text(run, "run.json"))
+
+    def entries(self, run: str) -> list[dict]:
+        return [json.loads(line) for line in self.text(run, "results.jsonl").split("\n") if line]
+
+    def entry(self, run: str, question: str) -> dict:
+        entries = [entry for entry in self.entries(run) if entry.get("question_id") == question]
+        assert len(entries) == 1, f"one entry of {question} expected in {run}; got {len(entries)}"
+        return entries[0]
+
+    def summary(self, run: str) -> dict:
+        return json.loads(self.text(run, "summary.json"))
+
+
+def _remove_runs_directory(directory: Path) -> None:
+    """Remove a runs directory under `data/` and the working place next to it
+    (specs/003-end-to-end-skeleton/research.md, section 13: `<runs directory>.writing`)."""
+    assert REPOSITORY_ROOT / "data" in directory.parents, "only a folder under data/ is removed"
+    shutil.rmtree(directory, ignore_errors=True)
+    shutil.rmtree(directory.with_name(directory.name + ".writing"), ignore_errors=True)
+
+
+@pytest.fixture
+def made_runs() -> MadeRuns:
+    """`data/runs` of the checkout, absent before the test and removed after it.
+
+    The spec says of its checks: "Every check starts with the directories under `data/` that
+    it names absent or empty." The checks AC-002 to AC-013 and AC-023 of spec 3 name
+    `--runs-dir data/runs`, typed at the repository root, and the command line of a check is
+    not changed; a record left by another test would change `ls data/runs`. `data/` is ignored
+    by Git, and nothing outside `data/runs` and `data/runs.writing` is touched: never
+    `evals/`. A record that failed its check and was moved to `data/rejected-runs/` is left
+    where it is, for a person to read.
+    """
+    _remove_runs_directory(MADE_RUNS)
+    yield MadeRuns(directory=MADE_RUNS)
+    _remove_runs_directory(MADE_RUNS)
+
+
+@pytest.fixture
+def harness_index_absent() -> None:
+    """The index `harness` is absent before the test: neither its schema in the store that
+    `DATABASE_URL` names nor its build record `data/indexes/harness/` exists.
+
+    Only for a test marked `store` that has to see the first build of the index. `harness` is
+    the index of the example data of spec 3 and of nothing else: no index of the study has
+    this name, and no other schema is touched. The value of `DATABASE_URL` and the text of a
+    connection error are never shown.
+    """
+    import psycopg
+
+    address = os.environ.get("DATABASE_URL", "")
+    if not address:
+        pytest.fail("a test marked `store` needs the environment variable DATABASE_URL")
+    try:
+        connection = psycopg.connect(address, autocommit=True, connect_timeout=15)
+    except psycopg.Error as error:
+        pytest.fail(
+            f"the store cannot be reached through DATABASE_URL ({type(error).__name__})",
+            pytrace=False,
+        )
+    with connection:
+        connection.execute(f"DROP SCHEMA IF EXISTS {HARNESS_INDEX_SCHEMA} CASCADE")
+    shutil.rmtree(HARNESS_BUILD_RECORD, ignore_errors=True)
