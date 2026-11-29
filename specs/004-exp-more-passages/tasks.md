@@ -67,9 +67,9 @@ Rules learned from spec 3:
 
 ### Tests for the foundation (testing agent) ⚠️
 
-- [ ] T005 [P] Create `tests/data/configs/harness-k4.json`, `tests/data/configs/harness-k4-two-changes.json` and `tests/data/configs/harness-budget-k4.json` (data-model.md, "Example data for the checks"; spec.md, "Acceptance Checks", the table of configs)
-- [ ] T006 [P] Unit tests in `tests/unit/test_exp_k4_example_data.py`, which use no code of the package: each of the three configs differs from `harness.json` or `harness-budget.json` exactly in the fields of its row; and, from the stand-in vectors, the list of each question at k = 4 is the one of the spec's table, with `hxa-002` gaining `hx-002`
-- [ ] T007 Run the workspace tier and confirm that the tests of T006 pass (they test data); report the counts
+- [x] T005 [P] Create `tests/data/configs/harness-k4.json`, `tests/data/configs/harness-k4-two-changes.json` and `tests/data/configs/harness-budget-k4.json` (data-model.md, "Example data for the checks"; spec.md, "Acceptance Checks", the table of configs)
+- [x] T006 [P] Unit tests in `tests/unit/test_exp_k4_example_data.py`, which use no code of the package: each of the three configs differs from `harness.json` or `harness-budget.json` exactly in the fields of its row; and, from the stand-in vectors, the list of each question at k = 4 is the one of the spec's table, with `hxa-002` gaining `hx-002`
+- [x] T007 Run the workspace tier and confirm that the tests of T006 pass (they test data); report the counts
 
 **Checkpoint**: The example data exists and agrees with the spec
 
@@ -83,14 +83,14 @@ Rules learned from spec 3:
 
 ### Tests for User Story 1 (testing agent) ⚠️
 
-- [ ] T008 [P] [US1] Acceptance test for check AC-001 in `tests/acceptance/test_s4_ac_001_run_make_experiment.py` (marker `store`)
-- [ ] T009 [P] [US1] Acceptance test for check AC-002 in `tests/acceptance/test_s4_ac_002_experiment_check_and_compare.py` (marker `store`)
-- [ ] T010 [P] [US1] Acceptance test for check AC-003 in `tests/acceptance/test_s4_ac_003_refused_two_changes.py` (marker `store`)
-- [ ] T011 [P] [US1] Acceptance test for check AC-004 in `tests/acceptance/test_s4_ac_004_refused_no_change.py` (marker `store`)
-- [ ] T012 [P] [US1] Acceptance test for check AC-005 in `tests/acceptance/test_s4_ac_005_refused_absent_or_held_out.py` (marker `store`)
-- [ ] T013 [P] [US1] Acceptance test for check AC-006 in `tests/acceptance/test_s4_ac_006_refused_incomplete_baseline.py` (marker `store`)
-- [ ] T014 [P] [US1] Unit tests in `tests/unit/test_experiment_against.py` for `runs.experiment_against` (contracts/records.md, "Python names"): one reason line for each row a to g of data-model.md, "Step 10a", in the order of the table and with the wording of the table; every reason that can be examined is returned; the leaves under `question_set` are not counted when the sets differ; the experiment block has the four fields in the order of data-model.md, "The experiment block", with the values as JSON values (5, not "5")
-- [ ] T015 [P] [US1] Unit tests in `tests/unit/test_run_make_baseline_option.py`: `run make` has the option `--baseline` (contracts/cli.md); without it the run's `config.experiment` is `null` and no line `baseline:` or `changed parameter:` is printed
+- [x] T008 [P] [US1] Acceptance test for check AC-001 in `tests/acceptance/test_s4_ac_001_run_make_experiment.py` (marker `store`)
+- [x] T009 [P] [US1] Acceptance test for check AC-002 in `tests/acceptance/test_s4_ac_002_experiment_check_and_compare.py` (marker `store`)
+- [x] T010 [P] [US1] Acceptance test for check AC-003 in `tests/acceptance/test_s4_ac_003_refused_two_changes.py` (marker `store`)
+- [x] T011 [P] [US1] Acceptance test for check AC-004 in `tests/acceptance/test_s4_ac_004_refused_no_change.py` (marker `store`)
+- [x] T012 [P] [US1] Acceptance test for check AC-005 in `tests/acceptance/test_s4_ac_005_refused_absent_or_held_out.py` (marker `store`)
+- [x] T013 [P] [US1] Acceptance test for check AC-006 in `tests/acceptance/test_s4_ac_006_refused_incomplete_baseline.py` (marker `store`)
+- [x] T014 [P] [US1] Unit tests in `tests/unit/test_experiment_against.py` for `runs.experiment_against` (contracts/records.md, "Python names"): one reason line for each row a to g of data-model.md, "Step 10a", in the order of the table and with the wording of the table; every reason that can be examined is returned; the leaves under `question_set` are not counted when the sets differ; the experiment block has the four fields in the order of data-model.md, "The experiment block", with the values as JSON values (5, not "5")
+- [x] T015 [P] [US1] Unit tests in `tests/unit/test_run_make_baseline_option.py`: `run make` has the option `--baseline` (contracts/cli.md); without it the run's `config.experiment` is `null` and no line `baseline:` or `changed parameter:` is printed
 - [ ] T016 [US1] Run the tests of User Story 1 and confirm that each fails because the option and the function are missing, in the workspace with a PostgreSQL and in `checks`; report the identifier of the `checks` run
 
 **Checkpoint (red)**: Every test of User Story 1 exists and fails
@@ -114,8 +114,8 @@ Rules learned from spec 3:
 
 ### Tests for User Story 2 (testing agent) ⚠️
 
-- [ ] T021 [P] [US2] Acceptance test for check AC-008 in `tests/acceptance/test_s4_ac_008_exp_k10_config.py` (no marker)
-- [ ] T022 [P] [US2] Acceptance test for check AC-010 in `tests/acceptance/test_s4_ac_010_experiment_run_record.py` (marker `experiment`)
+- [x] T021 [P] [US2] Acceptance test for check AC-008 in `tests/acceptance/test_s4_ac_008_exp_k10_config.py` (no marker)
+- [x] T022 [P] [US2] Acceptance test for check AC-010 in `tests/acceptance/test_s4_ac_010_experiment_run_record.py` (marker `experiment`)
 - [ ] T023 [US2] Run both tests and confirm that each fails: AC-008 because the config is missing, AC-010 because `experiment.md` names no run
 
 **Checkpoint (red)**
@@ -137,7 +137,7 @@ Rules learned from spec 3:
 
 ### Tests for User Story 3 (testing agent) ⚠️
 
-- [ ] T026 [US3] Acceptance test for check AC-011 in `tests/acceptance/test_s4_ac_011_experiment_document_result.py` (marker `experiment`): it reads section 7 of `specs/004-exp-more-passages/experiment.md` and compares it with the output of `run compare` and `run report` for the two runs; run it and confirm that it fails because no run exists
+- [x] T026 [US3] Acceptance test for check AC-011 in `tests/acceptance/test_s4_ac_011_experiment_document_result.py` (marker `experiment`): it reads section 7 of `specs/004-exp-more-passages/experiment.md` and compares it with the output of `run compare` and `run report` for the two runs; run it and confirm that it fails because no run exists
 
 ---
 
@@ -149,7 +149,7 @@ Rules learned from spec 3:
 
 ### Tests for User Story 4 (testing agent) ⚠️
 
-- [ ] T027 [US4] Acceptance test for check AC-013 in `tests/acceptance/test_s4_ac_013_repeat_run.py` (marker `experiment`): the line `- Repeat run:` of `experiment.md`, the check, the comparison and the report of the repeat run, and the measured difference in section 7 before section 8; run it and confirm that it fails because no run exists
+- [x] T027 [US4] Acceptance test for check AC-013 in `tests/acceptance/test_s4_ac_013_repeat_run.py` (marker `experiment`): the line `- Repeat run:` of `experiment.md`, the check, the comparison and the report of the repeat run, and the measured difference in section 7 before section 8; run it and confirm that it fails because no run exists
 
 **Checkpoint (red)**: The tests of AC-010, AC-011 and AC-013 exist and fail. The task that runs them green and unchanged, which the template places at the end of each story's phase, is T037 for all three, because they can pass only once the runs are recorded ("Organization" above)
 
