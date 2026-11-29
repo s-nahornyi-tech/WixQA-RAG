@@ -572,3 +572,106 @@ def registry_copy(temporary_root: Path) -> RegistryCopy:
     shutil.copytree(EXAMPLE_RUNS, copy.runs_dir)
     shutil.copytree(EXAMPLE_RUNS_INVALID, copy.runs_invalid_dir)
     return copy
+
+
+# --- The example registry of spec 3 (specs/003-end-to-end-skeleton) ---------------------------
+
+EXAMPLE_RUNS_INVALID_003 = REPOSITORY_ROOT / "tests" / "data" / "runs-invalid-003"
+
+
+@dataclass(frozen=True)
+class SkeletonRegistryCopy:
+    """A temporary repository root with a copy of the example registry of spec 3.
+
+    `root` holds `dataset.json`, the sets directory `data/sets` (a copy of `tests/data/sets`)
+    and the runs directory `data/runs-invalid-003` (a copy of `tests/data/runs-invalid-003`:
+    `example-a`, the incomplete run `example-e` and five records with one defect each). A test
+    changes the copies by hand, without code of the package, and never a file of the checkout.
+    A command is typed in `root` with the relative paths `RUNS_DIR` and `SETS_DIR`.
+    """
+
+    root: Path
+
+    RUNS_DIR = "data/runs-invalid-003"
+    SETS_DIR = "data/sets"
+
+    @property
+    def runs_dir(self) -> Path:
+        return self.root / "data" / "runs-invalid-003"
+
+    @property
+    def sets_dir(self) -> Path:
+        return self.root / "data" / "sets"
+
+    def file(self, run: str, name: str) -> Path:
+        return self.runs_dir / run / name
+
+    def run_document(self, run: str) -> dict:
+        return json.loads(self.file(run, "run.json").read_text(encoding="utf-8"))
+
+    def entries(self, run: str) -> list[dict]:
+        text = self.file(run, "results.jsonl").read_text(encoding="utf-8")
+        return [json.loads(line) for line in text.split("\n") if line]
+
+    def summary(self, run: str) -> dict:
+        return json.loads(self.file(run, "summary.json").read_text(encoding="utf-8"))
+
+    def change_run(self, run: str, change: Callable[[dict], None]) -> dict:
+        """Change `run.json` of a run by hand and write it again."""
+        document = self.run_document(run)
+        change(document)
+        self.file(run, "run.json").write_bytes(canonical_record(document))
+        return document
+
+    def change_entries(self, run: str, change: Callable[[list[dict]], None]) -> list[dict]:
+        """Change the entries of a run by hand and write `results.jsonl` again."""
+        entries = self.entries(run)
+        change(entries)
+        text = "".join(json.dumps(entry, ensure_ascii=False) + "\n" for entry in entries)
+        self.file(run, "results.jsonl").write_text(text, encoding="utf-8")
+        return entries
+
+    def change_summary(self, run: str, change: Callable[[dict], None]) -> dict:
+        """Change `summary.json` of a run by hand and write it again."""
+        document = self.summary(run)
+        change(document)
+        self.file(run, "summary.json").write_bytes(canonical_record(document))
+        return document
+
+    def copy_run(self, source: str, run: str) -> str:
+        """A new record: the three files of `source` under the identifier `run`, with `run_id`
+        and `started_at` of its own and a summary that names the same run."""
+        time = re.fullmatch(r"(\d{4})(\d{2})(\d{2})T(\d{2})(\d{2})(\d{2})Z-[a-z0-9-]+", run)
+        assert time, f"{run} does not have the form of a run identifier"
+        year, month, day, hour, minute, second = time.groups()
+        shutil.copytree(self.runs_dir / source, self.runs_dir / run)
+        self.change_run(
+            run,
+            lambda document: document.update(
+                run_id=run, started_at=f"{year}-{month}-{day}T{hour}:{minute}:{second}Z"
+            ),
+        )
+        self.change_summary(run, lambda document: document.update(run_id=run))
+        return run
+
+    def remove_run(self, run: str) -> None:
+        shutil.rmtree(self.runs_dir / run)
+
+    def files(self) -> dict[str, bytes]:
+        """Every file below the temporary root: its path inside it -> its bytes."""
+        return {
+            file.relative_to(self.root).as_posix(): file.read_bytes()
+            for file in sorted(self.root.rglob("*"))
+            if file.is_file()
+        }
+
+
+@pytest.fixture
+def skeleton_registry(temporary_root: Path) -> SkeletonRegistryCopy:
+    """A temporary repository root with copies of `tests/data/sets` and of
+    `tests/data/runs-invalid-003`; see `SkeletonRegistryCopy`. It is not the current directory
+    of the test."""
+    copy = SkeletonRegistryCopy(root=temporary_root)
+    shutil.copytree(EXAMPLE_SETS, copy.sets_dir)
+    shutil.copytree(EXAMPLE_RUNS_INVALID_003, copy.runs_dir)
+    return copy

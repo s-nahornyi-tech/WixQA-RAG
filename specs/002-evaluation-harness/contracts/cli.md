@@ -326,7 +326,7 @@ run check: passed
 
 For an experiment run the line `baseline: <run id>` follows `questions:`. The lines `question set:` and `questions:` are printed when `run.json` and the record of the set can be read; they are left out otherwise.
 
-**Added on 2026-11-29 by spec 3** (FR-033, FR-034): for an incomplete run the line `incomplete run: <m> of <n> questions asked` follows `questions:`, also when the check passes.
+**Added on 2026-11-29 by spec 3** (FR-033, FR-034): for an incomplete run the line `incomplete run: <m> of <n> questions asked` follows `questions:`, also when the check passes. For an incomplete experiment run it follows the line `baseline:`. A `not_asked` entry with a cost other than zero is reported by the line of a `not_asked` entry that holds something, with the field `cost_usd`, and not by the line of a cost that does not match.
 
 | Difference | Line |
 |---|---|
@@ -425,7 +425,7 @@ The identifiers under `left out:`, `gained:` and `lost:` are in the order of the
 | A record does not pass its check | `reason: the run check failed for <ID>` | `run compare: refused` | 2 |
 | The runs are on different question sets | `reason: the runs are on different question sets: <V> and <W>` | `run compare: refused` | 2 |
 | The runs are on one version, and the record of the set changed between the checks of the two runs | `reason: the runs are on different records of the question set <V>: <fingerprint> and <fingerprint>` | `run compare: refused` | 2 |
-| One of the runs is incomplete (added on 2026-11-29 by spec 3, FR-032) | `reason: <ID> is an incomplete run: <m> of <n> questions asked` | `run compare: refused` | 2 |
+| One of the runs is incomplete; looked at after both records passed their check and after the question sets were compared (added on 2026-11-29 by spec 3, FR-032) | `reason: <ID> is an incomplete run: <m> of <n> questions asked` | `run compare: refused` | 2 |
 | A run does not exist, or `ID` is not a run identifier | `reason: run <ID> does not exist in <runs directory>` | `run compare: not carried out` | 2 |
 | Any other error | `reason: …` | `run compare: not carried out` | 2 |
 

@@ -40,7 +40,7 @@ DEFECTS = {
         "hxb-003 is a question of the question set and has no entry"
     ),
     "20261101T100300Z-unknown-status": (
-        "hxa-004 has the status skipped, which is not one of the five"
+        "hxa-004 has the status skipped, which is not one of the six"
     ),
     "20261101T100400Z-wrong-hash": (
         "hxa-001 has an answer_sha256 that is not the hash of its answer"

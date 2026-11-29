@@ -81,7 +81,7 @@ Single project: the package in `src/wixqa_rag/`, tests in `tests/`, workflows in
 ### Implementation of the foundation
 
 - [x] T015 Add to `src/wixqa_rag/cli.py` the command `run make` with its options, the option `--stand-in` of `index build`, and `"stopped": 3` in `EXIT_CODES`; until Phase 4, `run make` and a build with `--stand-in` end as not carried out with the reason that they are not built yet (contracts/cli.md; contracts/pipeline.md, "`wixqa_rag.cli`: additions")
-- [ ] T016 Run the tests of the foundation and confirm that each passes, with no test changed; the run of `checks` is green
+- [x] T016 Run the tests of the foundation and confirm that each passes, with no test changed; the run of `checks` is green
 
 **Checkpoint**: Foundation ready - user story implementation can now begin
 
@@ -95,17 +95,17 @@ Single project: the package in `src/wixqa_rag/`, tests in `tests/`, workflows in
 
 ### Tests for Phase 3 (REQUIRED - written first by the testing agent) ⚠️
 
-- [ ] T017 [P] [US1] Acceptance test for check AC-024 in `tests/acceptance/test_s3_ac_024_run_check_other_order.py`
-- [ ] T018 [P] [US1] Acceptance test for check AC-025 in `tests/acceptance/test_s3_ac_025_run_check_no_context.py`
-- [ ] T019 [P] [US1] Acceptance test for check AC-026 in `tests/acceptance/test_s3_ac_026_run_check_registries.py`
-- [ ] T020 [P] [US3] Acceptance test for check AC-027 in `tests/acceptance/test_s3_ac_027_run_check_incomplete_passes.py`
-- [ ] T021 [P] [US3] Acceptance test for check AC-028 in `tests/acceptance/test_s3_ac_028_run_check_asked_after_not_asked.py`
-- [ ] T022 [P] [US3] Acceptance test for check AC-029 in `tests/acceptance/test_s3_ac_029_run_check_not_asked_with_latency.py`
-- [ ] T023 [P] [US3] Acceptance test for check AC-030 in `tests/acceptance/test_s3_ac_030_run_check_incomplete_baseline.py`
-- [ ] T024 [P] [US3] Acceptance test for check AC-031 in `tests/acceptance/test_s3_ac_031_run_compare_incomplete.py`
-- [ ] T025 [P] [US3] Unit tests in `tests/unit/test_metrics_incomplete.py`: `STATUSES` has `not_asked` last; `summarize` of the entries of `example-e` gives the numbers of data-model.md, with six status keys in each breakdown, the cost per question and the latency over the questions asked; `summarize` of the entries of spec 2's `example-a` gives its summary unchanged, with five status keys; a breakdown in which no question was asked has `null` for the cost per question and the latency; `per_question` gives `None` for both lists of a `not_asked` entry (spec 2's contracts/harness.md and data-model.md, as edited; FR-034)
-- [ ] T026 [P] [US3] Unit tests in `tests/unit/test_run_check_new_rules.py`: each of the differences 17 to 20 on a record built in a temporary registry, with the line of spec 2's contracts/cli.md; for difference 19 each field that a `not_asked` entry must not hold, an entry of another status without a latency, and an entry of another status after a `not_asked` entry; a `no_answer` entry without a context; `RunExamination.asked` and `.incomplete`; every one of the 13 example records of spec 2 gives the differences it gave before (spec 2's data-model.md, "Check of a run record", as edited; FR-023, FR-024, FR-032, FR-033)
-- [ ] T027 [P] [US3] Unit tests in `tests/unit/test_run_commands_incomplete.py`: the lines that `run report`, `run check --run` and `run check` of a registry print for an incomplete run, and that they do not print them for a complete one; the refusal of `run compare` with its reason, in either position of the incomplete run (spec 2's contracts/cli.md, as edited; FR-032, FR-034)
+- [x] T017 [P] [US1] Acceptance test for check AC-024 in `tests/acceptance/test_s3_ac_024_run_check_other_order.py`
+- [x] T018 [P] [US1] Acceptance test for check AC-025 in `tests/acceptance/test_s3_ac_025_run_check_no_context.py`
+- [x] T019 [P] [US1] Acceptance test for check AC-026 in `tests/acceptance/test_s3_ac_026_run_check_registries.py`
+- [x] T020 [P] [US3] Acceptance test for check AC-027 in `tests/acceptance/test_s3_ac_027_run_check_incomplete_passes.py`
+- [x] T021 [P] [US3] Acceptance test for check AC-028 in `tests/acceptance/test_s3_ac_028_run_check_asked_after_not_asked.py`
+- [x] T022 [P] [US3] Acceptance test for check AC-029 in `tests/acceptance/test_s3_ac_029_run_check_not_asked_with_latency.py`
+- [x] T023 [P] [US3] Acceptance test for check AC-030 in `tests/acceptance/test_s3_ac_030_run_check_incomplete_baseline.py`
+- [x] T024 [P] [US3] Acceptance test for check AC-031 in `tests/acceptance/test_s3_ac_031_run_compare_incomplete.py`
+- [x] T025 [P] [US3] Unit tests in `tests/unit/test_metrics_incomplete.py`: `STATUSES` has `not_asked` last; `summarize` of the entries of `example-e` gives the numbers of data-model.md, with six status keys in each breakdown, the cost per question and the latency over the questions asked; `summarize` of the entries of spec 2's `example-a` gives its summary unchanged, with five status keys; a breakdown in which no question was asked has `null` for the cost per question and the latency; `per_question` gives `None` for both lists of a `not_asked` entry (spec 2's contracts/harness.md and data-model.md, as edited; FR-034)
+- [x] T026 [P] [US3] Unit tests in `tests/unit/test_run_check_new_rules.py`: each of the differences 17 to 20 on a record built in a temporary registry, with the line of spec 2's contracts/cli.md; for difference 19 each field that a `not_asked` entry must not hold, an entry of another status without a latency, and an entry of another status after a `not_asked` entry; a `no_answer` entry without a context; `RunExamination.asked` and `.incomplete`; every one of the 13 example records of spec 2 gives the differences it gave before (spec 2's data-model.md, "Check of a run record", as edited; FR-023, FR-024, FR-032, FR-033)
+- [x] T027 [P] [US3] Unit tests in `tests/unit/test_run_commands_incomplete.py`: the lines that `run report`, `run check --run` and `run check` of a registry print for an incomplete run, and that they do not print them for a complete one; the refusal of `run compare` with its reason, in either position of the incomplete run (spec 2's contracts/cli.md, as edited; FR-032, FR-034)
 - [ ] T028 Run the tests of Phase 3 in the workspace and confirm that each fails because the behaviour is missing, and that every test of specs 1 and 2 still passes; then confirm the same in the run of `checks` and report its identifier
 
 **Checkpoint (red)**: Every test of Phase 3 exists and fails. No implementation task of this phase starts before this point
