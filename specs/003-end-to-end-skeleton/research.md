@@ -58,7 +58,7 @@ No run exists. Every value of the pipeline is a starting point (constitution, Pr
 - **Cache writes cost more than input.** Prompt caching is on by default. For this model family a request of 1,024 tokens or more writes its prefix to the cache, and the written tokens are billed at 1.25 times the input price; the model page lists a cache-write price of 0.125 against an input price of 0.10. A request of this pipeline holds five passages and often passes 1,024 tokens. With the default, the provider would charge more than the recorded cost. The caching guide gives the remedy: "When no explicit breakpoints are placed, the request does not use prompt caching or create cache writes." The library's reference text says the same of the mode `explicit`. With it, every input token is billed at the input price: no write at 1.25 times, and no read at a lower price.
 - **The tier can double the price.** Without `service_tier`, a request takes the tier of the project's settings (`auto`). The pricing page shows tiers at twice the standard price and above. `default` asks for standard processing whatever the project's setting is.
 
-These two settings change no word of the request's content and no answer. FR-005 lists what the request carries and does not name them, so they are point 1 of "Points the spec leaves open" in the plan and are reported to the owner.
+These two settings change no word of the request's content and no answer. The owner confirmed both on 2026-11-29, and FR-002 and FR-005 of the spec name them.
 
 **Alternatives considered**:
 
@@ -110,7 +110,7 @@ A call that does not return within the time left of its question is abandoned, a
 
 **Rationale**:
 
-- FR-019 wants the bound of a question to be the same for every question of a run and to need no call. The longest passage, the longest url and the longest question are known before the first question, so one number serves the whole run. The spec says that the bound "follows from the config and the index alone"; the longest question and the longest url come from the question set and the corpus file. This is point 2 of "Points the spec leaves open".
+- FR-019 wants the bound of a question to be the same for every question of a run and to need no call. The longest passage, the longest url and the longest question are known before the first question, so one number serves the whole run. The longest question and the longest url come from the question set and the corpus file; FR-019 names them since the clarification of 2026-11-29.
 - A token of a byte-level tokenizer covers at least one byte of the text, so a text has no more tokens than bytes. English help-center text has about four bytes per token, so the limit is several times the true count, and the looseness costs only the last few cents of a budget: the run stops when what is left is less than one bound of a question.
 - The additions of 16 and 256 tokens stand for what a provider adds around the text of a request. They are chosen, not read from a source; that is why every reply is compared with its bound.
 
@@ -297,4 +297,4 @@ It runs in a transaction that first executes `SET LOCAL enable_indexscan = off` 
 
 ## Constitution
 
-Checked against version 1.3.0; the table is in [plan.md](plan.md), "Constitution Check". The research raises one point for the owner: the two request settings of section 4, without which FR-016 and FR-019 of the approved spec would not hold against the provider's default behaviour.
+Checked against version 1.3.0; the table is in [plan.md](plan.md), "Constitution Check". The research raised one point for the owner: the two request settings of section 4, without which FR-016 and FR-019 would not hold against the provider's default behaviour. The owner confirmed them on 2026-11-29.
