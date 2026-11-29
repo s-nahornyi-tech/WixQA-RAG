@@ -244,10 +244,10 @@ Single project: the package in `src/wixqa_rag/`, tests in `tests/`, workflows in
 
 ### Texts
 
-- [ ] T093 [P] Update `README.md`: the status line, true to that day (the pipeline and `run make` exist; no run exists yet); the commands of this feature; the row for `evals/configs/`; a pointer to `specs/003-end-to-end-skeleton/quickstart.md`
-- [ ] T094 [P] Update `evals/README.md`: a row for `configs/`; in the row for `runs/` the fields that a run record gained and the statement "There is no run yet", which stays until T112; the sentence on file formats names contracts/records.md of this feature
-- [ ] T095 [P] Update `.env.example`: `DATABASE_URL` and `OPENAI_API_KEY` are also read by `run make`, the second only without `--stand-in`
-- [ ] T096 Run part A of `specs/003-end-to-end-skeleton/quickstart.md` in a workspace with a PostgreSQL, step by step, and confirm each expected outcome; correct in quickstart.md what does not match the commands as built, and update its sentence on what has run, with the identifier of the `checks` run of T092 and the day read from that run
+- [x] T093 [P] Update `README.md`: the status line, true to that day (the pipeline and `run make` exist; no run exists yet); the commands of this feature; the row for `evals/configs/`; a pointer to `specs/003-end-to-end-skeleton/quickstart.md`
+- [x] T094 [P] Update `evals/README.md`: a row for `configs/`; in the row for `runs/` the fields that a run record gained and the statement "There is no run yet", which stays until T112; the sentence on file formats names contracts/records.md of this feature
+- [x] T095 [P] Update `.env.example`: `DATABASE_URL` and `OPENAI_API_KEY` are also read by `run make`, the second only without `--stand-in`
+- [x] T096 Run part A of `specs/003-end-to-end-skeleton/quickstart.md` in a workspace with a PostgreSQL, step by step, and confirm each expected outcome; correct in quickstart.md what does not match the commands as built, and update its sentence on what has run, with the identifier of the `checks` run of T092 and the day read from that run
 
 **Checkpoint (review)**: Before T097 starts, the code review agent has checked the whole diff of the pull request against spec.md, the constitution in version 1.3.0 and the edited documents of specs 1 and 2, the workflow changes of T001 to T005 included. Every finding is closed, each fix with its test first, and `checks` is green on the head. No paid step starts before this point
 

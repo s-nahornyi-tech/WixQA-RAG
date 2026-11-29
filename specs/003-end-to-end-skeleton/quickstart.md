@@ -2,15 +2,15 @@
 
 **Feature**: `003-end-to-end-skeleton` | **Date**: 2026-11-29 | **Plan**: [plan.md](plan.md)
 
-How to see, end to end, that this feature works once it is implemented. Part A runs on example data with stand-ins in place of the two providers: no key, nothing spent. Part B is the way the study makes its paid runs: on GitHub, started by a person, each with the owner's go-ahead.
+How to see, end to end, that this feature works. Part A runs on example data with stand-ins in place of the two providers: no key, nothing spent. Part B is the way the study makes its paid runs: on GitHub, started by a person, each with the owner's go-ahead.
 
-On 2026-11-29 nothing of this feature is implemented. No command of this file has run, no run exists, and the registry `evals/runs/` is empty. The outcomes below are what the acceptance checks of the spec expect.
+On 2026-11-29 part A was run step by step on commit `2858e39`, in an agent's workspace with PostgreSQL 16.2 and pgvector 0.6.2, with `OPENAI_API_KEY` unset; every step gave the outcome stated below. `checks` uses PostgreSQL 18 with pgvector 0.8.7; its run 46296782088 on the same commit, started on 2026-11-29, passed with 3045 tests passed and 25 deselected, the selection of step 12. Nothing of part B has run: nothing has been paid for, no run of the study exists, and the registry `evals/runs/` is empty. The outcomes of part B are what the acceptance checks of the spec expect.
 
 ## A. On example data, with stand-ins
 
 ### What is needed
 
-uv, as the README describes, and for steps 4 to 12 a PostgreSQL with pgvector that `DATABASE_URL` names, as for the integration tests of spec 1:
+uv, as the README describes, and for steps 4 to 12 a PostgreSQL with pgvector that `DATABASE_URL` names, as for the integration tests of spec 1. The address below is the one `checks` uses; for another PostgreSQL, put its connection string in its place:
 
 ```sh
 uv sync --locked
@@ -18,7 +18,7 @@ source .venv/bin/activate
 export DATABASE_URL=postgresql://postgres@localhost:5432/wixqa
 ```
 
-No provider key: the commands below are typed with `OPENAI_API_KEY` unset. `data/` is outside version control and is not cleaned by the commands; remove `data/runs` and `data/runs-budget` before a second pass.
+No provider key: the commands below are typed with `OPENAI_API_KEY` unset. `data/` is outside version control and is not cleaned by the commands; remove `data/runs` and `data/runs-budget` before a second pass. The tests of step 12 use the same two folders and remove them, with the records of steps 5 and 8 in them.
 
 ### Without a database
 
@@ -45,9 +45,9 @@ DATA="--data-dir tests/data/harness"
 | 7 | Open `data/runs/<run id>/results.jsonl` | Eight lines in the order of the set. The entry of `hxa-001` holds the context with three passages numbered `[1]` to `[3]`, the answer, and three sources with their urls; the entry of `hxa-004` holds the answer `I don't know.` and no sources |
 | 8 | `$MAKE $DATA --config tests/data/configs/harness-budget.json --runs-dir data/runs-budget --budget-usd 0.012 --name budget; echo "exit code $?"` | `bound of a question: 0.00900000`, `questions asked: 3`, `questions not asked: 5`, `spent_usd: 0.00400000`, a reason that names the budget, `run make: stopped`, `exit code 3` |
 | 9 | `python -m wixqa_rag run check --runs-dir data/runs-budget --sets-dir tests/data/sets` | `runs: 1`, `failed runs: 0`, `incomplete runs: 1`, `run check: passed` |
-| 10 | `$MAKE $DATA --config tests/data/configs/harness-budget.json --runs-dir data/runs-budget --budget-usd 0.005 --name too-little` | Exit code 2; a reason that names `0.005` and `0.009`; `run make: refused` |
+| 10 | `$MAKE $DATA --config tests/data/configs/harness-budget.json --runs-dir data/runs-budget --budget-usd 0.005 --name too-little` | Exit code 2; `reason: the budget 0.00500000 does not cover one question, whose bound is 0.00900000`; `run make: refused`; `data/runs-budget` holds what it held |
 | 11 | `$MAKE --data-dir tests/data/harness-one-more-article --config tests/data/configs/harness.json --runs-dir data/runs --name one-more` | Exit code 2; `missing from index: 1`, `hx-007`, `audit outcome: failed`, `run make: not carried out`; `data/runs` holds what it held |
-| 12 | `pytest -m "not provider and not real_data and not paid and not baseline"` | Every test that needs no key passes: the 31 acceptance tests AC-001 to AC-031 of this feature among them, and every test of specs 1 and 2 of that tier |
+| 12 | `pytest -m "not provider and not real_data and not paid and not baseline"` | Every test that needs neither a key nor the dataset host passes, and the tests marked `paid` and `baseline` are left out: the 31 acceptance tests AC-001 to AC-031 of this feature among them, and every test of specs 1 and 2 of that tier |
 
 ## B. The paid runs, on GitHub
 
