@@ -1,0 +1,114 @@
+# Experiment: More passages (k = 10)
+
+**Spec**: [`specs/004-exp-more-passages/spec.md`](spec.md)
+
+**Created**: 2026-11-30
+
+**Status**: Planned
+
+Experiment 1 of the owner's plan of 2026-11-30 (`PROJECT.md`, "Decided"; row 5a of "Spec order"). Sections 1 to 6 are approved with the spec, before the run, and are not changed after it except by an amendment that the owner approves. Sections 7 and 8 are written after the run.
+
+## 1. Hypothesis
+
+At k = 5 the generation list of a baseline question holds 4.5 distinct articles on average: of the 200 questions of `golden-001`, 123 have five distinct articles in it, 57 four, 17 three and 3 two (counted from `evals/runs/20261129T223523Z-baseline/results.jsonl`). 82 of the 200 questions miss at least one gold article, and among the 41 multi-article questions 28 do. Passing ten passages instead of five gives the generator more articles, so more questions have every gold article in their generation list. The effect is expected to be largest among the multi-article questions, which need two articles or more.
+
+Because the search is exact and the order of equal similarities is fixed, the ten passages of a question start with the five of the baseline, in the same order, as long as the question's vector is the same in both runs. So a question is not expected to lose a gold article; a loss would point to a question vector that differs between the two runs. The cost is expected to rise by about three quarters (section 2).
+
+The hypothesis is wrong if gained is not greater than lost: then the missing gold articles lie beyond the tenth passage, or nowhere near the question in the embedding space, and more passages do not reach them.
+
+## 2. The one change
+
+| Parameter (dotted path in `config` of `run.json`) | Value in the baseline run | Value in this experiment | Origin of the new value |
+|---|---|---|---|
+| `retrieval.top_k` | `5` | `10` | Chosen as a starting point, no run: twice the baseline's value |
+
+The pipeline config of the experiment is `evals/configs/exp-k10.json`. It differs from `evals/configs/baseline-001.json` in this parameter and in its name, and in nothing else. The run check confirms it (constitution, Principle VI). All ten passages are passed to generation, each whole, in the order retrieved, as at k = 5; nothing reorders or cuts them, so the retrieved list and the generation list are again the same list.
+
+What else changes with k, without being a parameter of its own:
+
+- **The bound of a question.** The baseline run records 0.00527526 US dollar. The bound allows for k of the longest passages in each generation request, at most three generation requests per question (limit of 4 calls, one of them the embedding), at 0.10 US dollar per million input tokens and one token per byte (spec 3, research.md, section 7). Five more passages add 3 × 5 × *P* × 0.10 ÷ 1,000,000, where *P* is the bytes of the longest passage of `wixqa-001` plus those of the longest article url plus 16. The recorded bound gives 150 × *P* + 32 × *Q* = 358,174, with *Q* the bytes of the longest question of `golden-001`; for any *Q* of at least 32 bytes, *P* is at most 2,381. So the bound of a question at k = 10 is at most 0.00527526 + 0.0000015 × 2,381 = 0.00884676 US dollar. The command prints the exact number before the first question. The budget of 1.00 covers it more than 100 times.
+- **The largest request.** By the same arithmetic the upper limit of the input of one generation request, counted as one token per byte, grows from at most 12,581 to at most 24,486. The true count is lower: the baseline's largest generation request had 2,285 input tokens. The plan checks that 24,486 tokens fit within the input limit that the provider documents for `gpt-6-luna`; the repository does not record that limit today.
+- **The size of the record.** `results.jsonl` of the baseline run is 1,888,188 bytes, most of it the contexts. With contexts about twice as long, the record of the experiment run is expected at about 3.5 MB. This is an estimate.
+- **The estimate of the cost** (an estimate, not a measurement; the record of the run gives the true numbers). The baseline run reports, summed over its 200 entries, 286,543 input and 16,232 output tokens of `gpt-6-luna` and 3,596 tokens of `text-embedding-3-small`: 0.0286543 + 0.0081160 + 0.0000719 = 0.0368422 US dollar, the cost it records.
+  - Embedding: the same questions, so the same 3,596 tokens: 0.0000719.
+  - Output: assumed unchanged, 16,232 tokens: 0.0081160. If every answer reached the limit of 1,000 tokens, output would cost 200 × 1,000 × 0.50 ÷ 1,000,000 = 0.1000.
+  - Input, high: every input token doubles, 2 × 286,543 = 573,086 tokens: 0.0573086.
+  - Input, low: only the passages double. The rest of a request (the instructions, 356 bytes, about 85 tokens; the question, about 18 tokens, the average of the embedding counts; the fixed words of the layout) is taken as about 110 tokens, 22,000 for 200 requests. 22,000 + 2 × (286,543 − 22,000) = 551,086 tokens: 0.0551086.
+  - Total: 0.0632965 to 0.0654965, about 0.063 to 0.065 US dollar for the 200 questions, about 0.00032 per question, about 1.7 to 1.8 times the baseline. Both figures assume that the passages ranked 6 to 10 are as long on average as those ranked 1 to 5.
+
+Nothing else changes: the limit on output tokens stays 1,000, the time limit 60 seconds, the limit on model calls 4, the concurrency 1, and the instructions and the layout those of `baseline-001`.
+
+## 3. Baseline
+
+The baseline run is the run that `PROJECT.md` names in its line `- Baseline run:`.
+
+| | |
+|---|---|
+| Baseline run | `20261129T223523Z-baseline` |
+| Its pipeline config | `baseline-001` |
+| Question set | `golden-001` (golden), fingerprint `c5c7e3997778cd85cfb824c4605e771354a9c929ec061e5c06a3b62ebb71a2fa` |
+| Index | `wixqa-001` |
+
+The numbers of the baseline that section 5 refers to, copied from `evals/runs/20261129T223523Z-baseline/summary.json`. At k = 5 nothing reorders the list, so the retrieved list has the same numbers.
+
+| Number | All questions | Single-article | Multi-article |
+|---|---|---|---|
+| Questions | 200 | 159 | 41 |
+| `all_found` on the generation list | 118 of 200 (0.5900) | 105 of 159 (0.6604) | 13 of 41 (0.3171) |
+| Mean `share_found` on the generation list | 0.6317 | 0.6604 | 0.5203 |
+| Status counts | answered 167, no_answer 33, error 0, timeout 0, call_limit 0 | answered 138, no_answer 21 | answered 29, no_answer 12 |
+| Cost of answering, total and per question (US dollars) | 0.03684222; 0.00018421 | 0.02900122; 0.00018240 | 0.00784100; 0.00019124 |
+| Latency, median and 95th percentile (seconds) | 1.445; 2.047 | 1.421; 2.100 | 1.486; 1.990 |
+
+The run spent 0.03684222 of its budget of 1.00, with no call counted at its bound and no answer cut off.
+
+## 4. What is measured
+
+- **The outcome the decision rests on:** the pairwise comparison of the baseline run (first) with the experiment run (second) on `all_found` of the generation list: gained and lost, each with the identifiers of its questions, and the questions left out. Gained and lost are also counted among the single-article and the multi-article questions, from those identifiers.
+- **Reported next to it, not decided on:** mean `share_found` and `all_found` on both lists in the three breakdowns; the status counts, among them `no_answer`; the number of answers cut off; the cost of answering, total and per question, and what each run spent; the latency, median and 95th percentile. Both runs have concurrency 1, so their latencies are compared.
+- **Not measured:** answer quality. No judge exists before spec 4, so whether the answers at k = 10 are better or worse than at k = 5 is not known from this experiment. A fall in `no_answer` would mean that the model answered more often, not that it answered correctly. Both records keep every context and every answer, so the judge of spec 4 can score them later.
+
+## 5. Decision rule
+
+The rule is applied only to a run that is complete, passes its check, and differs from the baseline run in `retrieval.top_k` alone. Any other run is not compared, and no decision is taken on it.
+
+The change is **adopted** when both hold:
+
+1. over all questions, gained is greater than lost, so that the share of questions with `all_found` = 1 on the generation list rises;
+2. among the 41 multi-article questions, lost is not greater than gained.
+
+Otherwise it is **not adopted**.
+
+[NEEDS CLARIFICATION: Does the rule also require a margin? Option A, the plain rule above: a gain of 2 or 3 questions is adopted, and the decision says that a difference of that size can be chance. Option B, the rule above and in addition an exact two-sided sign test on the questions that changed, at the level 0.05 (chosen as a starting point, no run): with no question lost, at least 6 gained; with 1 lost, at least 8; with 2 lost, at least 10; with 3 lost, at least 12. Over all questions and, separately, among the multi-article questions.]
+
+**Chance.** The golden set is one draw of questions. Among the 41 multi-article questions of `golden-001`, a difference of 2 or 3 questions between gained and lost can come from which questions happen to be in the set, and would not necessarily appear on other questions: by an exact sign test, 3 gained and 0 lost occur by chance with a probability of 0.25. No run has measured how much the lists differ between two runs of the same config. The decision says so whenever the difference is that small.
+
+**Cost and latency** are reported next to the result and are not part of the rule. The estimate of section 2 is about 1.7 to 1.8 times the cost of the baseline. A change that the rule adopts at a higher cost is named as such in the decision.
+
+**What an adoption means.** Each experiment of row 5a is compared with the baseline run, and an adopted change does not become the starting point of the next experiment (`PROJECT.md`, "Decided", 2026-11-30). An adoption here records that k = 10 finds more gold articles than k = 5 at the measured cost. The run that combines the four experiments has a spec of its own, which says how it uses the decisions of the four.
+
+The decision is the owner's. The rule gives a verdict; the owner records the decision in section 8.
+
+## 6. Runs
+
+| Run | Identifier | Config | Status |
+|---|---|---|---|
+| Baseline | `20261129T223523Z-baseline` | `baseline-001` | Recorded; accepted by the owner on 2026-11-30 |
+| Experiment | not made yet | `exp-k10` | Not made |
+
+- Experiment run: not made yet
+- Compared with: `20261129T223523Z-baseline`
+
+Every attempt, also one that failed or stopped at its budget, is listed here with its identifier and its outcome.
+
+## 7. Result
+
+Not measured yet: the run has not been made.
+
+## 8. Decision
+
+Not decided yet.
+
+## Amendments
+
+None.

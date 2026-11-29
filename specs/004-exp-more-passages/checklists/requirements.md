@@ -1,0 +1,38 @@
+# Specification Quality Checklist: Experiment 1, more passages (k = 10)
+
+**Purpose**: Validate specification completeness and quality before proceeding to planning
+**Created**: 2026-11-30
+**Feature**: [spec.md](../spec.md), with [experiment.md](../experiment.md)
+
+## Content Quality
+
+- [x] No implementation details (languages, frameworks, APIs)
+- [x] Focused on user value and business needs
+- [x] Written for non-technical stakeholders
+- [x] All mandatory sections completed
+
+## Requirement Completeness
+
+- [ ] No [NEEDS CLARIFICATION] markers remain
+- [x] Requirements are testable and unambiguous
+- [x] Success criteria are measurable
+- [x] Success criteria are technology-agnostic (no implementation details)
+- [x] All acceptance scenarios are defined
+- [x] Edge cases are identified
+- [x] Scope is clearly bounded
+- [x] Dependencies and assumptions identified
+
+## Feature Readiness
+
+- [x] All functional requirements have clear acceptance criteria
+- [x] User scenarios cover primary flows
+- [x] Feature meets measurable outcomes defined in Success Criteria
+- [x] No implementation details leak into specification
+
+## Notes
+
+- Validation run once, on 2026-11-30. One item is open: one [NEEDS CLARIFICATION] marker, in FR-016 and in section 5 of `experiment.md`, on whether the decision rule requires a margin. It is the owner's choice, because it decides what the run can show; the spec is not ready for `/speckit-plan` until it is answered.
+- "No implementation details": the sections above "Acceptance Checks" name GitHub Actions, a pull request and the repository secret (FR-008). These are the owner's decision of 2026-11-24 on where paid commands run (`PROJECT.md`, "Decided"), and spec 3 states them in the same way; they are constraints, not a design. Commands and files appear only in "Acceptance Checks", as the project's spec template requires.
+- "Written for non-technical stakeholders": the terms *parameter*, *generation list*, *gained* and *lost* are those of the constitution and of spec 2; the spec uses no other technical term outside "Acceptance Checks".
+- "Requirements are testable": FR-007 to FR-009 are checked by AC-009 and AC-010 after the paid run; FR-010 to FR-012 are obligations of the plan and are checked at the plan's constitution check, not by a command; FR-016 and FR-017 are checked by AC-011 and by the owner's decision in `experiment.md`.
+- No numeric quality target: the decision rule is relative to the baseline run `20261129T223523Z-baseline`, which exists (constitution, Principle X). The value k = 10 is recorded as chosen as a starting point, no run.
