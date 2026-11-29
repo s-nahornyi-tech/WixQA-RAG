@@ -299,3 +299,25 @@ def build(index: str, data_dir: Path | None, embedder) -> int:
     cli.result("cost_usd", f"{cost:.8f}")
     cli.result("build record", record_file.as_posix())
     return cli.verdict(NAME, "done")
+
+
+def build_with_stand_ins(index: str, data_dir: Path | None, stand_in: Path) -> int:
+    """The build of `index build --stand-in`: the passages are embedded by the stand-in that
+    a directory prescribes, no provider key is read, and nothing is spent (spec 3, FR-025).
+
+    Stand-ins are not used with the pinned dataset: without `data_dir` the build is refused,
+    before the data directory is looked at.
+    """
+    if data_dir is None:
+        return _stop("stand-ins are not used with the pinned dataset", "refused")
+
+    from wixqa_rag import standin
+
+    try:
+        stand_ins = standin.read(stand_in)
+    except standin.StandInError as error:
+        return _stop(
+            f"the stand-in directory {Path(stand_in).as_posix()} cannot be read: {error}",
+            "not carried out",
+        )
+    return build(index, data_dir, stand_ins.index_embedder)

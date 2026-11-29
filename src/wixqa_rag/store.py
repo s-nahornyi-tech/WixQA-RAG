@@ -5,6 +5,7 @@ transaction: until the commit no other connection sees any of it, and a build th
 rolled back.
 """
 
+import math
 import re
 from collections.abc import Iterable, Sequence
 
@@ -18,17 +19,38 @@ from wixqa_rag import settings
 _IDENTIFIER = re.compile(r"[a-z0-9]+(-[a-z0-9]+)*")
 _LONGEST_IDENTIFIER = 40
 
+# The limits of every wait on the store (spec 3, FR-022; research.md, section 11): seconds
+# for the exchange that opens a session, and for one statement of a session.
+CONNECT_SECONDS = 10
+STATEMENT_SECONDS = 60
+
 ABSENT = "absent"
 NOT_COMPLETE = "not complete"
 COMPLETE = "complete"
 
 
 class Unreachable(Exception):
-    """The store cannot be reached. The message never holds the text of the library's error,
-    which could carry a part of the connection string."""
+    """The store cannot be reached, or did not answer within a limit: `seconds` is then the
+    limit that passed. The message never holds the text of the library's error, which could
+    carry a part of the connection string."""
 
-    def __init__(self) -> None:
-        super().__init__("the vector store cannot be reached")
+    def __init__(self, seconds: float | None = None) -> None:
+        if seconds is None:
+            super().__init__("the vector store cannot be reached")
+        else:
+            super().__init__(f"the vector store did not answer within {seconds:g} seconds")
+        self.seconds = seconds
+
+
+class _Connection(psycopg.Connection):
+    """A session of `connect`. A statement that the store ends at the statement limit of the
+    session raises `Unreachable` with that limit, for every command alike (FR-022)."""
+
+    def execute(self, *arguments, **keywords):
+        try:
+            return super().execute(*arguments, **keywords)
+        except psycopg.errors.QueryCanceled:
+            raise Unreachable(STATEMENT_SECONDS) from None
 
 
 def is_valid_identifier(index: str) -> bool:
@@ -44,10 +66,18 @@ def schema_name(index: str) -> str:
 
 
 def connect() -> psycopg.Connection:
-    """Connect to the store that `DATABASE_URL` names. Nothing is committed until `commit`."""
+    """Connect to the store that `DATABASE_URL` names, with the two limits: the session is
+    opened within `CONNECT_SECONDS`, and every statement of it ends after
+    `STATEMENT_SECONDS`. Nothing is committed until `commit`."""
     address = settings.database_url()
     try:
-        return psycopg.connect(address)
+        return _Connection.connect(
+            address,
+            connect_timeout=CONNECT_SECONDS,
+            options=f"-c statement_timeout={STATEMENT_SECONDS * 1000}",
+        )
+    except psycopg.errors.ConnectionTimeout:
+        raise Unreachable(CONNECT_SECONDS) from None
     except psycopg.Error:
         raise Unreachable() from None
 
@@ -108,14 +138,17 @@ def insert_passages(
         (article_id, passage_no, text, "[" + ",".join(repr(float(x)) for x in vector) + "]")
         for article_id, passage_no, text, vector in passages
     ]
-    with connection.cursor() as cursor:
-        cursor.executemany(
-            sql.SQL(
-                "INSERT INTO {} (article_id, passage_no, text, embedding)"
-                " VALUES (%s, %s, %s, %s::vector)"
-            ).format(sql.Identifier(schema_name(index), "passages")),
-            rows,
-        )
+    try:
+        with connection.cursor() as cursor:
+            cursor.executemany(
+                sql.SQL(
+                    "INSERT INTO {} (article_id, passage_no, text, embedding)"
+                    " VALUES (%s, %s, %s, %s::vector)"
+                ).format(sql.Identifier(schema_name(index), "passages")),
+                rows,
+            )
+    except psycopg.errors.QueryCanceled:
+        raise Unreachable(STATEMENT_SECONDS) from None
 
 
 def insert_build_row(connection: psycopg.Connection, index: str, record: dict) -> None:
@@ -137,3 +170,59 @@ def article_ids(connection: psycopg.Connection, index: str) -> set[str]:
         )
     ).fetchall()
     return {row[0] for row in rows}
+
+
+def search(
+    connection: psycopg.Connection,
+    index: str,
+    vector: Sequence[float],
+    top_k: int,
+    time_left: float,
+) -> list[tuple[str, int, str, float]]:
+    """The `top_k` passages of an index that are most similar to a vector, most similar
+    first, as tuples of article id, passage number, text and similarity: one minus the cosine
+    distance. Passages of equal distance come by article id and then by passage number.
+
+    The search is exact: every passage is compared (spec 3, research.md, section 10). The
+    statement runs in a transaction of its own, with `time_left` seconds as its statement
+    limit, when the connection is in no transaction; inside one, it runs in a savepoint.
+    Raises `Unreachable` when the limit passed.
+    """
+    table = sql.Identifier(schema_name(index), "passages")
+    sent = "[" + ",".join(repr(float(x)) for x in vector) + "]"
+    milliseconds = max(1, math.ceil(time_left * 1000))
+    try:
+        with connection.transaction():
+            connection.execute("SET LOCAL enable_indexscan = off")
+            connection.execute(
+                "SELECT set_config('statement_timeout', %s, true)", (str(milliseconds),)
+            )
+            rows = connection.execute(
+                sql.SQL(
+                    "SELECT article_id, passage_no, text,"
+                    " 1 - (embedding <=> %s::vector) AS similarity"
+                    " FROM {}"
+                    " ORDER BY embedding <=> %s::vector, article_id, passage_no"
+                    " LIMIT %s"
+                ).format(table),
+                (sent, sent, top_k),
+            ).fetchall()
+    except psycopg.errors.QueryCanceled:
+        raise Unreachable(time_left) from None
+    except Unreachable as error:
+        # The statement was ended at the limit of this search, not of the session.
+        raise Unreachable(time_left if error.seconds is not None else None) from None
+    except psycopg.OperationalError:
+        raise Unreachable() from None
+    return [(row[0], row[1], row[2], float(row[3])) for row in rows]
+
+
+def longest_passage_bytes(connection: psycopg.Connection, index: str) -> int:
+    """The largest number of UTF-8 bytes of a passage text of an index; 0 for an index
+    without passages."""
+    row = connection.execute(
+        sql.SQL("SELECT coalesce(max(octet_length(convert_to(text, 'UTF8'))), 0) FROM {}").format(
+            sql.Identifier(schema_name(index), "passages")
+        )
+    ).fetchone()
+    return int(row[0])

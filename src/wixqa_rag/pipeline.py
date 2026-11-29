@@ -1,0 +1,364 @@
+"""One question, from its text to its entry (specs/003-end-to-end-skeleton: spec.md, FR-001
+to FR-010; data-model.md, "The layout `passages-question-v1`", "How a question ends" and "An
+entry of `results.jsonl`"; contracts/pipeline.md, "`wixqa_rag.pipeline`").
+
+The pipeline embeds the question, searches the index, composes the context, sends one
+request to the generation model and classifies the reply. It makes every further attempt
+itself, gives every call the time that is left of the question, and returns an entry for
+every way out but one: a failure about the run is raised.
+
+The module reads no file and prints nothing. The search, the wait and the clock come in
+through `Settings`.
+"""
+
+import hashlib
+import threading
+from collections.abc import Callable, Sequence
+from dataclasses import dataclass
+
+from wixqa_rag import providers, store
+
+LAYOUT = "passages-question-v1"
+
+_FIRST_LINE = "Passages:"
+_QUESTION = "\n\nQuestion: "
+
+
+@dataclass(frozen=True)
+class Passage:
+    """One retrieved passage: its place in the index, its text, its similarity to the
+    question, and the url of its article in the corpus file."""
+
+    article_id: str
+    passage_no: int
+    text: str
+    similarity: float
+    url: str
+
+
+def compose_context(passages: Sequence[Passage]) -> str:
+    """The context of the layout: the line `Passages:`, and for each passage, in the order
+    given, the line `[i] <url>` and its text. It ends with the last character of the last
+    passage."""
+    blocks = [
+        f"[{number}] {passage.url}\n{passage.text}" for number, passage in enumerate(passages, 1)
+    ]
+    return "\n\n".join([_FIRST_LINE, *blocks])
+
+
+def compose_message(context: str, question: str) -> str:
+    """The message of the request: the context, an empty line, and the question as
+    published."""
+    return context + _QUESTION + question
+
+
+def status_of(text: str, no_answer: str) -> str:
+    """`"no_answer"` when the text without the white space at its two ends is the sentence
+    for "cannot answer", otherwise `"answered"`."""
+    return "no_answer" if text.strip() == no_answer else "answered"
+
+
+def sources_of(passages: Sequence[Passage]) -> list[dict]:
+    """The sources of an answer: the articles of the passages, each once, in the order of
+    their first passage, with id and url."""
+    urls: dict[str, str] = {}
+    for passage in passages:
+        urls.setdefault(passage.article_id, passage.url)
+    return [{"article_id": article_id, "url": url} for article_id, url in urls.items()]
+
+
+@dataclass(frozen=True)
+class Call:
+    """One model call that was made. Both counts are None when the call ended without token
+    counts: by an error, or by being abandoned."""
+
+    model: str
+    input_tokens: int | None
+    output_tokens: int | None
+
+
+@dataclass(frozen=True)
+class Outcome:
+    """How a question ended."""
+
+    # The document of the line of `results.jsonl`, without `cost_usd`.
+    entry: dict
+    # The model calls of the question, in order.
+    calls: list[Call]
+
+
+class Partial:
+    """What the work on one question has reached. `answer` keeps it up to date; a caller
+    that stops waiting for `answer` reads it with `abandon` (research.md, section 9)."""
+
+    def __init__(self) -> None:
+        self._lock = threading.Lock()
+        self.calls: list[Call] = []
+        # The model of a call that was sent and has not ended.
+        self.in_flight: str | None = None
+        # The step that is being worked on, in the words of a reason.
+        self.step = "the embedding of the question"
+        self.retrieved: list[Passage] | None = None
+        self.placed: list[Passage] | None = None
+        self.context: str | None = None
+        self.abandoned = False
+        # The config and the clock of the question, and the moment it was received.
+        self.config = None
+        self.clock: Callable[[], float] | None = None
+        self.started: float | None = None
+
+    def begin(self, config, clock: Callable[[], float]) -> float:
+        """Note the moment the question was received, once, and return it."""
+        with self._lock:
+            if self.started is None:
+                self.config, self.clock, self.started = config, clock, clock()
+            return self.started
+
+    def _set(self, **values) -> None:
+        with self._lock:
+            if not self.abandoned:
+                for name, value in values.items():
+                    setattr(self, name, value)
+
+    def _sent(self, model: str, step: str) -> None:
+        self._set(in_flight=model, step=step)
+
+    def _ended(self, call: Call) -> None:
+        with self._lock:
+            if not self.abandoned:
+                self.calls = [*self.calls, call]
+                self.in_flight = None
+
+    def abandon(self) -> Partial:
+        """Stop following the work, and return what it had reached. A call that was in
+        flight is a call that ended without token counts."""
+        with self._lock:
+            self.abandoned = True
+            if self.in_flight is not None:
+                self.calls = [*self.calls, Call(self.in_flight, None, None)]
+                self.in_flight = None
+        return self
+
+
+@dataclass(frozen=True)
+class Settings:
+    """What one question needs."""
+
+    # The `pipelineconfig.PipelineConfig` of the run.
+    config: object
+    embedder: providers.QuestionEmbedder
+    generator: providers.Generator
+    # `search(vector, top_k, time_left)` returns `Passage` values.
+    search: Callable[[Sequence[float], int, float], Sequence[Passage]]
+    # `sleep(seconds)` waits.
+    sleep: Callable[[float], None]
+    # A function without arguments that returns seconds.
+    clock: Callable[[], float]
+    # Where `answer` notes what it has reached, for a caller that may stop waiting.
+    partial: Partial | None = None
+
+
+def _tokens(calls: Sequence[Call], models: Sequence[str]) -> list[dict]:
+    """One object for each model of which at least one call reported tokens; the counts of
+    several calls to one model are added."""
+    found = []
+    for model in dict.fromkeys(models):
+        reported = [call for call in calls if call.model == model and call.input_tokens is not None]
+        if reported:
+            found.append(
+                {
+                    "model": model,
+                    "input_tokens": sum(call.input_tokens for call in reported),
+                    "output_tokens": sum(call.output_tokens or 0 for call in reported),
+                }
+            )
+    return found
+
+
+def _entry(
+    question_id: str,
+    status: str,
+    partial: Partial,
+    models: Sequence[str],
+    latency: float,
+    *,
+    reason: str | None = None,
+    reply: providers.GenerationReply | None = None,
+) -> dict:
+    """The entry of a question that was asked, by the table of data-model.md, "An entry of
+    `results.jsonl`"."""
+    retrieved, placed = partial.retrieved, partial.placed
+    return {
+        "question_id": question_id,
+        "status": status,
+        "retrieved_list": None
+        if retrieved is None
+        else [passage.article_id for passage in retrieved],
+        "generation_list": None if placed is None else [passage.article_id for passage in placed],
+        "context": partial.context,
+        "answer": None if reply is None else reply.text,
+        "answer_sha256": None
+        if reply is None
+        else hashlib.sha256(reply.text.encode("utf-8")).hexdigest(),
+        "tokens": _tokens(partial.calls, models),
+        "latency_seconds": latency,
+        "retrieved": None
+        if retrieved is None
+        else [
+            {
+                "article_id": passage.article_id,
+                "passage_no": passage.passage_no,
+                "similarity": passage.similarity,
+            }
+            for passage in retrieved
+        ],
+        "sources": sources_of(placed) if status == "answered" else None,
+        "model_reported": None if reply is None else reply.model,
+        "answer_cut_off": None if reply is None else bool(reply.cut_off),
+        "model_calls": len(partial.calls),
+        "reason": reason,
+        "generation_usage": None
+        if reply is None
+        else {
+            "service_tier": reply.service_tier,
+            "cached_tokens": reply.cached_tokens,
+            "cache_write_tokens": reply.cache_write_tokens,
+            "reasoning_tokens": reply.reasoning_tokens,
+        },
+    }
+
+
+def _time_limit_passed(config, step: str) -> str:
+    return f"the time limit of {config.timeout_seconds} seconds passed during {step}"
+
+
+def timed_out_entry(question_id: str, partial: Partial) -> dict:
+    """The `timeout` entry for a question whose thread did not return in time, from what the
+    thread had reached: `partial` is the `Partial` of its `Settings`, begun by the caller
+    and abandoned. The latency is the time since the question was received."""
+    config = partial.config
+    return _entry(
+        question_id,
+        "timeout",
+        partial,
+        (config.embedding_model, config.generation_model),
+        max(partial.clock() - partial.started, config.timeout_seconds),
+        reason=_time_limit_passed(config, partial.step),
+    )
+
+
+def answer(question_id: str, question: str, settings: Settings) -> Outcome:
+    """Work on one question to its end, by the table "How a question ends" of
+    data-model.md, and return its entry and its model calls. Raises `providers.RunFailure`
+    and nothing else. Every call gets the time that is left of the question; when none is
+    left, the question ends as `timeout`."""
+    config, clock = settings.config, settings.clock
+    partial = Partial() if settings.partial is None else settings.partial
+    models = (config.embedding_model, config.generation_model)
+    started = partial.begin(config, clock)
+
+    def left() -> float:
+        return started + config.timeout_seconds - clock()
+
+    def ended(status: str, reason: str | None = None, reply=None) -> Outcome:
+        latency = clock() - started
+        if status == "timeout":
+            # The limit passed: the latency is not below it by the rounding of the clock.
+            latency = max(latency, config.timeout_seconds)
+        entry = _entry(question_id, status, partial, models, latency, reason=reason, reply=reply)
+        return Outcome(entry=entry, calls=list(partial.calls))
+
+    def timed_out() -> Outcome:
+        return ended("timeout", _time_limit_passed(config, partial.step))
+
+    def attempts(model: str, step: str, call: Callable[[float], object], counts) -> object:
+        """Make a model call until it returns, by the rules of FR-008. Returns the reply, or
+        the `Outcome` of the way out."""
+        while True:
+            time_left = left()
+            if time_left <= 0:
+                return timed_out()
+            partial._sent(model, step)
+            try:
+                reply = call(time_left)
+            except providers.RunFailure:
+                partial._ended(Call(model, None, None))
+                raise
+            except providers.TemporaryFailure as failure:
+                partial._ended(Call(model, None, None))
+                if left() <= 0:
+                    return timed_out()
+                if len(partial.calls) >= config.max_calls:
+                    return ended(
+                        "call_limit",
+                        f"the limit of {config.max_calls} model calls was reached; "
+                        f"the last call failed: {failure.reason}",
+                    )
+                partial._set(step="the wait before a further attempt")
+                settings.sleep(min(config.retry_wait_seconds, left()))
+                continue
+            except providers.FailureForGood as failure:
+                partial._ended(Call(model, None, None))
+                return ended("error", failure.reason)
+            except Exception as error:
+                partial._ended(Call(model, None, None))
+                return ended("error", f"the call to {model} failed ({type(error).__name__})")
+            if left() <= 0:
+                # A reply that arrives after the time limit is ignored: the call was
+                # abandoned when the limit passed, and counts without its token counts.
+                partial._ended(Call(model, None, None))
+                return timed_out()
+            partial._ended(Call(model, *counts(reply)))
+            return reply
+
+    # Embed the question.
+    embedded = attempts(
+        config.embedding_model,
+        "the embedding of the question",
+        lambda time_left: settings.embedder.embed(question, time_left),
+        lambda reply: (reply.input_tokens, 0),
+    )
+    if isinstance(embedded, Outcome):
+        return embedded
+
+    # Search the index. The search is not a model call.
+    time_left = left()
+    partial._set(step="the search of the index")
+    if time_left <= 0:
+        return timed_out()
+    try:
+        passages = list(settings.search(embedded.vector, config.top_k, time_left))
+    except providers.RunFailure:
+        raise
+    except Exception as error:
+        if left() <= 0:
+            return timed_out()
+        if isinstance(error, store.Unreachable):
+            return ended("error", f"the search of the index failed: {error}")
+        return ended("error", f"the search of the index failed ({type(error).__name__})")
+    if left() <= 0:
+        return timed_out()
+    partial._set(retrieved=passages)
+
+    # Compose the context and send the request. The generation list and the context come
+    # into being when the first request is sent, from the passages placed in it.
+    context = compose_context(passages)
+    message = compose_message(context, question)
+
+    def generate(time_left: float):
+        partial._set(placed=passages, context=context)
+        return settings.generator.generate(config.instructions, message, time_left)
+
+    reply = attempts(
+        config.generation_model,
+        "the call to the generation model",
+        generate,
+        lambda reply: (reply.input_tokens, reply.output_tokens),
+    )
+    if isinstance(reply, Outcome):
+        return reply
+
+    # Read the reply.
+    if not isinstance(reply.text, str) or not reply.text:
+        return ended("error", "the reply of the generation model has no text")
+    return ended(status_of(reply.text, config.no_answer), reply=reply)

@@ -1,0 +1,559 @@
+"""The command `run make`: one run of the pipeline on a question set, and its record
+(specs/003-end-to-end-skeleton: spec.md, FR-011 to FR-021 and FR-025 to FR-030;
+data-model.md, "The steps before a run", "The bounds", "The budget of a run" and "Run
+record"; contracts/cli.md, "`run make`"; contracts/pipeline.md, "`wixqa_rag.making`" and "How
+`making.command` records a run"; research.md, sections 7, 9 and 13).
+
+The command works through the steps before a run and ends at the first that does not hold.
+Then it computes the bounds, asks the questions in the order of the set, each in a thread
+that it awaits for the time limit, and compares the budget before each. The record is
+written next to the runs directory, checked there with the run check of spec 2, and moved
+into the registry only when it passes.
+
+`command` is the only function of this feature that writes a file, and it writes new files
+only. It reaches the store through `store.connect`, `store.state_of`, `store.search`,
+`store.longest_passage_bytes` and the audit gate, and through nothing else.
+"""
+
+import dataclasses
+import json
+import os
+import re
+import shutil
+import threading
+import time
+from datetime import UTC, datetime
+from fractions import Fraction
+from pathlib import Path
+
+from wixqa_rag import (
+    audit,
+    bounds,
+    cli,
+    dataset,
+    index,
+    metrics,
+    pipeline,
+    pipelineconfig,
+    providers,
+    questionsets,
+    runs,
+    settings,
+    standin,
+    store,
+)
+
+NAME = "run make"
+
+# FR-018: the budget of a run without `--budget-usd`, and the largest budget of a run.
+DEFAULT_BUDGET_USD = 1.00
+LARGEST_BUDGET_USD = 1.00
+
+# Where a record that did not pass the run check is kept, outside version control.
+REJECTED_RUNS_DIR = Path("data", "rejected-runs")
+
+# A budget as it is typed: a decimal number.
+_BUDGET = re.compile(r"[0-9]+(\.[0-9]+)?")
+
+
+def _usd(amount: Fraction | float | int) -> str:
+    """A cost, a budget and a bound: eight digits after the decimal point."""
+    return f"{float(amount):.8f}"
+
+
+class Budget:
+    """The state of data-model.md, "The budget of a run": what the run spent, exactly, and
+    the two counters of its model calls."""
+
+    def __init__(self, budget: Fraction, question_bound: Fraction, prices: list[dict]) -> None:
+        self.budget = budget
+        self.question_bound = question_bound
+        self._prices = prices
+        self.spent = Fraction(0)
+        self.calls_at_bound = 0
+        self.calls_above_bound = 0
+
+    def covers_a_question(self) -> bool:
+        """Rule 1: whether what was spent and the bound of a question are within the budget."""
+        return self.spent + self.question_bound <= self.budget
+
+    def count(self, call: pipeline.Call, bound: Fraction) -> None:
+        """Rules 2 and 3: count one model call, whose bound is `bound`."""
+        if call.input_tokens is None:
+            self.spent += bound
+            self.calls_at_bound += 1
+            return
+        tokens = [
+            {
+                "model": call.model,
+                "input_tokens": call.input_tokens,
+                "output_tokens": call.output_tokens or 0,
+            }
+        ]
+        cost = metrics.exact_entry_cost(tokens, self._prices)
+        self.spent += cost
+        if cost > bound:
+            self.calls_above_bound += 1
+
+
+def _stop(reason: str, outcome: str) -> int:
+    cli.reason(reason)
+    return cli.verdict(NAME, outcome)
+
+
+def _rows(file: Path) -> list[dict]:
+    """The rows of a part file that passed the dataset check."""
+    return [json.loads(line) for line in file.read_bytes().split(b"\n") if line.strip()]
+
+
+def _bytes(text: str) -> int:
+    return len(text.encode("utf-8"))
+
+
+def _question_texts(directory: Path, manifest: dataset.Manifest) -> dict[str, str]:
+    """The text of every question of the question parts of a data directory, as published,
+    under its question identifier."""
+    texts = {}
+    for part in manifest.parts:
+        if part.role == "questions":
+            for number, row in enumerate(_rows(directory / part.path), start=1):
+                texts[questionsets.question_id(part.name, number)] = row["question"]
+    return texts
+
+
+def _not_asked(question: str) -> dict:
+    """The entry of a question that was not asked (contracts/records.md)."""
+    return {
+        "question_id": question,
+        "status": metrics.NOT_ASKED,
+        "retrieved_list": None,
+        "generation_list": None,
+        "context": None,
+        "answer": None,
+        "answer_sha256": None,
+        "tokens": [],
+        "cost_usd": 0.0,
+        "latency_seconds": None,
+        "retrieved": None,
+        "sources": None,
+        "model_reported": None,
+        "answer_cut_off": None,
+        "model_calls": 0,
+        "reason": None,
+        "generation_usage": None,
+    }
+
+
+def _with_cost(entry: dict, prices: list[dict]) -> dict:
+    """The entry with its `cost_usd`, after `tokens`: the order of the contract."""
+    with_cost = {}
+    for key, value in entry.items():
+        with_cost[key] = value
+        if key == "tokens":
+            with_cost["cost_usd"] = metrics.entry_cost(value, prices)
+    return with_cost
+
+
+def _ask(question_id: str, question: str, of_the_run: pipeline.Settings):
+    """Work on one question in a thread of its own and wait for it for the time limit of the
+    config (research.md, section 9). Returns the entry without its cost, the model calls,
+    and the failure about the run, if there was one."""
+    config = of_the_run.config
+    partial = pipeline.Partial()
+    partial.begin(config, of_the_run.clock)
+    of_the_question = dataclasses.replace(of_the_run, partial=partial)
+    returned: dict = {}
+
+    def work() -> None:
+        try:
+            returned["outcome"] = pipeline.answer(question_id, question, of_the_question)
+        except BaseException as error:
+            returned["error"] = error
+
+    thread = threading.Thread(target=work, name=f"question {question_id}", daemon=True)
+    thread.start()
+    thread.join(config.timeout_seconds)
+    if thread.is_alive():
+        # The limit passed: what the thread still returns is discarded.
+        partial.abandon()
+        return pipeline.timed_out_entry(question_id, partial), list(partial.calls), None
+    if "outcome" in returned:
+        return returned["outcome"].entry, returned["outcome"].calls, None
+    error = returned["error"]
+    if isinstance(error, providers.RunFailure):
+        return None, list(partial.abandon().calls), error
+    raise error
+
+
+def _write_json(file: Path, document: dict) -> None:
+    file.write_text(json.dumps(document, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+
+
+def command(
+    config_file: Path,
+    question_set: str,
+    name: str,
+    budget_usd: str | None = None,
+    stand_in: Path | None = None,
+    data_dir: Path | None = None,
+    sets_dir: Path | None = None,
+    runs_dir: Path | None = None,
+) -> int:
+    """The command `run make`: prints the lines and the verdict and returns the exit code 0,
+    2 or 3. `budget_usd` is the budget as it was typed, or None for the default."""
+    # The start time, and with it the run identifier, is taken once, before step 1.
+    started = datetime.now(UTC).replace(microsecond=0)
+    config_file = Path(config_file)
+    registry = settings.RUNS_DIR if runs_dir is None else Path(runs_dir)
+    for_the_study = registry == settings.RUNS_DIR
+
+    # Step 1: the name and the budget have their form.
+    try:
+        run_id = runs.run_id(started, name)
+    except ValueError:
+        return _stop(f"{name} is not a name of a run", "not carried out")
+    typed = None if budget_usd is None else str(budget_usd)
+    if typed is None:
+        budget = Fraction(repr(DEFAULT_BUDGET_USD))
+    else:
+        budget = Fraction(typed) if _BUDGET.fullmatch(typed) else Fraction(0)
+        if budget <= 0:
+            return _stop(f"{typed} is not a budget", "not carried out")
+
+    # Step 2: the limits of the spec.
+    if budget > Fraction(repr(LARGEST_BUDGET_USD)):
+        return _stop(f"the budget {typed} is above the limit {LARGEST_BUDGET_USD:.2f}", "refused")
+    if for_the_study and stand_in is not None:
+        return _stop(
+            f"a run with stand-ins is not written to {settings.RUNS_DIR.as_posix()}", "refused"
+        )
+    if for_the_study and data_dir is not None:
+        return _stop(
+            "a run on other data than the pinned dataset is not written to "
+            f"{settings.RUNS_DIR.as_posix()}",
+            "refused",
+        )
+
+    # Steps 3 and 4: the config can be read, and it is sound.
+    try:
+        config = pipelineconfig.read(config_file)
+    except pipelineconfig.ConfigError:
+        return _stop(f"the config {config_file.as_posix()} cannot be read", "not carried out")
+    except pipelineconfig.NotSound as error:
+        return _stop(error.reason, "refused")
+
+    cli.result("run", run_id)
+    cli.result("config", config.name)
+    if stand_in is not None:
+        cli.result("stand-ins", Path(stand_in).as_posix())
+
+    # Between steps 4 and 5: the stand-in directory.
+    if stand_in is None:
+        embedder = providers.OpenAIQuestionEmbedder(config.embedding_model)
+        generator = providers.OpenAIGenerator(
+            config.generation_model,
+            config.reasoning_effort,
+            config.max_output_tokens,
+            config.service_tier,
+        )
+    else:
+        try:
+            stand_ins = standin.read(stand_in)
+        except standin.StandInError as error:
+            return _stop(
+                f"the stand-in directory {Path(stand_in).as_posix()} cannot be read: {error}",
+                "not carried out",
+            )
+        embedder = stand_ins.question_embedder
+        generator = stand_ins.generator(config.service_tier)
+
+    # Step 5: the settings are present. No value of a setting is printed or recorded.
+    needed = ["DATABASE_URL"] if stand_in is not None else ["DATABASE_URL", "OPENAI_API_KEY"]
+    missing = [setting for setting in needed if not os.environ.get(setting, "")]
+    if missing:
+        for setting in missing:
+            cli.reason(str(settings.MissingSetting(setting)))
+        return cli.verdict(NAME, "not carried out")
+
+    # Step 6: the commit of the code can be read, for every registry: the record names it.
+    # For the registry of the study, the code does not differ from that commit.
+    code = index._code_commit()
+    if code is None:
+        return _stop("the commit of the code cannot be read", "not carried out")
+    commit, uncommitted_changes = code
+    if for_the_study and uncommitted_changes:
+        return _stop(f"the code differs from its commit {commit}", "refused")
+
+    # Step 7: the registry holds no run with this identifier.
+    if (registry / run_id).exists():
+        return _stop(f"run {run_id} exists in {registry.as_posix()}", "refused")
+
+    # Step 8: the data directory passes the dataset check, and the question set its check.
+    try:
+        if data_dir is None:
+            pinned = dataset.read_pinned()
+            directory = settings.data_dir_of_revision(pinned.revision)
+            examination = dataset.examine(directory, pinned)
+        else:
+            directory = Path(data_dir)
+            examination = dataset.examine(directory)
+    except dataset.DatasetError:
+        place = Path(data_dir).as_posix() if data_dir is not None else "the pinned dataset"
+        return _stop(f"the dataset check failed for {place}", "not carried out")
+    if examination.differences:
+        for text in examination.differences:
+            cli.difference(text)
+        return _stop(f"the dataset check failed for {directory.as_posix()}", "not carried out")
+    manifest = examination.manifest
+    sets = settings.SETS_DIR if sets_dir is None else Path(sets_dir)
+    check_failed = f"the check of question set {question_set} failed"
+    try:
+        checked = questionsets.examine_with_complemented(question_set, directory, sets)
+    except questionsets.SetNotFound as error:
+        return _stop(error.reason, "not carried out")
+    except questionsets.SetError as error:
+        cli.difference(str(error))
+        return _stop(check_failed, "not carried out")
+    except questionsets.ComplementedSetFailed as error:
+        for text in error.differences:
+            cli.difference(text)
+        cli.difference(str(error))
+        return _stop(check_failed, "not carried out")
+    if checked.differences:
+        for text in checked.differences:
+            cli.difference(text)
+        return _stop(check_failed, "not carried out")
+    the_set = checked.question_set
+    cli.result("question set", f"{the_set.version} ({the_set.role})")
+    if the_set.role == "held-out":
+        cli.result("held-out set", "its questions are not used to choose a setting")
+    cli.result("questions", len(the_set.questions))
+
+    # Step 9: the audit of the index with the question set of the run, through the gate.
+    cli.result("index", config.index)
+    try:
+        audited = audit.require_passed_audit(
+            config.index, data_dir, question_set=question_set, sets_dir=sets_dir
+        )
+    except audit.AuditNotPassed as error:
+        result = error.result
+        if result.outcome is audit.AuditOutcome.NOT_CARRIED_OUT:
+            return _stop(
+                f"the audit of the index {config.index} was not carried out: {result.reason}",
+                "not carried out",
+            )
+        for label, items in (
+            ("missing from index", result.missing_from_index),
+            ("not in corpus", result.not_in_corpus),
+            (
+                "unknown question references",
+                [f"{question} -> {article}" for question, article in result.unknown_references],
+            ),
+        ):
+            cli.result(label, len(items))
+            for item in items:
+                print(f"  {item}")
+        cli.result("audit outcome", "failed")
+        return _stop(f"the audit of the index {config.index} failed", "not carried out")
+    cli.result("audit outcome", "passed")
+
+    try:
+        connection = store.connect()
+    except store.Unreachable as error:
+        return _stop(str(error), "not carried out")
+    with connection:
+        # Step 10: the embedding model of the config is the one the index was built with.
+        try:
+            _, build_record = store.state_of(connection, config.index)
+            longest_passage = store.longest_passage_bytes(connection, config.index)
+            connection.rollback()
+        except store.Unreachable as error:
+            return _stop(str(error), "not carried out")
+        built_with = ((build_record or {}).get("embedding") or {}).get("model_requested")
+        if built_with != config.embedding_model:
+            return _stop(
+                f"the config names the embedding model {config.embedding_model}, "
+                f"the index {config.index} was built with {built_with}",
+                "refused",
+            )
+
+        # The bounds, from the config, the index, the corpus file and the question set.
+        prices = {price["model"]: price for price in config.prices}
+        corpus = next(part for part in manifest.parts if part.role == "corpus")
+        urls = {row["id"]: row["url"] for row in _rows(directory / corpus.path)}
+        texts = _question_texts(directory, manifest)
+        asked = [(question, texts[question]) for question, _ in the_set.questions]
+        longest_question = max((_bytes(text) for _, text in asked), default=0)
+        longest_url = max((_bytes(url) for url in urls.values()), default=0)
+        embedding_bound = bounds.call_bound(
+            bounds.embedding_input_limit(longest_question), 0, prices[config.embedding_model]
+        )
+        generation_bound = bounds.call_bound(
+            bounds.generation_input_limit(
+                _bytes(config.instructions),
+                config.top_k,
+                longest_passage,
+                longest_url,
+                longest_question,
+            ),
+            config.max_output_tokens,
+            prices[config.generation_model],
+        )
+        question_bound = bounds.question_bound(embedding_bound, generation_bound, config.max_calls)
+
+        # Step 11: the budget covers the bound of one question.
+        if budget < question_bound:
+            return _stop(
+                f"the budget {_usd(budget)} does not cover one question, "
+                f"whose bound is {_usd(question_bound)}",
+                "refused",
+            )
+
+        # Step 12: the bounds.
+        cli.result("bound of an embedding call", _usd(embedding_bound))
+        cli.result("bound of a generation call", _usd(generation_bound))
+        cli.result("bound of a question", _usd(question_bound))
+
+        # Step 13: the questions, in the order of the set, the budget before each.
+        def search(vector, top_k: int, time_left: float) -> list[pipeline.Passage]:
+            found = store.search(connection, config.index, vector, top_k, time_left)
+            return [
+                pipeline.Passage(
+                    article_id=article_id,
+                    passage_no=passage_no,
+                    text=text,
+                    similarity=similarity,
+                    url=urls[article_id],
+                )
+                for article_id, passage_no, text, similarity in found
+            ]
+
+        of_the_run = pipeline.Settings(
+            config=config,
+            embedder=embedder,
+            generator=generator,
+            search=search,
+            sleep=time.sleep,
+            clock=time.monotonic,
+        )
+        budget_of_the_run = Budget(budget, question_bound, config.prices)
+        entries: list[dict] = []
+        stopped_before = None
+        for number, (question, text) in enumerate(asked, start=1):
+            if stopped_before is None and not budget_of_the_run.covers_a_question():
+                stopped_before = question
+            if stopped_before is not None:
+                entries.append(_not_asked(question))
+            else:
+                entry, calls, failure = _ask(question, text, of_the_run)
+                for call in calls:
+                    of_embedding = call.model == config.embedding_model
+                    budget_of_the_run.count(
+                        call, embedding_bound if of_embedding else generation_bound
+                    )
+                if failure is not None:
+                    # A failure about the run: no record (FR-007).
+                    cli.result("spent_usd", _usd(budget_of_the_run.spent))
+                    return _stop(failure.reason, "not carried out")
+                entries.append(_with_cost(entry, config.prices))
+            cli.progress(f"{number} of {len(asked)}: {question} {entries[-1]['status']}")
+
+    # Step 14: the record, written next to the runs directory, checked, and moved into it.
+    replies_off_price = sum(
+        1
+        for entry in entries
+        if entry["generation_usage"] is not None
+        and (
+            entry["generation_usage"]["service_tier"] != config.service_tier
+            or entry["generation_usage"]["cached_tokens"]
+            or entry["generation_usage"]["cache_write_tokens"]
+        )
+    )
+    run_document = {
+        "run_id": run_id,
+        "started_at": started.strftime("%Y-%m-%dT%H:%M:%SZ"),
+        "commit": commit,
+        "uncommitted_changes": uncommitted_changes,
+        "pipeline_config": config.name,
+        "stand_ins": stand_in is not None,
+        "budget_usd": float(budget),
+        "spent_usd": float(budget_of_the_run.spent),
+        "bound_of_a_question_usd": float(question_bound),
+        "calls_at_bound": budget_of_the_run.calls_at_bound,
+        "calls_above_bound": budget_of_the_run.calls_above_bound,
+        "replies_off_price": replies_off_price,
+        "config": {
+            "dataset": {"name": manifest.name, "revision": manifest.revision},
+            "question_set": {
+                "version": the_set.version,
+                "role": the_set.role,
+                "fingerprint": the_set.fingerprint,
+            },
+            **config.document,
+            "experiment": None,
+        },
+    }
+    summary = runs.summary_document(run_document, the_set, entries, audited.to_document())
+
+    writing = registry.with_name(registry.name + ".writing")
+    written = writing / run_id
+    written.mkdir(parents=True)
+    _write_json(written / runs.RUN_FILE, run_document)
+    (written / runs.RESULTS_FILE).write_text(
+        "".join(json.dumps(entry, ensure_ascii=False) + "\n" for entry in entries),
+        encoding="utf-8",
+    )
+    _write_json(written / runs.SUMMARY_FILE, summary)
+    differences = list(runs.examine(run_id, writing, sets).differences)
+
+    # Step 15: the result lines and the verdict.
+    of_status = summary["breakdowns"]["all"]["status"]
+    counts = ", ".join(f"{status} {count}" for status, count in of_status.items())
+    not_asked = sum(1 for entry in entries if entry["status"] == metrics.NOT_ASKED)
+    cli.result("status, all questions", f"{len(entries)} questions, {counts}")
+    cli.result("questions asked", len(entries) - not_asked)
+    cli.result("questions not asked", not_asked)
+    cli.result("answers cut off", sum(1 for entry in entries if entry["answer_cut_off"]))
+    cli.result("calls counted at their bound", budget_of_the_run.calls_at_bound)
+    cli.result("calls above their bound", budget_of_the_run.calls_above_bound)
+    cli.result("replies off price", replies_off_price)
+    cli.result("budget_usd", _usd(budget))
+    cli.result("spent_usd", _usd(budget_of_the_run.spent))
+
+    if differences:
+        rejected = REJECTED_RUNS_DIR / run_id
+        rejected.parent.mkdir(parents=True, exist_ok=True)
+        shutil.move(str(written), str(rejected))
+        (rejected / "differences.txt").write_text(
+            "".join(f"{text}\n" for text in differences), encoding="utf-8"
+        )
+        _remove_if_empty(writing)
+        cli.result("record check", "failed")
+        for text in differences:
+            cli.difference(text)
+        return _stop(
+            f"the record did not pass the run check; it is kept in {rejected.as_posix()}",
+            "not carried out",
+        )
+
+    registry.mkdir(parents=True, exist_ok=True)
+    os.rename(written, registry / run_id)
+    _remove_if_empty(writing)
+    cli.result("record", (registry / run_id).as_posix())
+    cli.result("record check", "passed")
+    if stopped_before is not None:
+        cli.reason(
+            f"the run stopped at its budget of {_usd(budget)} before {stopped_before}: "
+            f"{_usd(budget_of_the_run.spent)} spent, and one question can cost "
+            f"{_usd(question_bound)}"
+        )
+        return cli.verdict(NAME, "stopped")
+    return cli.verdict(NAME, "done")
+
+
+def _remove_if_empty(directory: Path) -> None:
+    """Remove the working place next to a registry when no other run is being written."""
+    try:
+        directory.rmdir()
+    except OSError:
+        pass

@@ -75,6 +75,12 @@ def carry_out(name: str, action: Callable[[], int]) -> int:
     except settings.MissingSetting as error:
         reason(str(error))
     except Exception as error:
+        if type(error).__name__ == "Unreachable" and type(error).__module__ == "wixqa_rag.store":
+            # The store did not answer within a limit, or cannot be reached: its message
+            # holds nothing of the library's error. The store is not imported for a command
+            # that does not use it.
+            reason(str(error))
+            return verdict(name, "not carried out")
         progress(settings.hide_values(traceback.format_exc()).rstrip())
         text = settings.hide_values(f"unexpected error ({type(error).__name__}): {error}")
         reason(" ".join(text.split()))
@@ -128,12 +134,10 @@ def _dataset_check(arguments: argparse.Namespace) -> int:
 
 
 def _index_build(arguments: argparse.Namespace) -> int:
-    if arguments.stand_in is not None:
-        # The build with stand-ins comes with the pipeline (tasks.md, Phase 4).
-        reason("index build with --stand-in is not built yet")
-        return verdict("index build", "not carried out")
-
     from wixqa_rag import embedding, index
+
+    if arguments.stand_in is not None:
+        return index.build_with_stand_ins(arguments.index, arguments.data_dir, arguments.stand_in)
 
     # The embedder makes its client, and reads the provider key, at its first request.
     return index.build(arguments.index, arguments.data_dir, embedding.Embedder())
@@ -214,9 +218,18 @@ def _run_compare(arguments: argparse.Namespace) -> int:
 
 
 def _run_make(arguments: argparse.Namespace) -> int:
-    # The run itself comes with the pipeline (tasks.md, Phase 4).
-    reason("run make is not built yet")
-    return verdict("run make", "not carried out")
+    from wixqa_rag import making
+
+    return making.command(
+        arguments.config,
+        arguments.set,
+        arguments.name,
+        arguments.budget_usd,
+        arguments.stand_in,
+        arguments.data_dir,
+        arguments.sets_dir,
+        arguments.runs_dir,
+    )
 
 
 def _add_registry(command) -> None:
