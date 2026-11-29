@@ -5,8 +5,10 @@ Covers:
 
 - spec.md, FR-012: the eleven steps in their order, each with its verdict; "In every such
   case nothing is retrieved, no model is called and no record is written"; FR-014 (a run
-  written to `evals/runs/` is refused when the code differs from its commit, and every run
-  when the registry holds its identifier); FR-018 (the budget); FR-025 (stand-ins and other
+  is not carried out when the commit of the code cannot be read, "whatever registry it is
+  for" (owner's decision of 2026-11-29); a run written to `evals/runs/` is refused when the
+  code differs from its commit, and every run when the registry holds its identifier);
+  FR-018 (the budget); FR-025 (stand-ins and other
   data are not combined with the study's registry); FR-029 (refused and not carried out
   share exit code 2 and are told apart by the verdict line); FR-030 (no secret in the
   output);
@@ -496,6 +498,186 @@ def test_step_6_does_not_apply_to_another_registry(world, capsys):
     assert not [reason for reason in result.reasons if "differs from its commit" in reason]
 
 
+# --- Step 6, for every registry: the commit of the code can be read -----------------------------
+
+NO_COMMIT = "the commit of the code cannot be read"
+
+
+@pytest.fixture
+def no_checkout(world, monkeypatch):
+    """The temporary root is no Git checkout, and Git is kept from finding one above it."""
+    monkeypatch.setenv("GIT_CEILING_DIRECTORIES", str(world.root.parent))
+    assert not (world.root / ".git").exists()
+
+
+def assert_ended_at_step_6_without_a_commit(world, result) -> None:
+    """Step 6: "For every registry: the commit of the code can be read"; otherwise "not
+    carried out with `the commit of the code cannot be read` when there is no checkout, for
+    every registry"; spec.md, clarification of 2026-11-29: "before any provider is called".
+    The command ends before step 8 (no line of the question set), before step 9 (no audit,
+    no connection to the store, no line of the index) and before a model is called."""
+    assert_ended(world, result, "not carried out")
+    assert result.exit_code == 2
+    assert result.reasons == [NO_COMMIT]
+    assert not [
+        line
+        for line in result.lines
+        if line.startswith(("question set:", "questions:", "index:", "audit outcome:", "bound of"))
+    ], result.stdout
+    assert world.audit_calls == [] and world.connections == [] and world.model_calls == []
+
+
+@pytest.mark.parametrize(
+    "runs_dir", ["data/runs", "registries/of-a-test"], ids=["data/runs", "another directory"]
+)
+def test_step_6_without_a_checkout_a_run_for_another_registry_is_not_carried_out(
+    world, capsys, no_checkout, runs_dir
+):
+    """FR-014: "a run MUST NOT be carried out when that commit cannot be read, whatever
+    registry it is for". A run with stand-ins into another registry than `evals/runs`, with
+    every other step holding: it ends at step 6, and the registry is not made."""
+    result = typed(world, capsys, runs_dir=Path(runs_dir))
+
+    assert_ended_at_step_6_without_a_commit(world, result)
+    assert not (world.root / runs_dir).exists()
+    assert not (world.root / "evals").exists()
+
+
+def a_changed_corpus(world) -> dict:
+    corpus = world.root / "data" / "harness" / "hx.jsonl"
+    corpus.write_bytes(corpus.read_bytes().replace(b"48 hours", b"72 hours"))
+    return {}
+
+
+def a_failed_audit(world) -> dict:
+    audit = importlib.import_module("wixqa_rag.audit")
+    world.audit_result = audit.AuditResult(
+        index="harness",
+        outcome=audit.AuditOutcome.NOT_CARRIED_OUT,
+        reason="index harness does not exist",
+    )
+    return {}
+
+
+def a_silent_store(world) -> dict:
+    world.unreachable = True
+    return {}
+
+
+@pytest.mark.parametrize(
+    "later_step",
+    [
+        a_changed_corpus,
+        lambda world: {"data_dir": Path("data/no-such-data")},
+        lambda world: {"question_set": "no-such-set"},
+        lambda world: {"question_set": "harness-other-gold"},
+        a_failed_audit,
+        a_silent_store,
+        lambda world: {"config_file": world.config("harness-other-embedding")},
+        lambda world: {"config_file": world.config("harness-budget"), "budget_usd": "0.005"},
+    ],
+    ids=[
+        "step 8, the data directory fails its check",
+        "step 8, the data directory does not exist",
+        "step 8, the question set does not exist",
+        "step 8, the question set fails its check",
+        "step 9, the audit was not carried out",
+        "step 9, the store cannot be reached",
+        "step 10, another embedding model",
+        "step 11, a budget below the bound",
+    ],
+)
+def test_step_6_without_a_checkout_comes_before_the_dataset_the_set_the_audit_and_the_store(
+    world, capsys, no_checkout, later_step
+):
+    """FR-012: the command ends "at the first step that does not hold"; data-model.md: "Steps
+    1 to 7 need neither the dataset nor the store". Without a checkout, a run for another
+    registry whose step 8, 9, 10 or 11 does not hold either ends with the reason of step 6
+    alone: the dataset, the question set, the audit and the store were not reached."""
+    changes = later_step(world)
+
+    result = typed(world, capsys, **changes)
+
+    assert_ended_at_step_6_without_a_commit(world, result)
+
+
+def test_step_6_without_a_checkout_comes_before_step_7(world, capsys, no_checkout):
+    """FR-012, steps 6 and 7: a run whose identifier the registry already holds, typed where
+    no commit can be read, is not carried out for the commit, and is not refused for the
+    identifier."""
+    occupy(world.runs_dir, "harness")
+
+    result = typed(world, capsys)
+
+    assert_ended_at_step_6_without_a_commit(world, result)
+    assert not [reason for reason in result.reasons if "exists in" in reason]
+
+
+def a_config_that_lacks_a_field(world) -> dict:
+    document = without(example_config("harness"), "limits.max_calls") | {"name": "lacking"}
+    return {"config_file": world.write_config(document)}
+
+
+@pytest.mark.parametrize(
+    ("earlier_step", "verdict", "reason"),
+    [
+        (lambda world: {"name": "Harness"}, "not carried out", "Harness is not a name of a run"),
+        (lambda world: {"budget_usd": "zero"}, "not carried out", "zero is not a budget"),
+        (
+            lambda world: {"budget_usd": "1.5"},
+            "refused",
+            "the budget 1.5 is above the limit 1.00",
+        ),
+        (
+            lambda world: {"runs_dir": None},
+            "refused",
+            "a run with stand-ins is not written to evals/runs",
+        ),
+        (
+            lambda world: {"config_file": world.config("no-such-config")},
+            "not carried out",
+            "the config configs/no-such-config.json cannot be read",
+        ),
+        (
+            a_config_that_lacks_a_field,
+            "refused",
+            "the config configs/lacking.json lacks limits.max_calls",
+        ),
+    ],
+    ids=[
+        "step 1, the name",
+        "step 1, the budget",
+        "step 2, the budget above the limit",
+        "step 2, stand-ins with evals/runs",
+        "step 3, the config cannot be read",
+        "step 4, the config lacks a field",
+    ],
+)
+def test_without_a_checkout_the_reason_of_an_earlier_step_still_wins(
+    world, capsys, no_checkout, earlier_step, verdict, reason
+):
+    """FR-012: the steps are checked in their order. Where no commit can be read, a request
+    that does not hold at step 1, 2, 3 or 4 ends with the verdict and the reason of that
+    step, and the commit is not named."""
+    result = typed(world, capsys, **earlier_step(world))
+
+    assert_ended(world, result, verdict)
+    assert result.reasons == [reason]
+
+
+def test_without_a_checkout_the_missing_setting_of_step_5_still_wins(
+    world, capsys, no_checkout, monkeypatch
+):
+    """FR-012, steps 5 and 6: without the connection string and without a checkout, the
+    command names the setting and not the commit."""
+    monkeypatch.delenv("DATABASE_URL")
+
+    result = typed(world, capsys)
+
+    assert_ended(world, result, "not carried out")
+    assert result.reasons == ["the environment variable DATABASE_URL is not set"]
+
+
 # --- Step 7: the registry holds no run with this identifier -------------------------------------
 
 
@@ -513,6 +695,7 @@ def test_step_7_a_run_identifier_that_exists_is_refused(world, capsys):
     """tasks.md, T058: "and when the run identifier exists"; step 7: "The registry holds no
     directory named by the run identifier": `run <run id> exists in <runs directory>`
     (FR-014: "every run MUST be refused when the registry already holds its identifier")."""
+    make_checkout(world.root)  # Step 6 holds: the commit of the code can be read.
     occupy(world.runs_dir, "harness")
 
     result = typed(world, capsys)
@@ -544,6 +727,7 @@ def test_step_7_in_the_registry_of_the_study_in_a_git_checkout(world, capsys, st
 def test_step_7_a_run_of_another_name_is_not_refused_for_it(world, capsys):
     """The identifier is the start time and the name: a run of another name, started in the
     same second, has another identifier. Here it goes on and ends at step 8."""
+    make_checkout(world.root)  # Step 6 holds: the commit of the code can be read.
     occupy(world.runs_dir, "other")
 
     result = typed(world, capsys, question_set="no-such-set")
@@ -559,6 +743,7 @@ def test_step_8_a_data_directory_that_fails_its_check_is_not_carried_out(world, 
     """Step 8: "The data directory passes the dataset check": `the dataset check failed for
     <DIR>`. Here one article of the corpus file is changed, so the file no longer has the
     fingerprint of its manifest."""
+    make_checkout(world.root)  # Step 6 holds: the commit of the code can be read.
     corpus = world.root / "data" / "harness" / "hx.jsonl"
     corpus.write_bytes(corpus.read_bytes().replace(b"48 hours", b"72 hours"))
 
@@ -571,6 +756,7 @@ def test_step_8_a_data_directory_that_fails_its_check_is_not_carried_out(world, 
 def test_step_8_a_data_directory_that_does_not_exist_is_not_carried_out(world, capsys):
     """Step 8, for a directory that is absent (spec.md, edge cases: "the local copy of the
     dataset is absent")."""
+    make_checkout(world.root)  # Step 6 holds: the commit of the code can be read.
     result = typed(world, capsys, data_dir=Path("data/no-such-data"))
 
     assert_ended(world, result, "not carried out")
@@ -581,6 +767,7 @@ def test_step_8_a_data_directory_that_does_not_exist_is_not_carried_out(world, c
 def test_step_8_a_question_set_that_does_not_exist_is_not_carried_out(world, capsys):
     """Step 8: "the question set exists": `question set <V> does not exist in <sets
     directory>`."""
+    make_checkout(world.root)  # Step 6 holds: the commit of the code can be read.
     result = typed(world, capsys, question_set="no-such-set")
 
     assert_ended(world, result, "not carried out")
@@ -591,6 +778,7 @@ def test_step_8_a_question_set_that_fails_its_check_is_not_carried_out(world, ca
     """Step 8: "and passes the check of `set check`": `the check of question set <V>
     failed`. `harness-other-gold` records other gold articles for `hxa-003` than the dataset
     has (spec 2's data-model.md, "Example data")."""
+    make_checkout(world.root)  # Step 6 holds: the commit of the code can be read.
     result = typed(world, capsys, question_set="harness-other-gold")
 
     assert_ended(world, result, "not carried out")
@@ -600,6 +788,7 @@ def test_step_8_a_question_set_that_fails_its_check_is_not_carried_out(world, ca
 def test_the_lines_of_the_question_set_are_printed_once_step_8_holds(world, capsys):
     """contracts/cli.md: "`question set:` and `questions:` once step 8 holds; `index:` with
     step 9". A run that ends at step 9 has printed them; one that ends at step 8 has not."""
+    make_checkout(world.root)  # Step 6 holds: the commit of the code can be read.
     audit = importlib.import_module("wixqa_rag.audit")
     world.audit_result = audit.AuditResult(
         index="harness",
@@ -625,6 +814,7 @@ def test_step_9_the_audit_is_made_through_the_gate_with_the_question_set_of_the_
     scenario 1). The gate is asked once, for the index of the config, the data directory and
     the sets directory of the request, and the question set of the run. Here the audit was
     not carried out, so nothing follows."""
+    make_checkout(world.root)  # Step 6 holds: the commit of the code can be read.
     audit = importlib.import_module("wixqa_rag.audit")
     world.audit_result = audit.AuditResult(
         index="harness",
@@ -644,6 +834,7 @@ def test_step_9_the_audit_is_made_through_the_gate_with_the_question_set_of_the_
 def test_step_9_an_audit_that_was_not_carried_out_ends_the_run_with_its_reason(world, capsys):
     """Step 9: `the audit of the index <index> was not carried out: <the audit's reason>`;
     AC-011: "a `reason:` line that names the index `no-such-index` and the audit"."""
+    make_checkout(world.root)  # Step 6 holds: the commit of the code can be read.
     audit = importlib.import_module("wixqa_rag.audit")
     world.audit_result = audit.AuditResult(
         index="no-such-index",
@@ -665,6 +856,7 @@ def test_step_9_an_audit_that_failed_prints_its_lines_and_ends_the_run(world, ca
     """Step 9: `the audit of the index <index> failed` "after the lines of the audit";
     contracts/cli.md, the output of AC-012: the lines of the audit as `index audit` prints
     them, "with `audit outcome: failed` in place of the audit's own verdict line"."""
+    make_checkout(world.root)  # Step 6 holds: the commit of the code can be read.
     audit = importlib.import_module("wixqa_rag.audit")
     document = {
         "index": "harness",
@@ -707,6 +899,7 @@ def test_step_9_a_store_that_cannot_be_reached_ends_the_run_as_not_carried_out(w
     """FR-022: "A store that does not answer within the limit for connecting ends ... a run
     as not carried out, with the reason". The gate reports it as an audit that was not
     carried out, with the reason of `store.Unreachable`."""
+    make_checkout(world.root)  # Step 6 holds: the commit of the code can be read.
     audit = importlib.import_module("wixqa_rag.audit")
     world.audit_result = audit.AuditResult(
         index="harness",
@@ -730,6 +923,7 @@ def test_step_10_another_embedding_model_than_the_index_was_built_with_is_refuse
     """Step 10: "`models.embedding` is the `model_requested` of the build record": `the
     config names the embedding model <a>, the index <index> was built with <b>` (FR-003;
     AC-013). `harness-other-embedding.json` is sound, so it passes step 4."""
+    make_checkout(world.root)  # Step 6 holds: the commit of the code can be read.
     result = typed(world, capsys, config_file=world.config("harness-other-embedding"))
 
     assert_ended(world, result, "refused", reached_the_store=True)
@@ -760,6 +954,7 @@ def test_step_11_a_budget_below_the_bound_of_a_question_is_refused(world, capsys
     """Step 11: "The budget is not below the bound of a question": `the budget <X> does not
     cover one question, whose bound is <Y>` (FR-018, FR-019; AC-020 names the budget `0.005`
     and the bound `0.009`). With `harness-budget.json` the bound of a question is 0.009."""
+    make_checkout(world.root)  # Step 6 holds: the commit of the code can be read.
     result = typed(world, capsys, config_file=world.config("harness-budget"), budget_usd="0.005")
 
     assert_ended(world, result, "refused", reached_the_store=True)

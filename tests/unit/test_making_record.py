@@ -368,8 +368,9 @@ def test_the_config_of_the_record_is_the_file_without_its_name(world, example_ru
     fields of the pipeline config without `name`, and `experiment: null`"; contracts/
     records.md: "in the order of the example, between `question_set` and `experiment`"
     (FR-015)."""
+    config = example_run.run["config"]  # The run is made here, and with it its config file.
     of_the_file = read_json(world.root / "configs" / "harness-quick.json")
-    del of_the_file["name"]
+    assert of_the_file.pop("name") == "harness-quick"
     expected = {
         "dataset": {"name": "harness", "revision": None},
         "question_set": {
@@ -381,9 +382,9 @@ def test_the_config_of_the_record_is_the_file_without_its_name(world, example_ru
         "experiment": None,
     }
 
-    assert example_run.run["config"] == expected
-    assert json.dumps(example_run.run["config"]) == json.dumps(expected), "the keys in order"
-    assert len(example_run.run["config"]) == 14
+    assert config == expected
+    assert json.dumps(config) == json.dumps(expected), "the keys in order"
+    assert len(config) == 14
 
 
 def test_what_the_run_spent_is_the_cost_plus_the_bound_of_every_call_without_tokens(
