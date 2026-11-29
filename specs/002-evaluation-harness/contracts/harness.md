@@ -59,7 +59,9 @@ metrics.share_found({"hx-006"}, [])                                             
 
 | Name | Kind | Meaning |
 |---|---|---|
-| `STATUSES` | tuple | `("answered", "no_answer", "error", "timeout", "call_limit")` |
+| `STATUSES` | tuple | `("answered", "no_answer", "error", "timeout", "call_limit", "not_asked")` *(Changed on 2026-11-29 by spec 3, `specs/003-end-to-end-skeleton`: `not_asked` added, last.)* |
+| `NOT_ASKED` | text | `"not_asked"`. Added on 2026-11-29 by spec 3 |
+| `asked(entries)` | function | The entries whose status is not `not_asked`. Added on 2026-11-29 by spec 3 (FR-034) |
 | `BREAKDOWNS` | tuple | `("all", "single_article", "multi_article")` |
 | `LISTS` | tuple | `("generation_list", "retrieved_list")` |
 | `share_found(gold, items)` | function | A `fractions.Fraction`: the gold article ids among the distinct items, divided by the number of gold article ids. `None` when `gold` is empty or `items` is `None` |
@@ -73,6 +75,8 @@ metrics.share_found({"hx-006"}, [])                                             
 | `compare(questions, first_entries, second_entries)` | function | The pairwise comparison: a dictionary with `compared` (a number) and `left_out`, `gained` and `lost` (lists of question identifiers in the order of the set) |
 
 Numbers are computed exactly and turned into floating-point numbers once, at the end (research.md, section 7). `summarize` computes the cost of each entry from its `tokens`, not from its `cost_usd`.
+
+**Changed on 2026-11-29 by spec 3** (`specs/003-end-to-end-skeleton`, FR-034). `summarize` counts `not_asked` in the status object of each breakdown only when the run has such an entry (then in all three breakdowns, as the last key); it divides the total cost by the number of entries of the breakdown that were asked, and takes the median and the 95th percentile over their latencies. `per_question` gives `None` for both lists of a `not_asked` entry. `compare` is unchanged: the command `runs.compare` refuses an incomplete run before it calls it. For entries without the status `not_asked`, every function returns what it returned before.
 
 ## `wixqa_rag.runs`
 
@@ -101,6 +105,8 @@ examination = runs.examine("20261101T100000Z-example-a", Path("tests/data/runs")
 | `check(run=None, runs_dir=None, sets_dir=None)` | function | The command `run check`, for one run or, with `run=None`, for the registry: prints the lines and the verdict and returns the exit code |
 | `report(run, per_question=False, runs_dir=None, sets_dir=None)` | function | The command `run report` |
 | `compare(first, second, runs_dir=None, sets_dir=None)` | function | The command `run compare` |
+
+**Added on 2026-11-29 by spec 3** (FR-032 to FR-034): `RunExamination` gains `asked`, the number of entries that were asked, or `None` when the entries could not be read, and `incomplete`, `True` when at least one entry has the status `not_asked`. `runs.examine` reports the differences 17 to 20 of data-model.md. `runs.compare` refuses an incomplete run. `runs.check` and `runs.report` print the lines of an incomplete run that contracts/cli.md lists. The modules `metrics` and `runs` still import neither `store`, nor `embedding`, nor `audit`, nor a module of spec 3.
 
 ## `wixqa_rag.settings`: additions
 

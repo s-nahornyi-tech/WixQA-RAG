@@ -230,6 +230,7 @@ One JSON document. `tests/data/runs/20261101T100000Z-example-a/run.json`:
 | `started_at` | string | The start of the run |
 | `commit` | string | The commit of the code that produced the run, as a full hash |
 | `uncommitted_changes` | boolean | `true` when the working tree differed from that commit |
+| `budget_usd`, `spent_usd`, `calls_at_bound` | number, number, integer | **Added on 2026-11-29 by spec 3** (FR-018, FR-021): the budget of the run, what the run spent, and the number of model calls counted at their bound. They stand outside `config`, are written by `run make`, and are defined in spec 3's contracts/records.md. The check of this feature does not require them: the example records of this feature do not have them |
 | `config.dataset.name`, `config.dataset.revision` | string; string or `null` | The dataset of the run |
 | `config.question_set.version` | string | The question set of the run |
 | `config.question_set.role` | string | `golden` or `held-out`, as the set's record says |
@@ -294,10 +295,27 @@ The entry of `hxa-005`, which failed before anything was retrieved:
 }
 ```
 
+**Added on 2026-11-29 by spec 3** (`specs/003-end-to-end-skeleton`, FR-020 and FR-033): the entry of a question that was not asked because the run stopped at its budget. It is the entry of `hxa-004` in `tests/data/runs-invalid-003/20261105T100000Z-example-e`:
+
+```json
+{
+  "question_id": "hxa-004",
+  "status": "not_asked",
+  "retrieved_list": null,
+  "generation_list": null,
+  "context": null,
+  "answer": null,
+  "answer_sha256": null,
+  "tokens": [],
+  "cost_usd": 0.0,
+  "latency_seconds": null
+}
+```
+
 | Field | Type | Meaning |
 |---|---|---|
 | `question_id` | string | The question identifier |
-| `status` | string | `answered`, `no_answer`, `error`, `timeout` or `call_limit` |
+| `status` | string | `answered`, `no_answer`, `error`, `timeout`, `call_limit` or `not_asked` *(Changed on 2026-11-29 by spec 3, `specs/003-end-to-end-skeleton`: `not_asked` added.)* |
 | `retrieved_list` | list of strings, or `null` | The list before reranking as ordered article ids; `null` when it was not produced; `[]` when it was produced and is empty |
 | `generation_list` | list of strings, or `null` | The list passed to generation, in the same form |
 | `context` | string or `null` | The exact text passed to the generator |
@@ -305,7 +323,7 @@ The entry of `hxa-005`, which failed before anything was retrieved:
 | `answer_sha256` | string or `null` | The SHA-256 of the UTF-8 bytes of `answer` |
 | `tokens[]` | list of objects | `model`, `input_tokens`, `output_tokens`: the token counts of this question, summed per model |
 | `cost_usd` | number | The cost of answering this question |
-| `latency_seconds` | number | Wall-clock seconds from receiving the question to returning an answer or failing |
+| `latency_seconds` | number or `null` | Wall-clock seconds from receiving the question to returning an answer or failing; `null` exactly when the status is `not_asked` *(Changed on 2026-11-29 by spec 3, `specs/003-end-to-end-skeleton`: `null` allowed.)* |
 
 ### `summary.json`: the audit result and the numbers
 
@@ -456,13 +474,13 @@ One JSON document, written with `json.dumps(document, indent=2, ensure_ascii=Fal
 | `audit` | object | The audit result of the index, in the form of spec 1's contracts/records.md, "Audit result", with the three fields `question_set.version`, `question_set.role` and `question_set.fingerprint` that an audit with `--set` writes |
 | `breakdowns.all`, `breakdowns.single_article`, `breakdowns.multi_article` | object | The numbers for all questions, for single-article and for multi-article questions |
 | `breakdowns.*.questions` | integer | The questions of the breakdown |
-| `breakdowns.*.status` | object | The count of each status, with the five keys in the order `answered`, `no_answer`, `error`, `timeout`, `call_limit` |
+| `breakdowns.*.status` | object | The count of each status, with the five keys in the order `answered`, `no_answer`, `error`, `timeout`, `call_limit`; for an incomplete run `not_asked` follows as a sixth key, in each of the three breakdowns *(Changed on 2026-11-29 by spec 3, `specs/003-end-to-end-skeleton`, spec 3 FR-034.)* |
 | `breakdowns.*.generation_list`, `breakdowns.*.retrieved_list` | object | `questions`, `mean_share_found`, `all_found`, `share_all_found` |
 | `breakdowns.*.cost_usd` | object | `total` and `per_question`, the cost of answering in US dollars |
 | `breakdowns.*.latency_seconds` | object | `median` and `p95` |
 | `retrieval_misses` | list of strings | Question identifiers, in the order of the set |
 | `questions_without_gold_articles` | integer | Questions of the set without a gold article |
 
-A number over no question is `null`, except a total cost, which is `0.0` (data-model.md, "Summary").
+A number over no question is `null`, except a total cost, which is `0.0` (data-model.md, "Summary"). For an incomplete run, the cost per question and the two numbers of the latency are taken over the questions that were asked. *(Changed on 2026-11-29 by spec 3, `specs/003-end-to-end-skeleton`, spec 3 FR-034.)*
 
 The summary holds no number of the judge. Spec 4 adds those, and the cost of judging, in files of its own in the same directory.

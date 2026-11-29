@@ -35,6 +35,8 @@ The general rules of spec 1's [contracts/cli.md](../../001-corpus-and-audit/cont
 | `run check` | `run check: passed` | `run check: failed` | `run check: not carried out` |
 | `run compare` | `run compare: done` | never | `run compare: refused` or `run compare: not carried out` |
 
+**Added on 2026-11-29 by spec 3** (`specs/003-end-to-end-skeleton`, FR-029): the command `run make` joins the group `run`. Its verdict lines are `run make: done` (exit code 0), `run make: stopped` (exit code 3), `run make: refused` and `run make: not carried out` (exit code 2). The verdict word `stopped` and the exit code 3 belong to `run make` alone; no command of this file gets a new exit code. The command is fixed in spec 3's [contracts/cli.md](../../003-end-to-end-skeleton/contracts/cli.md).
+
 `refused` means that the request conflicts with what already exists or with a condition the spec sets. `not carried out` means that something outside the request stopped the command.
 
 The verdict lines and the names of the result lines in this file are fixed. The wording after `difference:` and `reason:` is fixed as far as this file states it; a line always names the question, the part, the version, the run or the parameter concerned.
@@ -279,6 +281,7 @@ run report: done
 ```
 
 - The role stands in parentheses after the version: `question set: harness-hxc (held-out)` for a run on a held-out set.
+- **Added on 2026-11-29 by spec 3** (FR-034): for an incomplete run, and only for one, the line `incomplete run: <m> of <n> questions asked` follows `questions:`; each of the three `status,` lines ends with `, not_asked <k>`; and the cost and latency lines state `<m> questions asked` in place of `<n> questions`, with the number of questions of the breakdown that were asked: `cost_usd answering, all questions: 3 questions asked, total 0.00400000, per question 0.00133333`. The report of a complete run is unchanged.
 - A breakdown without questions prints its lines with `0 questions` and `undefined` for every mean, share, cost per question and latency: `generation list, multi-article: 0 questions, mean share_found undefined, all_found 0 of 0 (undefined)`.
 
 With `--per-question`, one more block stands before the verdict line: the line `per question: <n>` and one indented line per question, in the order of the set:
@@ -323,12 +326,20 @@ run check: passed
 
 For an experiment run the line `baseline: <run id>` follows `questions:`. The lines `question set:` and `questions:` are printed when `run.json` and the record of the set can be read; they are left out otherwise.
 
+**Added on 2026-11-29 by spec 3** (FR-033, FR-034): for an incomplete run the line `incomplete run: <m> of <n> questions asked` follows `questions:`, also when the check passes.
+
 | Difference | Line |
 |---|---|
 | A required field of an entry is absent | `difference: <question> lacks the field <field>` |
 | A question of the set has no entry | `difference: <question> is a question of the question set and has no entry` |
 | An entry names a question outside the set | `difference: <question> has an entry and is not a question of the question set` |
-| A status is not one of the five | `difference: <question> has the status <status>, which is not one of the five` |
+| A status is not one of the six *(Changed on 2026-11-29 by spec 3, `specs/003-end-to-end-skeleton`: "five" became "six", twice.)* | `difference: <question> has the status <status>, which is not one of the six` |
+| The entries are not in the order of the set (added on 2026-11-29 by spec 3, FR-023) | `difference: <question> stands before <question>; the question set has them in the other order` |
+| An answered or `no_answer` entry has no context (added by spec 3, FR-024) | `difference: <question> has the status <status> and no context` |
+| A `not_asked` entry holds something (added by spec 3, FR-033) | `difference: <question> has the status not_asked and a <field>` |
+| An entry with another status has no latency (added by spec 3, FR-033) | `difference: <question> has the status <status> and no latency_seconds` |
+| An entry with another status stands after a `not_asked` entry (added by spec 3, FR-033) | `difference: <question> has the status <status> after <question>, which was not asked` |
+| Experiment: the baseline is incomplete (added by spec 3, FR-032) | `difference: the baseline <run id> is an incomplete run: <m> of <n> questions asked` |
 | The hash of an answer differs | `difference: <question> has an answer_sha256 that is not the hash of its answer` |
 | The cost of an entry differs | `difference: <question> has cost_usd <n>, its tokens and the prices give <m>` |
 | A number of the summary differs | `difference: the summary states <field> <n> for the <generation list or retrieved list>, <breakdown>; the results give <m>`; for a number that belongs to no list: `difference: the summary states <field> <n> for <breakdown>; the results give <m>` |
@@ -351,6 +362,8 @@ runs on golden sets: 2
 runs on held-out sets: 2
 run check: passed
 ```
+
+**Added on 2026-11-29 by spec 3** (FR-034): when the registry holds at least one incomplete run, the line `incomplete runs: <n>` follows `runs on held-out sets:`. A registry without an incomplete run prints the four lines above and no fifth.
 
 When runs failed, each of their differences is printed before the verdict with the run in front: `difference: <run id>: <the line for one run, without its "difference: ">`.
 
@@ -412,6 +425,7 @@ The identifiers under `left out:`, `gained:` and `lost:` are in the order of the
 | A record does not pass its check | `reason: the run check failed for <ID>` | `run compare: refused` | 2 |
 | The runs are on different question sets | `reason: the runs are on different question sets: <V> and <W>` | `run compare: refused` | 2 |
 | The runs are on one version, and the record of the set changed between the checks of the two runs | `reason: the runs are on different records of the question set <V>: <fingerprint> and <fingerprint>` | `run compare: refused` | 2 |
+| One of the runs is incomplete (added on 2026-11-29 by spec 3, FR-032) | `reason: <ID> is an incomplete run: <m> of <n> questions asked` | `run compare: refused` | 2 |
 | A run does not exist, or `ID` is not a run identifier | `reason: run <ID> does not exist in <runs directory>` | `run compare: not carried out` | 2 |
 | Any other error | `reason: …` | `run compare: not carried out` | 2 |
 
