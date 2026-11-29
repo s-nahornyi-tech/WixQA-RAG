@@ -30,7 +30,7 @@
 # "example" with one selection of tests, those marked "paid". Today that is one test: it asks three
 # questions of the example data with the real providers, with a budget of 0.01 US dollar. What the
 # test left in data/runs-provider/ and the output of the test are saved as an artifact. Nothing is
-# recorded in the repository. No other scope runs a test marked "paid" or "baseline".
+# recorded in the repository. No other scope runs a test marked "paid".
 #
 # Label "run:baseline", after the owner's go-ahead for this run: the job "make the baseline run"
 # restores the index wixqa-001 from its snapshot, fetches the dataset, and types one command once,
@@ -200,8 +200,9 @@ jobs:
         run: bash .github/scripts/snapshot.sh restore-recorded "${RUNNER_TEMP}/snapshots"
 
       # The scopes "example" and "full" run these tests; for the scope "example" they are the
-      # whole scope. Neither scope runs a test marked "paid" or "baseline"
-      # (specs/003-end-to-end-skeleton/research.md, section 16). In this job the provider key
+      # whole scope. Neither scope runs a test marked "paid"; the tests marked "baseline" read
+      # the recorded baseline run and run here (specs/003-end-to-end-skeleton/research.md,
+      # section 16). In this job the provider key
       # reaches the three steps that run pytest, and the step that looks for the key in the files
       # of the paid test before they are saved. The reports are written outside the repository.
       - name: Tests that need no published dataset
@@ -210,7 +211,7 @@ jobs:
         env:
           OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
         run: >-
-          uv run pytest -m "not real_data and not paid and not baseline"
+          uv run pytest -m "not real_data and not paid"
           --junit-xml="${RUNNER_TEMP}/junit-example.xml"
 
       - name: Publish the results of these tests as annotations
@@ -254,7 +255,7 @@ jobs:
           bash .github/scripts/watch-store.sh 60 &
           watcher="$!"
           status=0
-          uv run pytest -m "real_data and not paid and not baseline" -o junit_logging=all \
+          uv run pytest -m "real_data and not paid" -o junit_logging=all \
             --junit-xml="${RUNNER_TEMP}/junit-real-data.xml" || status="$?"
           kill "${watcher}" 2> /dev/null || true
           wait "${watcher}" 2> /dev/null || true

@@ -74,14 +74,15 @@ jobs:
 
       # The "checks" tier: every test that needs neither the provider nor the dataset host.
       # The test marked "paid" calls the generation provider and runs only for its own label in
-      # the workflow "acceptance"; the tests marked "baseline" read the record of the baseline
-      # run, which does not exist yet (specs/003-end-to-end-skeleton/research.md, section 16).
+      # the workflow "acceptance". The tests marked "baseline" read the record of the baseline
+      # run, which is on the branch, and run here (specs/003-end-to-end-skeleton/research.md,
+      # section 16).
       # The report is written outside the repository.
       - name: Tests
         id: tests
         if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         run: >-
-          uv run pytest -m "not provider and not real_data and not paid and not baseline"
+          uv run pytest -m "not provider and not real_data and not paid"
           --junit-xml="${RUNNER_TEMP}/junit-checks.xml"
 
       - name: Publish the test results as annotations
