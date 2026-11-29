@@ -812,3 +812,160 @@ def test_model_calls_is_the_number_of_calls_that_were_made(scene):
 
     assert entry["model_calls"] == len(made.outcome.calls)
     assert entry["model_calls"] == len(made.embedder.calls) + len(made.generator.calls)
+
+
+# --- Found in the review of 587de06 -------------------------------------------------------------
+
+
+def test_no_call_is_sent_when_the_limit_on_model_calls_is_already_reached():
+    """Review finding A1; spec.md, FR-008, and the fifth clarification after the approval
+    (owner's decision of 2026-11-29): "no call is ever sent beyond `max_calls`; when the
+    embedding has used every call, the request is not sent and the question ends as
+    `call_limit`, with its lists and its context"; data-model.md, "How a question ends": the
+    row "Calls = `max_calls` already ...: `call_limit`: Both lists, the retrieved items, the
+    context; no request is sent". The embedding fails temporarily `max_calls − 1` times and
+    then succeeds."""
+    scene = Scene(embedding=[Step(temporary())] * (MAX_CALLS - 1) + [Step(embedded())])
+
+    entry = scene.run()
+
+    made = len(scene.embedder.calls) + len(scene.generator.calls)
+    assert made <= MAX_CALLS, (
+        f"FR-008: at most {MAX_CALLS} model calls for one question; {made} were made: "
+        f"{len(scene.embedder.calls)} to the embedding model and {len(scene.generator.calls)} "
+        "to the generation model"
+    )
+    assert scene.generator.calls == [], "no call is left for the generation model"
+    assert entry["status"] == "call_limit"
+    assert entry["model_calls"] == MAX_CALLS
+    assert scene.calls == [NO_EMBEDDING] * (MAX_CALLS - 1) + [EMBEDDING_CALL]
+    assert entry["retrieved_list"] == LISTS and entry["generation_list"] == LISTS
+    assert [item["article_id"] for item in entry["retrieved"]] == LISTS
+    assert entry["context"] is not None and entry["context"].startswith("Passages:")
+    assert_no_answer_fields(entry)
+    assert_a_reason(entry)
+    assert entry["tokens"] == [EMBEDDING_TOKENS]
+
+
+class AbandoningClock(FakeClock):
+    """A clock of the test that abandons the `Partial` of the question at one reading of the
+    clock: the moment between the check of the time that is left and the sending of a call
+    (review finding A3)."""
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.partial = None
+        self.abandon_at: int | None = None
+        self.readings = 0
+
+    def __call__(self) -> float:
+        self.readings += 1
+        if self.partial is not None and self.readings == self.abandon_at:
+            self.partial.abandon()
+        return super().__call__()
+
+
+def scene_with_partial(abandon_at_reading=None):
+    """A scene whose question is given a `Partial` that the caller has begun, as
+    `making._ask` does, and a clock that abandons it at one reading."""
+    scene = Scene()
+    clock = AbandoningClock()
+    scene.clock = clock
+    for double in (scene.embedder, scene.generator, scene.search):
+        double.clock = clock
+    config = importlib.import_module("wixqa_rag.pipelineconfig").read(CONFIGS / "harness.json")
+    module = pipeline()
+    partial = module.Partial()
+    partial.begin(config, clock)
+    clock.partial = partial
+    clock.readings = 0
+    clock.abandon_at = abandon_at_reading
+    settings = module.Settings(
+        config=config,
+        embedder=scene.embedder,
+        generator=scene.generator,
+        search=scene.search,
+        sleep=clock.sleep,
+        clock=clock,
+        partial=partial,
+    )
+    return scene, module, settings, partial
+
+
+def answer_abandoned(module, settings):
+    """Ask the question and keep what `answer` raised: the calls are asserted first, so that
+    a test fails on the call that was sent and not on what followed it. contracts/
+    pipeline.md, `answer`: "It raises `providers.RunFailure` and nothing else"."""
+    try:
+        module.answer(QUESTION_ID, question(), settings)
+    except Exception as error:  # noqa: BLE001 - asserted by the caller after the calls
+        return error
+    return None
+
+
+def test_no_call_is_sent_after_the_question_was_abandoned_before_the_send():
+    """Review finding A3; research.md, section 9: when the limit passes "what is under way is
+    abandoned" and the run goes on; data-model.md, "The budget of a run": a call is counted
+    by rule 2 or 3. A call that is sent after the question was abandoned is counted by
+    neither. Here the `Partial` is abandoned at the first reading of the clock inside
+    `answer`: the reading of the time that is left before the embedding call, while nothing
+    is in flight. The embedding model is not called."""
+    scene, module, settings, partial = scene_with_partial(abandon_at_reading=1)
+
+    raised = answer_abandoned(module, settings)
+
+    assert partial.abandoned, "the clock of the test abandoned the question"
+    assert scene.embedder.calls == [], (
+        "no model call is sent for a question that was abandoned: such a call would be "
+        "counted neither with its tokens nor at its bound"
+    )
+    assert scene.generator.calls == []
+    assert raised is None or isinstance(raised, providers().RunFailure), repr(raised)
+
+
+def test_no_generation_call_is_sent_after_the_question_was_abandoned_after_the_search():
+    """Review finding A3, at the second call: the question is abandoned while the search is
+    made, so between two model calls, with nothing in flight. The generation model is not
+    called."""
+    scene, module, settings, partial = scene_with_partial()
+
+    real_search = scene.search
+
+    def search(vector, top_k, time_left):
+        found = real_search(vector, top_k, time_left)
+        partial.abandon()
+        return found
+
+    settings = module.Settings(
+        config=settings.config,
+        embedder=settings.embedder,
+        generator=settings.generator,
+        search=search,
+        sleep=settings.sleep,
+        clock=settings.clock,
+        partial=partial,
+    )
+
+    raised = answer_abandoned(module, settings)
+
+    assert len(scene.embedder.calls) == 1
+    assert scene.generator.calls == [], (
+        "no model call is sent for a question that was abandoned between two calls"
+    )
+    assert raised is None or isinstance(raised, providers().RunFailure), repr(raised)
+
+
+def test_the_time_that_is_left_is_checked_before_every_call():
+    """Review finding A2, the time check; FR-008: a call is made again only while "the time
+    limit has not passed"; contracts/pipeline.md, `answer`: "it gives every call the time
+    left and returns a `timeout` entry when no time is left". The first attempt at
+    generation fails temporarily 0.05 seconds before the limit; the wait of 0.1 seconds is cut
+    to what is left, and then no time is left: the generation model is not called again."""
+    scene = Scene(generation=[Step(temporary(), TIMEOUT - 0.05), Step(generated())])
+
+    entry = scene.run()
+
+    assert entry["status"] == "timeout"
+    assert len(scene.generator.calls) == 1, "no call is sent when no time is left"
+    assert scene.clock.slept == pytest.approx([0.05])
+    assert scene.calls == [EMBEDDING_CALL, NO_GENERATION]

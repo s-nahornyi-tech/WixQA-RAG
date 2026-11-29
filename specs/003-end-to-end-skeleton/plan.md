@@ -293,7 +293,7 @@ The plan reads the points below as follows, in each case in the direction of the
 9. **The key names** of the config, of the additions to `run.json` and of the additions to an entry (spec, "Assumptions"): contracts/records.md.
 10. **Further fields of a record.** `pipeline_config`, `stand_ins`, `bound_of_a_question_usd`, `calls_above_bound` and `replies_off_price` in `run.json`, and `generation_usage` in an entry. Spec 2 allows a later spec to add fields.
 11. **Where a rejected record goes (FR-013, FR-029).** `data/rejected-runs/<run id>/`, outside version control, with the lines of the check.
-12. **The runs directory in step 2 (FR-025).** `evals/runs` is the registry of the study when `--runs-dir` is absent or names that directory as typed.
+12. **The runs directory in step 2 (FR-025).** `evals/runs` is the registry of the study when `--runs-dir` is absent or names that directory, under any spelling that leads to it (data-model.md, "The steps before a run").
 13. **The step that refuses another embedding model (FR-003, FR-012).** Step 10, after the audit, as FR-012 orders it; AC-013 reads its reason.
 14. **A second run in the same second with the same name.** Refused by step 7. No check makes it happen.
 15. **The answers of the provider are stored by the provider.** The request does not ask the provider to keep or to discard the reply; the provider's default applies, which is to keep a reply for at least 30 days. The questions and the passages are published data.

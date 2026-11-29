@@ -108,7 +108,7 @@ The steps of one question and the status of each way out (FR-006 to FR-009). *Ca
 | | Any other text that is not empty | `answered` | The same, and the sources |
 | Anywhere | The time limit of the question passes | `timeout` | What existed by then: the retrieved list once the search had returned, the generation list and the context once the first request had been sent |
 
-The generation list and the context come into being at the moment the first request to the generation model is sent, from the passages placed in that request; the retrieved list at the moment the search returns (FR-004). In this pipeline they hold the same article ids.
+The generation list and the context come into being at the moment the first request to the generation model is sent, from the passages placed in that request, or, when no call is left for that request, at the moment the request would have been sent, from the passages it would have held: the context is then the text that request would have carried; the retrieved list at the moment the search returns (FR-004). In this pipeline they hold the same article ids.
 
 ## Run record
 
@@ -199,7 +199,7 @@ FR-012 fixes the order and the verdict of each step. The reason that the command
 | 10 | `models.embedding` is the `model_requested` of the build record | Refused | `the config names the embedding model <a>, the index <index> was built with <b>` |
 | 11 | The budget is not below the bound of a question | Refused | `the budget <X> does not cover one question, whose bound is <Y>` |
 
-The start time, and with it the run identifier, is taken once, before step 1. The store is first reached in step 9; the stand-in directory is read between steps 4 and 5, and one that cannot be read ends the command as not carried out. Step 2 is decided on the runs directory as it was given: `evals/runs` is the registry of the study when `--runs-dir` is absent or names that directory.
+The start time, and with it the run identifier, is taken once, before step 1. The store is first reached in step 9; the stand-in directory is read between steps 4 and 5, and one that cannot be read ends the command as not carried out. Step 2 is decided on the runs directory as it was given: `evals/runs` is the registry of the study when `--runs-dir` is absent or names that directory: any path that, read from the root of the repository with symbolic links followed, leads to the same directory, such as `$PWD/evals/runs` or `evals/../evals/runs` *(a finding of the code review, 2026-11-29)*. Steps 2 and 6 use the same rule.
 
 In the reasons of steps 1 and 2, `<X>` is the budget as it was typed. In the reasons of step 4, `<field>` is the dotted path of the field, as the table of "Pipeline config" writes it. When `--stand-in` and `--data-dir` are both given together with `evals/runs`, step 2 prints one reason line, the one of the stand-ins. In step 9, `<the audit's reason>` is the reason as `index audit` words it (spec 1's contracts/cli.md): `index <ID> does not exist` for an index that the store does not hold, `the vector store did not answer within 10 seconds` for a store that stays silent.
 
