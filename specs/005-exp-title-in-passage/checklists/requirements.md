@@ -13,7 +13,7 @@
 
 ## Requirement Completeness
 
-- [ ] No [NEEDS CLARIFICATION] markers remain
+- [x] No [NEEDS CLARIFICATION] markers remain
 - [x] Requirements are testable and unambiguous
 - [x] Success criteria are measurable
 - [x] Success criteria are technology-agnostic (no implementation details)
@@ -31,7 +31,7 @@
 
 ## Notes
 
-- Validation run on 2026-11-30. Two [NEEDS CLARIFICATION] markers remain for the owner: Q1 in FR-007 (who checks that the two indexes differ only in their splitting rule) and Q2 in FR-001 (where the title comes from). Each has a recommended answer; the spec is written as if the recommended answers were given, so an answer other than the recommended one changes FR-007 and AC-008 (Q1) or FR-001, FR-009 and the example data (Q2). The spec is not ready for `/speckit-plan` until the owner answers both and approves it.
+- Validation run on 2026-11-30, and again after the owner's answers of the same day. The two [NEEDS CLARIFICATION] markers were answered with the recommended answers: Q1 in FR-007, answer "A" (one check of this spec compares the two build records, AC-008); Q2 in FR-001, answer "A" (the title is the first line of `contents`). Both are recorded under "Clarifications"; the spec had been written for these answers, so no other requirement changed. The owner approved the spec on 2026-11-30; it is ready for `/speckit-plan`.
 - "No implementation details": the sections above "Acceptance Checks" name GitHub Actions, a pull request, a release and a snapshot. These are the owner's decision of 2026-11-24 on where paid commands run and the way spec 1 keeps an index; they are constraints, not a design. The names `line-pack-v1`, `title-line-pack-v1`, `wixqa-002` and `exp-title` are names of recorded things, as `wixqa-001` and `baseline-001` are in specs 1 and 3. Commands and files appear only in "Acceptance Checks".
 - "Written for non-technical stakeholders": the terms *passage*, *index*, *build record*, *parameter*, *generation list*, *gained* and *lost* are those of the constitution and of specs 1 and 2.
 - "Requirements are testable": FR-005 and FR-012 are checked by AC-006 and AC-007 after the paid steps; FR-008 to FR-010 and FR-014 are obligations of the plan, checked at its constitution check, not by a command; FR-018 to FR-020 by AC-010 and the owner's decision in `experiment.md`; FR-021 by the code review agent against the history of the branch.
