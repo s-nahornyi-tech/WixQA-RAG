@@ -35,6 +35,7 @@ What else changes with k, without being a parameter of its own:
   - Input, high: every input token doubles, 2 × 286,543 = 573,086 tokens: 0.0573086.
   - Input, low: only the passages double. The rest of a request (the instructions, 356 bytes, about 85 tokens; the question, about 18 tokens, the average of the embedding counts; the fixed words of the layout) is taken as about 110 tokens, 22,000 for 200 requests. 22,000 + 2 × (286,543 − 22,000) = 551,086 tokens: 0.0551086.
   - Total: 0.0632965 to 0.0654965, about 0.063 to 0.065 US dollar for the 200 questions, about 0.00032 per question, about 1.7 to 1.8 times the baseline. Both figures assume that the passages ranked 6 to 10 are as long on average as those ranked 1 to 5.
+  - The repeat run of section 4 is the config of the baseline on the same questions, so its cost is estimated at the baseline's, about 0.037. Both paid runs together: about 0.100 to 0.102 US dollar, each run within its own budget of 1.00.
 
 Nothing else changes: the limit on output tokens stays 1,000, the time limit 60 seconds, the limit on model calls 4, the concurrency 1, and the instructions and the layout those of `baseline-001`.
 
@@ -66,6 +67,7 @@ The run spent 0.03684222 of its budget of 1.00, with no call counted at its boun
 
 - **The outcome the decision rests on:** the pairwise comparison of the baseline run (first) with the experiment run (second) on `all_found` of the generation list: gained and lost, each with the identifiers of its questions, and the questions left out. Gained and lost are also counted among the single-article and the multi-article questions, from those identifiers.
 - **Reported next to it, not decided on:** mean `share_found` and `all_found` on both lists in the three breakdowns; the status counts, among them `no_answer`; the number of answers cut off; the cost of answering, total and per question, and what each run spent; the latency, median and 95th percentile. Both runs have concurrency 1, so their latencies are compared.
+- **The difference between two runs of one config** (owner's answer of 2026-11-30): before the decision, the config `baseline-001` is run once more on `golden-001`, named `baseline-repeat`, and compared with the baseline run in the same way. Nothing differs between the two configs, so whatever differs between the two runs is the difference that the providers produce on their own: a question vector that is not exactly the same, an answer that is worded otherwise, a different latency. With exact search and the same question vectors, gained and lost are expected to be 0. The repeat run is not an experiment run and not a baseline. Its result is recorded in section 7 and read next to the verdict; it does not change the rule of section 5.
 - **Not measured:** answer quality. No judge exists before spec 4, so whether the answers at k = 10 are better or worse than at k = 5 is not known from this experiment. A fall in `no_answer` would mean that the model answered more often, not that it answered correctly. Both records keep every context and every answer, so the judge of spec 4 can score them later.
 
 ## 5. Decision rule
@@ -109,17 +111,26 @@ The decision is the owner's. The rule gives a verdict; the owner records the dec
 |---|---|---|---|
 | Baseline | `20261129T223523Z-baseline` | `baseline-001` | Recorded; accepted by the owner on 2026-11-30 |
 | Experiment | not made yet | `exp-k10` | Not made |
+| Repeat of the baseline | not made yet | `baseline-001` | Not made |
 
 - Experiment run: not made yet
 - Compared with: `20261129T223523Z-baseline`
+- Repeat run: not made yet
 
 Every attempt, also one that failed or stopped at its budget, is listed here with its identifier and its outcome.
 
 ## 7. Result
 
-Not measured yet: the run has not been made.
+Not measured yet: neither run has been made.
+
+When they are, this section holds, in this order:
+
+1. **The measured difference between two runs of one config**: the comparison of the baseline run with the repeat run (compared, left out, gained and lost with their questions), the questions whose status differs, and the status counts, among them `no_answer`, the cost and the latency of both runs. It is recorded before the decision.
+2. **The result of k = 10**: the tables of the comparison and of both runs side by side, and the verdict of the rule of section 5.
 
 ## 8. Decision
+
+The decision names the experiment run, the baseline run and the repeat run.
 
 Not decided yet.
 
