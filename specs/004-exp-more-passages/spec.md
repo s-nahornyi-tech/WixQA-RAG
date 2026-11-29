@@ -4,7 +4,7 @@
 
 **Created**: 2026-11-30
 
-**Status**: Draft
+**Status**: Approved by the owner on 2026-11-30
 
 **Input**: User description: "The first retrieval experiment of the owner's plan of 2026-11-30 (row 5a of "Spec order" in PROJECT.md): more passages. The one changed parameter is k, the number of passages retrieved for a question and passed to generation, from 5 to 10. Everything else equals the config `baseline-001`: a new pipeline config differs from it in k and in its name only. The run is made on `golden-001` with the budget of one run (1.00 US dollar), on GitHub, recorded as the baseline run was; check whether the existing workflow can make a run with another config, and require the change if it cannot. Acceptance: the run is complete, passes its check, is compared pairwise with the baseline run `20261129T223523Z-baseline` (`run compare`), and the result is recorded in the experiment document. The owner gave the go-ahead for the paid run on 2026-11-30. Keep it small: k is already a field of the config. Name every place where a larger k changes something: the bound of a question, the size of the largest request, the estimate of the cost from the baseline's token counts."
 
