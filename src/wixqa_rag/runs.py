@@ -227,6 +227,10 @@ class RunExamination:
     run_document: dict | None
     entries: list[dict] | None
     summary: dict | None
+    # The number of entries that were asked, or None when the entries could not be read.
+    asked: int | None = None
+    # Whether at least one entry has the status `not_asked`.
+    incomplete: bool = False
 
 
 def _show(value: object) -> str:
@@ -510,7 +514,8 @@ def _differences_of_tokens(question: str, tokens: object, prices: list[dict] | N
 def _differences_of_an_entry(
     entry: dict, line: int, prices: list[dict] | None
 ) -> tuple[list[str], bool]:
-    """Differences 2 and 6 to 9 of one entry, and whether the numbers of a summary can be
+    """Differences 2, 6 to 9, 18 and 19 of one entry (of 19, rule 5 of the results and the
+    latency of an entry that was asked), and whether the numbers of a summary can be
     computed from it: its status, its two lists, its tokens and its latency are sound."""
     question = entry.get("question_id")
     if "question_id" not in entry:
@@ -527,7 +532,7 @@ def _differences_of_an_entry(
     status = entry.get("status")
     if "status" in entry and status not in metrics.STATUSES:
         shown = status if isinstance(status, str) else _show(status)
-        found.append(f"{question} has the status {shown}, which is not one of the five")
+        found.append(f"{question} has the status {shown}, which is not one of the six")
         usable = False
     for field in metrics.LISTS:
         if field in entry and not _is_list_of_article_ids(entry[field]):
@@ -543,13 +548,29 @@ def _differences_of_an_entry(
     if status in ("answered", "no_answer"):
         found.extend(
             f"{question} has the status {status} and no {field}"
-            for field in ("retrieved_list", "generation_list", "answer")
+            for field in ("retrieved_list", "generation_list", "context", "answer")
             if field in entry and entry[field] is None
         )
     elif entry.get("generation_list") is not None and (
         "retrieved_list" in entry and entry["retrieved_list"] is None
     ):
         found.append(f"{question} has a generation_list and no retrieved_list")
+
+    # Difference 19, rule 5 of the results: what an entry that was not asked must not hold.
+    not_asked = status == metrics.NOT_ASKED
+    if not_asked:
+        holds = [
+            field
+            for field in ("retrieved_list", "generation_list", "context", "answer", "answer_sha256")
+            if entry.get(field) is not None
+        ]
+        if "tokens" in entry and entry["tokens"] != []:
+            holds.append("tokens")
+        if _is_number(entry.get("cost_usd")) and entry["cost_usd"] != 0:
+            holds.append("cost_usd")
+        if entry.get("latency_seconds") is not None:
+            holds.append("latency_seconds")
+        found.extend(f"{question} has the status not_asked and a {field}" for field in holds)
 
     # Difference 8: the hash of the answer.
     if "answer" in entry and "answer_sha256" in entry:
@@ -570,6 +591,9 @@ def _differences_of_an_entry(
         usable = False
     if "cost_usd" in entry and not _is_number(entry["cost_usd"]):
         found.append(f"{question} has a cost_usd that is not a number")
+    elif not_asked:
+        # Its cost is 0 by rule 5, reported above; it is not compared with its tokens.
+        pass
     elif "cost_usd" in entry and "tokens" in entry and not of_tokens and prices is not None:
         # The comparison is exact where the cost is too large for a floating-point number.
         exact = metrics.exact_entry_cost(entry["tokens"], prices)
@@ -587,7 +611,18 @@ def _differences_of_an_entry(
                     f"{question} has cost_usd {_show(entry['cost_usd'])}, "
                     f"its tokens and the prices give {_show(computed)}"
                 )
-    if "latency_seconds" in entry and not (
+    if not_asked:
+        # Its latency is `null` by rule 5, reported above.
+        pass
+    elif (
+        "latency_seconds" in entry
+        and entry["latency_seconds"] is None
+        and status in metrics.STATUSES
+    ):
+        # Difference 19: only an entry that was not asked has no latency.
+        found.append(f"{question} has the status {status} and no latency_seconds")
+        usable = False
+    elif "latency_seconds" in entry and not (
         _is_number(entry["latency_seconds"]) and entry["latency_seconds"] >= 0
     ):
         found.append(f"{question} has a latency_seconds that is not a number of 0 or more")
@@ -766,7 +801,7 @@ def _differences_of_a_breakdown(name: str, stated: object, computed: dict | None
                 found.append(f"{SUMMARY_FILE} lacks the field breakdowns.{name}.{'.'.join(path)}")
                 return
             value = value[key]
-            given = None if given is None else given[key]
+            given = None if given is None else given.get(key)
         if path[-1] in _COUNTS or path[0] == "status":
             if not _is_whole(value):
                 found.append(
@@ -796,8 +831,14 @@ def _differences_of_a_breakdown(name: str, stated: object, computed: dict | None
             ),
         )
 
+    # The sixth status is a key of the summary of an incomplete run only: it is compared
+    # when the results give it or the summary states it.
+    of_status = stated.get("status")
+    sixth = (computed is not None and metrics.NOT_ASKED in computed["status"]) or (
+        isinstance(of_status, dict) and metrics.NOT_ASKED in of_status
+    )
     of_no_list(("questions",))
-    for status in metrics.STATUSES:
+    for status in metrics.STATUSES if sixth else metrics.STATUSES[:-1]:
         of_no_list(("status", status))
     for which in metrics.LISTS:
         for field in _LIST_NUMBERS:
@@ -819,7 +860,7 @@ def _differences_of_an_experiment(
     runs: Path,
     sets: Path,
 ) -> list[str]:
-    """Differences 13 to 16 of an experiment run."""
+    """Differences 13 to 16 and 20 of an experiment run."""
     experiment = config["experiment"]
     found = []
     recorded = _question_set_of(config)
@@ -843,6 +884,9 @@ def _differences_of_an_experiment(
     examination = _examine(baseline, runs, sets, with_experiment=False)
     if examination.differences:
         found.append(f"the baseline {baseline} does not pass its own check")
+    # Difference 20: the baseline is a complete run.
+    if examination.incomplete:
+        found.append(f"the baseline {baseline} is {_incomplete(examination)}")
     of_baseline = _config_of(examination.run_document)
     if of_baseline is None:
         return found
@@ -946,6 +990,21 @@ def _examine(
         differences.extend(of_entry)
         usable = usable and sound
 
+    # Difference 19, rule 6 of the results: after an entry that was not asked, in the order
+    # of the file, every entry has that status.
+    first_not_asked = None
+    for entry in entries:
+        question, status = entry.get("question_id"), entry.get("status")
+        if not isinstance(question, str):
+            continue
+        if status == metrics.NOT_ASKED:
+            if first_not_asked is None:
+                first_not_asked = question
+        elif first_not_asked is not None and status in metrics.STATUSES:
+            differences.append(
+                f"{question} has the status {status} after {first_not_asked}, which was not asked"
+            )
+
     # Difference 5: exactly one entry for every question of the set.
     if question_set is not None:
         of_the_set = [question for question, _ in question_set.questions]
@@ -969,6 +1028,25 @@ def _examine(
                     )
                     usable = False
 
+    # Difference 17: the entries that name a question of the set stand in its order. The
+    # first entry after which an entry of an earlier question stands is named, with the
+    # first such entry.
+    if question_set is not None:
+        place = {question: number for number, question in enumerate(of_the_set)}
+        in_file = [
+            entry["question_id"]
+            for entry in entries
+            if isinstance(entry.get("question_id"), str) and entry["question_id"] in place
+        ]
+        for number, question in enumerate(in_file):
+            earlier = [later for later in in_file[number + 1 :] if place[later] < place[question]]
+            if earlier:
+                differences.append(
+                    f"{question} stands before {earlier[0]}; "
+                    "the question set has them in the other order"
+                )
+                break
+
     # Differences 2 and 10 to 12: the summary, against what the other files give.
     if summary is not None:
         computed = None
@@ -990,10 +1068,12 @@ def _examine(
         if "audit" in summary:
             differences.extend(_differences_of_the_audit(summary["audit"], config, question_set))
 
-    # Differences 13 to 16: an experiment run.
+    # Differences 13 to 16 and 20: an experiment run.
     if with_experiment and config is not None and isinstance(config.get("experiment"), dict):
         differences.extend(_differences_of_an_experiment(name, config, question_set, runs, sets))
 
+    # The entries that were asked; counted when every line could be read.
+    asked = sum(1 for entry in entries if entry.get("status") != metrics.NOT_ASKED)
     return RunExamination(
         run_id=name,
         differences=list(dict.fromkeys(differences)),
@@ -1002,6 +1082,8 @@ def _examine(
         run_document=run_document,
         entries=entries if whole else None,
         summary=summary,
+        asked=asked if whole else None,
+        incomplete=whole and asked < len(entries),
     )
 
 
@@ -1016,6 +1098,28 @@ def examine(run: str, runs_dir: Path | None = None, sets_dir: Path | None = None
 
 
 # --- The three commands -------------------------------------------------------------------------
+
+
+def _incomplete(examination: RunExamination) -> str:
+    """`an incomplete run: <m> of <n> questions asked`, for a run that is one; `n` is the
+    number of questions of its set, or of its entries when the set could not be read."""
+    question_set = examination.question_set
+    questions = examination.entries if question_set is None else question_set.questions
+    return f"an incomplete run: {examination.asked} of {len(questions)} questions asked"
+
+
+def _print_incomplete(examination: RunExamination) -> None:
+    """The line of an incomplete run. It follows the lines of the question set, and is left
+    out with them."""
+    if (
+        examination.incomplete
+        and examination.run_document is not None
+        and examination.question_set is not None
+    ):
+        cli.result(
+            "incomplete run",
+            f"{examination.asked} of {len(examination.question_set.questions)} questions asked",
+        )
 
 
 def _print_identity(examination: RunExamination) -> None:
@@ -1043,6 +1147,7 @@ def check(
         experiment = (_config_of(examination.run_document) or {}).get("experiment")
         if isinstance(experiment, dict) and isinstance(experiment.get("baseline"), str):
             cli.result("baseline", experiment["baseline"])
+        _print_incomplete(examination)
         for text in examination.differences:
             cli.difference(text)
         return cli.verdict(name, "failed" if examination.differences else "passed")
@@ -1058,6 +1163,9 @@ def check(
     cli.result(
         "runs on held-out sets", sum(1 for found in examinations if found.role == "held-out")
     )
+    incomplete = sum(1 for found in examinations if found.incomplete)
+    if incomplete:
+        cli.result("incomplete runs", incomplete)
     for examination in failed:
         for text in examination.differences:
             cli.difference(f"{examination.run_id}: {text}")
@@ -1107,11 +1215,20 @@ def report(
     numbers = metrics.summarize(questions, entries, examination.run_document["config"]["prices"])
     breakdowns = numbers["breakdowns"]
 
+    def counted(key: str) -> str:
+        """The questions that the cost and the latency of a breakdown are taken over."""
+        of_breakdown = breakdowns[key]
+        if not examination.incomplete:
+            return f"{of_breakdown['questions']} questions"
+        not_asked = of_breakdown["status"][metrics.NOT_ASKED]
+        return f"{of_breakdown['questions'] - not_asked} questions asked"
+
     cli.result("run", run)
     _print_identity(examination)
+    _print_incomplete(examination)
     for key, label in _BREAKDOWN.items():
         of_status = breakdowns[key]["status"]
-        counts = ", ".join(f"{status} {of_status[status]}" for status in metrics.STATUSES)
+        counts = ", ".join(f"{status} {count}" for status, count in of_status.items())
         cli.result(f"status, {label}", f"{breakdowns[key]['questions']} questions, {counts}")
     for which in metrics.LISTS:
         for key, label in _BREAKDOWN.items():
@@ -1131,15 +1248,14 @@ def report(
         cost = breakdowns[key]["cost_usd"]
         cli.result(
             f"cost_usd answering, {label}",
-            f"{breakdowns[key]['questions']} questions, total {_cost(cost['total'])}, "
+            f"{counted(key)}, total {_cost(cost['total'])}, "
             f"per question {_cost(cost['per_question'])}",
         )
     for key, label in _BREAKDOWN.items():
         latency = breakdowns[key]["latency_seconds"]
         cli.result(
             f"latency_seconds, {label}",
-            f"{breakdowns[key]['questions']} questions, median {_latency(latency['median'])}, "
-            f"p95 {_latency(latency['p95'])}",
+            f"{counted(key)}, median {_latency(latency['median'])}, p95 {_latency(latency['p95'])}",
         )
     if per_question:
         rows = metrics.per_question(questions, entries)
@@ -1188,7 +1304,13 @@ def compare(
         )
         return cli.verdict(name, "refused")
 
-    # Step 4: the comparison.
+    # Step 4: both runs are complete; the first run is looked at first.
+    for examination in examinations:
+        if examination.incomplete:
+            cli.reason(f"{examination.run_id} is {_incomplete(examination)}")
+            return cli.verdict(name, "refused")
+
+    # Step 5: the comparison.
     compared = metrics.compare(one.pairs(), examinations[0].entries, examinations[1].entries)
     cli.result("first run", first)
     cli.result("second run", second)
