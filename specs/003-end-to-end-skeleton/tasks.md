@@ -231,7 +231,7 @@ Single project: the package in `src/wixqa_rag/`, tests in `tests/`, workflows in
 ### Implementation for User Story 4
 
 - [x] T091 [US4] Create `evals/configs/baseline-001.json` as contracts/records.md, "Pipeline config", gives it (data-model.md, "Pipeline config": the column `baseline-001`; FR-002)
-- [ ] T092 Run T086 and T089 in the workspace, and `checks` for the pull request, and confirm that both pass, with no test changed. T087 and T088 stay red until T103 and T111
+- [x] T092 Run T086 and T089 in the workspace, and `checks` for the pull request, and confirm that both pass, with no test changed. T087 and T088 stay red until T103 and T111
 
 **Checkpoint (green)**: AC-001 to AC-031 pass in `checks`. The two paid checks wait for the review and the owner
 
