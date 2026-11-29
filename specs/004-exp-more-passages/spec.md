@@ -10,6 +10,12 @@
 
 The experiment document of this feature is [experiment.md](experiment.md): the hypothesis, the one change, the baseline, what is measured, the decision rule and the runs. The owner approves it together with this spec.
 
+## Clarifications
+
+### Session 2026-11-30
+
+- The owner approved on 2026-11-30 the amendment of the constitution to version 1.4.0 (answer "A"). Principle VI now states that the baseline run of every experiment is the run that `PROJECT.md` names, that an adopted change does not become the starting point of later experiments, and what a combination run is; the run record format and step 4 of the development workflow say the same. `TODO(REFERENCE_AFTER_ADOPTION)` is answered and removed. This experiment, one parameter against the baseline run, is allowed by version 1.3.0 and by version 1.4.0 alike; no requirement of this spec changes.
+
 ## User Scenarios & Testing *(mandatory)*
 
 The person who runs a command is the *operator*: the owner, an agent, or a reader of the repository. The *baseline run* is the run that `PROJECT.md` names in its line `- Baseline run:`; today that is `20261129T223523Z-baseline`, the run of the config `baseline-001` on `golden-001`, accepted by the owner on 2026-11-30.
@@ -196,7 +202,7 @@ The decision on k is taken after the run, in the experiment document, and the pu
 
 ## Assumptions
 
-- The constitution in force is version 1.3.0. This experiment changes one parameter and is compared with the baseline run, so it needs no amendment: Principle VI allows it as it stands. The owner's decision of 2026-11-30 that every retrieval experiment starts from the baseline is recorded in `PROJECT.md`; the constitution still lists that question as open (`TODO(REFERENCE_AFTER_ADOPTION)`), and the amendment that closes it is prepared for the owner. The amendment does not change what this feature builds.
+- The constitution in force is version 1.4.0. This experiment changes one parameter and is compared with the baseline run, as Principle VI requires; the amendment of 2026-11-30 does not change what this feature builds.
 - The baseline run is `20261129T223523Z-baseline`, as `PROJECT.md` names it today.
 - The code of this feature is merged before or with the record of the run: the run is made from the head of the branch of this spec, its record names that commit, and a run for the registry of the study is refused when the checkout differs from its commit (spec 3, FR-014).
 - The provider may not return exactly the same vector for the same question twice. No run has measured how often that happens; the comparison reports whatever it causes as gained or lost.
