@@ -90,7 +90,7 @@ A call that is abandoned at the time limit is counted when the limit passes, by 
 
 ## How a question ends
 
-The steps of one question and the status of each way out (FR-006 to FR-009). *Calls* is the number of model calls made for the question.
+The steps of one question and the status of each way out (FR-006 to FR-009). *Calls* is the number of model calls made for the question. No call is sent when calls = `max_calls`: a question never makes more than `max_calls` model calls.
 
 | Step | Way out | Status | What the entry holds besides the status |
 |---|---|---|---|
@@ -99,6 +99,7 @@ The steps of one question and the status of each way out (FR-006 to FR-009). *Ca
 | | The call fails temporarily, and calls < `max_calls` | Wait, then this step again | |
 | | The failure is about the run | The run ends as not carried out | No record |
 | Search the index | The search fails | `error` | Nothing |
+| Compose the context, send the request | Calls = `max_calls` already, so no call is left for the request (the embedding used every call) | `call_limit` | Both lists, the retrieved items, the context; no request is sent *(owner's decision of 2026-11-29)* |
 | Compose the context, send the request | The call fails for good, or the reply has no text | `error` | Both lists, the retrieved items, the context |
 | | The call fails temporarily, and calls = `max_calls` | `call_limit` | The same |
 | | The call fails temporarily, and calls < `max_calls` | Wait, then the request again | |
