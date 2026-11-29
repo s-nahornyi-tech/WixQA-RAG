@@ -1,0 +1,148 @@
+# Experiment: Hybrid retrieval (`hybrid-rrf-v1`)
+
+**Spec**: [`specs/006-exp-hybrid-search/spec.md`](spec.md)
+
+**Created**: 2026-11-30
+
+**Status**: Planned
+
+Experiment 3 of the owner's plan of 2026-11-30 (`PROJECT.md`, "Decided"; row 5a of "Spec order"). Sections 1 to 6 are approved with the spec, before the run, and are not changed after it except by an amendment that the owner approves. Sections 7 and 8 are written after the run.
+
+## 1. Hypothesis
+
+Dense search compares meanings. It can miss a passage that shares the exact words of the question, such as the name of a product, a setting or a button ("Wix Payments", "SSL certificate", "Add mailbox"), when other passages are close in meaning. Keyword search finds such passages by their words. Fusing the two ranked lists puts a passage that both searches rank high at the top, and lets a passage that keyword search ranks high enter the first five even when dense search ranks it lower.
+
+In the baseline, 82 of the 200 questions of `golden-001` miss at least one gold article in their generation list, 54 of the 159 single-article questions and 28 of the 41 multi-article questions (from `evals/runs/20261129T223523Z-baseline/summary.json`). The hybrid recipe is expected to raise the number of questions with every gold article in the generation list: gained greater than lost over all questions. The effect is expected among single-article and multi-article questions alike; a multi-article question may need two articles whose words differ, and fusion can bring one of them in.
+
+Unlike in experiment 1, a question can lose a gold article here by design: the number of passages stays five, so a passage that enters the five pushes one out, and that one can be a gold passage that dense search ranked fourth or fifth. Lost is therefore expected to be above 0; the hypothesis is that gained exceeds it.
+
+The hypothesis is wrong if gained is not greater than lost: then the gold passages that dense search misses do not share enough words with their questions, or the passages that keyword search brings in are not gold ones. It is also wrong in part if, among the multi-article questions, lost is greater than gained.
+
+## 2. The one change
+
+| Parameter (dotted path in `config` of `run.json`) | Value in the baseline run | Value in this experiment | Origin of the new value |
+|---|---|---|---|
+| `retrieval.method` | absent, recorded as `null`: dense search, the only method before this feature | `hybrid-rrf-v1` | Chosen as a starting point, no run: the recipe below; its constant 60 is the value of Cormack, Clarke and Büttcher (SIGIR 2009) |
+
+The pipeline config of the experiment is `evals/configs/exp-hybrid.json`. It differs from `evals/configs/baseline-001.json` in this parameter and in its name, and in nothing else. The run check confirms it (constitution, Principle VI).
+
+**Why one parameter.** Spec 2 counts every leaf of the config as a parameter. Hybrid retrieval has several values of its own: the text-search configuration, how many candidates each list holds, the fusion constant, the order of equal scores. Written as leaves, they would be several parameters, and the run would not be an experiment run. They are therefore fixed inside one named recipe, as the splitting rule `line-pack-v1` fixes its own values under one name. The name stands for every value below; changing any of them, or the meaning of any step, gives a method with another name, which is a new experiment with its own spec and its own run against the baseline.
+
+**The recipe `hybrid-rrf-v1`** (spec, FR-002):
+
+1. **Dense list:** dense search of spec 3 over every passage of the index, the *N* most similar passages, most similar first; equal similarities by article id, then passage number. *N* = [NEEDS CLARIFICATION: candidates per list; recommended 50; see the spec, FR-002].
+2. **Keyword list:** passage texts as the index stores them and the question as published, reduced to word stems by the built-in text-search configuration `english` (which removes English stop words); a passage is found when it holds at least one stem of the question; found passages ranked by the built-in frequency ranking, default weights, rank divided by one plus the logarithm of the passage's length; the *N* highest; equal ranks by article id, then passage number. A question without a stem has an empty keyword list.
+3. **Fusion:** each passage in either list scores Σ 1 ÷ (60 + its place), over the lists it is in, the first place being 1; exact fractions.
+4. **Order:** highest score first; equal scores by the better place in the dense list (a passage in the dense list before one that is not), then by the better place in the keyword list.
+5. **To generation:** the first k = 5 passages of the fused list are the retrieved list and the generation list, passed whole and in that order, with the instructions and the layout of `baseline-001`.
+
+What else the change touches, without being a parameter of its own:
+
+- **The keyword side.** It is derived by the run itself, after the audit and before the first question, from the passage texts of `wixqa-001` as restored from its snapshot, checked to hold exactly the passages of the index, and not kept after the run. The index `wixqa-001` keeps its passages, vectors, tables, build record, audit result and snapshot as they are; nothing is embedded. The record of the run states, outside the config, the method, the index, the configuration `english`, the number of passages of the keyword side (11,656, as in the build record), the number of those without a stem, and the version of the database.
+- **The record.** Each entry keeps the dense list and the keyword list before fusion, and, for each passage passed to generation, its places in both lists and its fused score. No metric is computed on the two lists before fusion. With *N* = 50, each entry gains about 100 short items, so `results.jsonl` grows from 1,888,188 bytes by about 2 MB. This is an estimate.
+- **The bound of a question and the largest request** stay those of the baseline: the number of passages stays 5 and the longest passage of the index is the same. The bound of a question is 0.00527526 US dollar, as recorded for the baseline; the command prints it before the first question. The keyword side calls no provider.
+- **The latency** of a question now includes the keyword search and the fusion. It is reported, not decided on.
+- **The estimate of the cost** (an estimate, not a measurement; the record of the run gives the true numbers). The baseline run reports, summed over its 200 entries, 286,543 input and 16,232 output tokens of `gpt-6-luna` and 3,596 tokens of `text-embedding-3-small`: 0.0286543 + 0.0081160 + 0.0000719 = 0.0368422 US dollar.
+  - Embedding: the same questions, the same 3,596 tokens: 0.0000719. The keyword side: nothing.
+  - Output: assumed unchanged: 0.0081160.
+  - Input, if the passages chosen are on average as long as those of the baseline: unchanged, 0.0286543. Total about 0.037 US dollar, as the baseline.
+  - Input, high: every passage as long as the longest of the index, about 2,000 characters with its url, against an average of about 1,270 characters in the baseline's contexts (6,343 characters for five passages). Each request then holds about 2,285 input tokens, the largest of the baseline: 200 × 2,285 = 457,000 tokens, 0.0457. Total about 0.054 US dollar.
+  - So about 0.037 to 0.054 US dollar for the 200 questions, well within the budget of 1.00.
+
+Nothing else changes: k stays 5, the limit on output tokens 1,000, the time limit 60 seconds, the limit on model calls 4, the concurrency 1, and the instructions and the layout those of `baseline-001`.
+
+## 3. Baseline
+
+The baseline run is the run that `PROJECT.md` names in its line `- Baseline run:`.
+
+| | |
+|---|---|
+| Baseline run | `20261129T223523Z-baseline` |
+| Its pipeline config | `baseline-001` |
+| Question set | `golden-001` (golden), fingerprint `c5c7e3997778cd85cfb824c4605e771354a9c929ec061e5c06a3b62ebb71a2fa` |
+| Index | `wixqa-001` |
+
+The numbers of the baseline that section 5 refers to, copied from `evals/runs/20261129T223523Z-baseline/summary.json`. Nothing reorders the list in the baseline, so the retrieved list has the same numbers.
+
+| Number | All questions | Single-article | Multi-article |
+|---|---|---|---|
+| Questions | 200 | 159 | 41 |
+| `all_found` on the generation list | 118 of 200 (0.5900) | 105 of 159 (0.6604) | 13 of 41 (0.3171) |
+| Mean `share_found` on the generation list | 0.6317 | 0.6604 | 0.5203 |
+| Status counts | answered 167, no_answer 33, error 0, timeout 0, call_limit 0 | answered 138, no_answer 21 | answered 29, no_answer 12 |
+| Cost of answering, total and per question (US dollars) | 0.03684222; 0.00018421 | 0.02900122; 0.00018240 | 0.00784100; 0.00019124 |
+| Latency, median and 95th percentile (seconds) | 1.445; 2.047 | 1.421; 2.100 | 1.486; 1.990 |
+
+The run spent 0.03684222 of its budget of 1.00, with no call counted at its bound and no answer cut off.
+
+## 4. What is measured
+
+- **The outcome the decision rests on:** the pairwise comparison of the baseline run (first) with the experiment run (second) on `all_found` of the generation list (constitution, "Pairwise comparison"): gained and lost, each with the identifiers of its questions, and the questions left out. Gained and lost are also counted separately among the single-article and the multi-article questions, from those identifiers.
+- **Reported next to it, not decided on:** mean `share_found` and `all_found` on both lists in the three breakdowns (the two lists are the same list here, as in the baseline); the status counts, among them `no_answer`; the number of answers cut off; the cost of answering, total and per question, and what each run spent; the latency, median and 95th percentile. Both runs have concurrency 1, so their latencies are compared.
+- **Read next to the verdict:** the measured difference between two runs of one config, from spec 004's repeat run (`specs/004-exp-more-passages/experiment.md`, section 7). The keyword side gives the same lists for the same texts every time; the difference that the repeat run measures comes from the dense side and from the answers, and it applies here in the same way. No repeat run is made for this experiment.
+- **Kept, not measured:** the dense list and the keyword list before fusion of every question. No retrieval metric is computed on them, and no part of them is reported as a list of the pipeline (constitution, Principle II): they are kept so that the fusion can be recomputed and examined.
+- **Not measured:** answer quality. No judge exists before spec 4. A fall in `no_answer` would mean that the model answered more often, not that it answered correctly. Both records keep every context and every answer, so the judge of spec 4 can score them later.
+
+## 5. Decision rule
+
+The rule is applied only to a run that is complete, passes its check, and differs from the baseline run in `retrieval.method` alone. Any other run is not compared, and no decision is taken on it.
+
+The change is **adopted** when both hold:
+
+1. over all questions, gained is greater than lost, so that the share of questions with `all_found` = 1 on the generation list rises, and the sign test below gives *p* < 0.05;
+2. among the multi-article questions, lost is not greater than gained.
+
+Otherwise it is **not adopted**. The level 0.05 is the owner's decision of 2026-11-30 for the experiments of row 5a, chosen as a starting point, no run; this experiment uses the template's default rule unchanged.
+
+**The sign test.** The exact two-sided sign test on the questions whose outcome changed, which is McNemar's exact test:
+
+- *n* = gained + lost. A question with the same outcome in both runs, 0 and 0 or 1 and 1, is a tie and is not counted; a question left out of the comparison is not counted either.
+- Under the hypothesis that the change makes no difference, each of the *n* questions is as likely to be gained as lost, so the number lost follows the binomial distribution with *n* trials and probability 1/2.
+- *p* = min(1, 2 × Σ C(*n*, *i*) ÷ 2^*n*), the sum over *i* = 0 to min(gained, lost). It is two-sided: a change of the same size in the other direction counts as just as extreme.
+- The test is passed when *p* < 0.05, strictly.
+
+So, for a number of lost questions, the smallest number gained that passes:
+
+| Lost | 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| Gained, at least | 6 | 8 | 10 | 12 | 13 | 15 | 17 | 18 | 20 | 21 | 23 |
+| *p* at that number | 0.0313 | 0.0391 | 0.0386 | 0.0352 | 0.0490 | 0.0414 | 0.0347 | 0.0433 | 0.0357 | 0.0428 | 0.0351 |
+
+For more lost questions, *p* is computed by the formula. The decision records gained, lost, *n* and *p* over all questions, and gained and lost among the multi-article questions. The test is applied over all questions only, not separately to the multi-article questions.
+
+**Chance.** The golden set is one draw of questions, and a small difference between gained and lost can come from which questions happen to be in it: 3 gained and 0 lost give *p* = 0.25. The test bounds that risk only for this draw. The difference between two runs of one config is measured by spec 004's repeat run and is read next to the verdict; the test does not cover it.
+
+**Cost and latency** are reported next to the result and are not part of the rule. The estimate of section 2 is about the cost of the baseline, at most about 1.5 times it. A change that the rule adopts at a higher cost or a longer latency is named as such in the decision.
+
+**What an adoption means.** Each experiment of row 5a is compared with the baseline run, and an adopted change does not become the starting point of the next experiment (`PROJECT.md`, "Decided", 2026-11-30). An adoption here records that `hybrid-rrf-v1`, with its fixed values, finds more gold articles in the first five passages than dense search at the measured cost. It says nothing about any other recipe: another number of candidates, another constant or another ranking is another method and needs its own run.
+
+The decision is the owner's. The rule gives a verdict; the owner records the decision in section 8.
+
+## 6. Runs
+
+| Run | Identifier | Config | Status |
+|---|---|---|---|
+| Baseline | `20261129T223523Z-baseline` | `baseline-001` | Recorded; accepted by the owner on 2026-11-30 |
+| Experiment | not made yet | `exp-hybrid` | Not made |
+| Repeat of the baseline (spec 004) | as recorded in `specs/004-exp-more-passages/experiment.md` | `baseline-001` | Made by spec 004 |
+
+- Experiment run: not made yet
+- Compared with: `20261129T223523Z-baseline`
+
+Every attempt, also one that failed or stopped at its budget, is listed here with its identifier and its outcome.
+
+## 7. Result
+
+Not measured yet: the run has not been made.
+
+When it is, this section holds the tables of the comparison and of both runs side by side, as the experiment template gives them, the measured difference of spec 004's repeat run copied from its experiment document with the identifier of the repeat run, and the verdict of the rule of section 5.
+
+## 8. Decision
+
+The decision names the experiment run, the baseline run and spec 004's repeat run.
+
+Not decided yet.
+
+## Amendments
+
+None.
