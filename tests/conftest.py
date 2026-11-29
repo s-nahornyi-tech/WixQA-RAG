@@ -37,10 +37,13 @@ SHORTEST_VALUE_LOOKED_FOR = 8
 EXAMPLE_DATA = REPOSITORY_ROOT / "tests" / "data" / "example"
 
 # The verdict lines of the commands of spec 1 and of spec 2 (their contracts/cli.md, "Verdict
-# lines").
+# lines"), and those of `run make` of spec 3 (specs/003-end-to-end-skeleton/contracts/cli.md,
+# "Verdict lines"): `run make` alone has the verdict word `stopped`, for a run that stopped at
+# its budget (exit code 3), and it has neither `passed` nor `failed`.
 VERDICT_LINE = re.compile(
     r"(dataset fetch|dataset check|index build|audit|set build|set check"
     r"|run report|run check|run compare): (done|passed|failed|refused|not carried out)"
+    r"|run make: (done|stopped|refused|not carried out)"
 )
 
 HARNESS_DATA = REPOSITORY_ROOT / "tests" / "data" / "harness"

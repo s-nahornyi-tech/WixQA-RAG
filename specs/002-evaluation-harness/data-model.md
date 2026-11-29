@@ -268,7 +268,7 @@ For a question, *G* is the set of its distinct gold article ids. For a list, *A*
 | 4 | The question set named in the config is not in the sets directory, or its role or its fingerprint differs from the config |
 | 5 | A question of the set has no entry; an entry names a question that is not in the set; a question has two entries |
 | 6 | A status is not one of the six *(Changed on 2026-11-29 by spec 3, `specs/003-end-to-end-skeleton`: "five" became "six".)* |
-| 7 | A list is neither `null` nor a list of non-empty strings; rule 1 or rule 2 of the results does not hold |
+| 7 | A list is neither `null` nor a list of non-empty strings; rule 1 or rule 2 of the results does not hold. A missing context of an `answered` or `no_answer` entry is reported as difference 18 only *(Changed on 2026-11-29 by spec 3.)* |
 | 8 | `answer_sha256` is not the SHA-256 of `answer`, or exactly one of the two is `null` |
 | 9 | A `tokens` entry names a model without a price, or names a model twice; `cost_usd` is not the cost computed from `tokens` and `config.prices` |
 | 10 | The audit result is absent or is not a result of spec 1's form; its outcome is not `passed`; its index, its dataset name or revision, or its question set (version, fingerprint, number of questions) differs from the config and the set |

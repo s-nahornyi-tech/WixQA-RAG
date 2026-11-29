@@ -363,7 +363,7 @@ runs on held-out sets: 2
 run check: passed
 ```
 
-**Added on 2026-11-29 by spec 3** (FR-034): when the registry holds at least one incomplete run, the line `incomplete runs: <n>` follows `runs on held-out sets:`. A registry without an incomplete run prints the four lines above and no fifth.
+**Added on 2026-11-29 by spec 3** (FR-034): when the registry holds at least one incomplete run, the line `incomplete runs: <n>` follows `runs on held-out sets:`. A registry without an incomplete run prints the four lines above and no fifth. A run is counted as incomplete when its results can be read and hold at least one `not_asked` entry, whether or not the record passes its check, as the roles are counted for every record in which the role can be read.
 
 When runs failed, each of their differences is printed before the verdict with the run in front: `difference: <run id>: <the line for one run, without its "difference: ">`.
 

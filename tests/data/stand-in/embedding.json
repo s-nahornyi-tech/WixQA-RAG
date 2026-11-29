@@ -1,0 +1,191 @@
+{
+  "model": "stand-in-embedding",
+  "dimensions": 6,
+  "price_usd_per_million_tokens": 1.0,
+  "texts": [
+    {
+      "text": "Connect a domain you already own\n1. Open Settings and go to Domains.\n2. Select Connect a domain and enter the domain name.\n3. Copy the two name servers that are shown.\n4. Sign in at the company where you bought the domain and replace its name servers with the two you copied.\nA connection can take up to 48 hours.",
+      "vector": [
+        1,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "tokens": 50
+    },
+    {
+      "text": "Create a mailbox on your domain\nA mailbox needs a connected domain.\n1. Open Settings and go to Mailboxes.\n2. Select Add mailbox and choose the part of the address before the @ sign.\n3. Set a password with at least 12 characters.\nThe Basic plan includes 3 mailboxes for each domain.",
+      "vector": [
+        0,
+        1,
+        0,
+        0,
+        0,
+        0
+      ],
+      "tokens": 50
+    },
+    {
+      "text": "Check the DNS records of your domain\nOpen Settings > Domains > DNS records.\n- The A record points to the address shown at the top of the page.\n- The CNAME record for www points to your domain name.\n- The MX records are needed for mailboxes; select Restore mail records to add them again.\nA change can take up to 48 hours to reach every network.",
+      "vector": [
+        0,
+        0,
+        1,
+        0,
+        0,
+        0
+      ],
+      "tokens": 50
+    },
+    {
+      "text": "Known issue: the certificate of a newly connected domain stays pending\nStatus: under investigation.\nFor some domains the certificate stays pending for more than 24 hours, and browsers warn that the site is not secure.\nWorkaround: open Settings > Domains, turn Secure connection off, wait 5 minutes, and turn it on again.",
+      "vector": [
+        0,
+        0,
+        0,
+        1,
+        0,
+        0
+      ],
+      "tokens": 50
+    },
+    {
+      "text": "Feature request: move a domain to another account\nStatus: collecting votes.\nA domain belongs to the account that connected it and cannot be moved to another account.\nVote for this request to be told when that changes.",
+      "vector": [
+        0,
+        0,
+        0,
+        0,
+        1,
+        0
+      ],
+      "tokens": 50
+    },
+    {
+      "text": "Cancel a plan and ask for a refund\n1. Open Settings and go to Plans.\n2. Select Cancel plan and confirm.\nThe plan stays active until the end of the paid period. A yearly plan that is cancelled within 14 days is refunded in full; the Basic plan costs 96 € per year.\nA connected domain stays connected after the plan ends.",
+      "vector": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        1
+      ],
+      "tokens": 50
+    },
+    {
+      "text": "How do I connect a domain that I already own to my site?",
+      "vector": [
+        3,
+        2,
+        1,
+        0,
+        0,
+        0
+      ],
+      "tokens": 10
+    },
+    {
+      "text": "How do I create a mailbox that uses my own domain name?",
+      "vector": [
+        2,
+        0,
+        3,
+        1,
+        0,
+        0
+      ],
+      "tokens": 10
+    },
+    {
+      "text": "I connected my domain two days ago, but the site still does not open. What do I have to look at?",
+      "vector": [
+        3,
+        0,
+        1,
+        2,
+        0,
+        0
+      ],
+      "tokens": 10
+    },
+    {
+      "text": "My new mailbox receives no messages, and the browser says that my site is not secure. What should I check?",
+      "vector": [
+        0,
+        3,
+        2,
+        0,
+        1,
+        0
+      ],
+      "tokens": 10
+    },
+    {
+      "text": "Can I move my domain from this account to the account of a colleague?",
+      "fails": "for good"
+    },
+    {
+      "text": "The certificate of my domain has been pending since yesterday. Would moving the domain to my other account help?",
+      "vector": [
+        1,
+        0,
+        0,
+        3,
+        2,
+        0
+      ],
+      "tokens": 10
+    },
+    {
+      "text": "How do I cancel my plan, and do I get my money back?",
+      "vector": [
+        1,
+        2,
+        3,
+        0,
+        0,
+        0
+      ],
+      "tokens": 10
+    },
+    {
+      "text": "I cancelled my plan. Does my domain stay connected, and how would I connect it again later?",
+      "vector": [
+        2,
+        1,
+        0,
+        0,
+        0,
+        3
+      ],
+      "tokens": 10
+    },
+    {
+      "text": "Where do I find the name servers that I have to enter for my domain?",
+      "vector": [
+        3,
+        2,
+        1,
+        0,
+        0,
+        0
+      ],
+      "tokens": 10
+    },
+    {
+      "text": "How many mailboxes can I create for one domain?",
+      "vector": [
+        2,
+        3,
+        0,
+        0,
+        0,
+        1
+      ],
+      "tokens": 10
+    }
+  ]
+}
