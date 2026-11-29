@@ -50,3 +50,4 @@ A record that does not exist, or that does not match the data directory, gives `
 4. `audit_index` returns `NOT_CARRIED_OUT` with a reason when the store cannot be reached, the index does not exist or is not complete, the data directory fails the dataset check, or an error occurs. It does not let such an error look like `FAILED`, and it does not raise it.
 5. A caller that is about to retrieve uses `require_passed_audit`. A run that receives `AuditNotPassed` stops before it retrieves anything.
 6. The result converts to the JSON document of [records.md](records.md) and back without loss.
+7. **Added on 2026-11-29 by spec 3** (`specs/003-end-to-end-skeleton`, FR-022): the call waits at most 10 seconds for the connection to the store, counted until the store has answered that the session is open, and at most 60 seconds for one statement. When a limit passes, `audit_index` returns `NOT_CARRIED_OUT` with the reason, as rule 4 says for a store that cannot be reached.

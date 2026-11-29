@@ -124,7 +124,14 @@ def test_the_statuses_the_breakdowns_and_the_lists_are_named():
     """contracts/harness.md: `STATUSES`, `BREAKDOWNS` and `LISTS`, each in its order."""
     metrics = load_metrics()
 
-    assert metrics.STATUSES == ("answered", "no_answer", "error", "timeout", "call_limit")
+    assert metrics.STATUSES == (
+        "answered",
+        "no_answer",
+        "error",
+        "timeout",
+        "call_limit",
+        "not_asked",
+    )
     assert metrics.BREAKDOWNS == ("all", "single_article", "multi_article")
     assert metrics.LISTS == ("generation_list", "retrieved_list")
 

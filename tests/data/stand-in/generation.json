@@ -1,0 +1,58 @@
+{
+  "model": "stand-in-generation",
+  "questions": [
+    {
+      "question": "How do I connect a domain that I already own to my site?",
+      "text": "Open Settings > Domains, select Connect a domain, enter the domain name, and enter the two name servers that are shown at the company where you bought the domain.",
+      "input_tokens": 1000,
+      "output_tokens": 100
+    },
+    {
+      "question": "How do I create a mailbox that uses my own domain name?",
+      "text": "Check the DNS records of your domain under Settings > Domains > DNS records.",
+      "input_tokens": 1000,
+      "output_tokens": 100
+    },
+    {
+      "question": "I connected my domain two days ago, but the site still does not open. What do I have to look at?",
+      "text": "Check that the name servers at the company where you bought the domain are the two shown under Settings > Domains, then look at the DNS records.",
+      "input_tokens": 2000,
+      "output_tokens": 200
+    },
+    {
+      "question": "My new mailbox receives no messages, and the browser says that my site is not secure. What should I check?",
+      "text": "I don't know.",
+      "input_tokens": 2000,
+      "output_tokens": 5
+    },
+    {
+      "question": "The certificate of my domain has been pending since yesterday. Would moving the domain to my other account help?",
+      "text": "Turn Secure connection off, wait 5 minutes, and turn it on again.",
+      "input_tokens": 500,
+      "output_tokens": 50,
+      "delay_seconds": 10
+    },
+    {
+      "question": "How do I cancel my plan, and do I get my money back?",
+      "fails": "temporarily"
+    },
+    {
+      "question": "I cancelled my plan. Does my domain stay connected, and how would I connect it again later?",
+      "text": "A connected domain stays connected after the plan ends.",
+      "input_tokens": 1500,
+      "output_tokens": 150
+    },
+    {
+      "question": "Where do I find the name servers that I have to enter for my domain?",
+      "text": "They are shown under Settings > Domains after you select Connect a domain.",
+      "input_tokens": 1000,
+      "output_tokens": 100
+    },
+    {
+      "question": "How many mailboxes can I create for one domain?",
+      "text": "The Basic plan includes 3 mailboxes for each domain.",
+      "input_tokens": 1000,
+      "output_tokens": 100
+    }
+  ]
+}

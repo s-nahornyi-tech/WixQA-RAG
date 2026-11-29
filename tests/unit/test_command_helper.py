@@ -11,13 +11,21 @@ Covers:
   environment, a test can change or remove one for a single command, and the helper never
   prints the value of one.
 
+- specs/003-end-to-end-skeleton/contracts/cli.md, "Exit codes" and "Verdict lines", and
+  spec 3's spec.md, "Assumptions" (tasks.md of spec 3, T012): `run make` has the verdict lines
+  `run make: done`, `run make: stopped`, `run make: refused` and `run make: not carried out`,
+  and the exit code 3 for a run that stopped at its budget. The helper knows them: a block of
+  a chained command line ends at `run make: stopped`, and the exit code 3 is passed on.
+
 These tests run shell commands only and use no code of the package, so they pass before any
 implementation exists. The values of the settings below are invented; none is a credential.
-All documents named here are in specs/001-corpus-and-audit/.
+All documents named here are in specs/001-corpus-and-audit/ unless spec 3 is named.
 """
 
 import sys
 from pathlib import Path
+
+import pytest
 
 INVENTED_KEY = "invented-key-value-that-is-never-printed-52c8e0"
 INVENTED_STORE = "postgresql://store-user@store.invalid:5432/value-that-is-never-printed"
@@ -180,3 +188,96 @@ def test_a_command_can_be_typed_in_a_temporary_repository_root(run_command, temp
     assert result.exit_code == 0
     assert Path(result.lines[0]) == temporary_root.resolve()
     assert (temporary_root / "note.txt").read_text(encoding="utf-8") == "written\n"
+
+
+# --- The verdict lines of `run make` (spec 3, contracts/cli.md, "Verdict lines"; T012) --------
+
+# The last lines of a run that stopped at its budget, as spec 3's contracts/cli.md prints
+# them for the command of AC-017, and the lines of the registry check that follows it.
+STOPPED_RUN = (
+    "questions asked: 3",
+    "questions not asked: 5",
+    "budget_usd: 0.01200000",
+    "spent_usd: 0.00400000",
+    "record check: passed",
+    "reason: the run stopped at its budget of 0.01200000 before hxa-004: 0.00400000 spent, "
+    "and one question can cost 0.00900000",
+    "run make: stopped",
+)
+REGISTRY_CHECK = ("runs: 1", "failed runs: 0", "incomplete runs: 1", "run check: passed")
+
+
+def printing(lines: tuple[str, ...]) -> str:
+    """A shell command that prints the lines, each as a line of its own."""
+    return "printf '%s\\n' " + " ".join(f"'{line}'" for line in lines)
+
+
+def test_a_block_ends_at_run_make_stopped(run_command):
+    """Spec 3, tasks.md, T012: "a block ends at `run make: stopped`". AC-017 chains a run
+    that stops at its budget with a check of the registry; the lines of the run and the lines
+    of the check are two blocks, and the first ends with the verdict line of the run."""
+    command = (
+        f"{{ {printing(STOPPED_RUN)}; (exit 3); test $? -eq 3; }} && {printing(REGISTRY_CHECK)}"
+    )
+    result = run_command(command)
+
+    assert result.exit_code == 0
+    assert result.blocks() == [list(STOPPED_RUN), list(REGISTRY_CHECK)]
+    assert result.blocks()[0][-1] == "run make: stopped"
+    assert result.last_line == "run check: passed"
+
+
+@pytest.mark.parametrize(
+    "verdict",
+    ["run make: done", "run make: stopped", "run make: refused", "run make: not carried out"],
+)
+def test_every_verdict_line_of_run_make_ends_a_block(run_command, verdict):
+    """Spec 3, contracts/cli.md, "Verdict lines": the four verdict lines of `run make`."""
+    result = run_command(f"echo 'run: 20261201T093000Z-harness' && echo '{verdict}' && echo next")
+
+    assert result.blocks() == [["run: 20261201T093000Z-harness", verdict], ["next"]]
+
+
+@pytest.mark.parametrize(
+    "line",
+    [
+        "run make: passed",
+        "run make: failed",
+        "run check: stopped",
+        "run report: stopped",
+        "index build: stopped",
+        "record check: passed",
+        "reason: the run stopped at its budget",
+        "run make: stopped at its budget",
+        "  run make: stopped",
+    ],
+)
+def test_a_line_that_is_no_verdict_line_of_run_make_does_not_end_a_block(run_command, line):
+    """Spec 3, contracts/cli.md, "Verdict lines" and "Exit codes": `stopped` belongs to
+    `run make` only, "no other command gets a new exit code", and `run make` is no check: it
+    has neither `passed` nor `failed`. The result line `record check: passed` of `run make`
+    is not a verdict line, and a verdict line is the whole line."""
+    result = run_command(f"echo '{line}' && echo 'run make: done'")
+
+    assert result.blocks() == [[line, "run make: done"]]
+
+
+def test_the_exit_code_3_of_a_stopped_run_is_passed_on(run_command):
+    """Spec 3, contracts/cli.md, "Exit codes": 3 means that the run stopped at its budget and
+    the record of an incomplete run was written. The helper returns the code as it is, and
+    the reason of the run that stopped is at hand."""
+    result = run_command(f"{printing(STOPPED_RUN)}; exit 3")
+
+    assert result.exit_code == 3
+    assert result.last_line == "run make: stopped"
+    assert result.reasons == [STOPPED_RUN[-2][len("reason: ") :]]
+
+
+def test_the_test_of_the_exit_code_3_works_as_the_spec_writes_it(run_command):
+    """Spec 3, AC-017 and AC-021: `{ <run make>; test $? -eq 3; } && <next command>`. The
+    next command runs when the run ended with 3, and does not run after another code."""
+    after_3 = run_command("{ sh -c 'exit 3'; test $? -eq 3; } && echo next")
+    after_2 = run_command("{ sh -c 'exit 2'; test $? -eq 3; } && echo next")
+
+    assert (after_3.exit_code, after_3.lines) == (0, ["next"])
+    assert (after_2.exit_code, after_2.lines) == (1, [])

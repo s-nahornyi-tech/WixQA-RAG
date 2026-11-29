@@ -37,10 +37,13 @@ SHORTEST_VALUE_LOOKED_FOR = 8
 EXAMPLE_DATA = REPOSITORY_ROOT / "tests" / "data" / "example"
 
 # The verdict lines of the commands of spec 1 and of spec 2 (their contracts/cli.md, "Verdict
-# lines").
+# lines"), and those of `run make` of spec 3 (specs/003-end-to-end-skeleton/contracts/cli.md,
+# "Verdict lines"): `run make` alone has the verdict word `stopped`, for a run that stopped at
+# its budget (exit code 3), and it has neither `passed` nor `failed`.
 VERDICT_LINE = re.compile(
     r"(dataset fetch|dataset check|index build|audit|set build|set check"
     r"|run report|run check|run compare): (done|passed|failed|refused|not carried out)"
+    r"|run make: (done|stopped|refused|not carried out)"
 )
 
 HARNESS_DATA = REPOSITORY_ROOT / "tests" / "data" / "harness"
@@ -569,3 +572,394 @@ def registry_copy(temporary_root: Path) -> RegistryCopy:
     shutil.copytree(EXAMPLE_RUNS, copy.runs_dir)
     shutil.copytree(EXAMPLE_RUNS_INVALID, copy.runs_invalid_dir)
     return copy
+
+
+# --- The example registry of spec 3 (specs/003-end-to-end-skeleton) ---------------------------
+
+EXAMPLE_RUNS_INVALID_003 = REPOSITORY_ROOT / "tests" / "data" / "runs-invalid-003"
+
+
+@dataclass(frozen=True)
+class SkeletonRegistryCopy:
+    """A temporary repository root with a copy of the example registry of spec 3.
+
+    `root` holds `dataset.json`, the sets directory `data/sets` (a copy of `tests/data/sets`)
+    and the runs directory `data/runs-invalid-003` (a copy of `tests/data/runs-invalid-003`:
+    `example-a`, the incomplete run `example-e` and five records with one defect each). A test
+    changes the copies by hand, without code of the package, and never a file of the checkout.
+    A command is typed in `root` with the relative paths `RUNS_DIR` and `SETS_DIR`.
+    """
+
+    root: Path
+
+    RUNS_DIR = "data/runs-invalid-003"
+    SETS_DIR = "data/sets"
+
+    @property
+    def runs_dir(self) -> Path:
+        return self.root / "data" / "runs-invalid-003"
+
+    @property
+    def sets_dir(self) -> Path:
+        return self.root / "data" / "sets"
+
+    def file(self, run: str, name: str) -> Path:
+        return self.runs_dir / run / name
+
+    def run_document(self, run: str) -> dict:
+        return json.loads(self.file(run, "run.json").read_text(encoding="utf-8"))
+
+    def entries(self, run: str) -> list[dict]:
+        text = self.file(run, "results.jsonl").read_text(encoding="utf-8")
+        return [json.loads(line) for line in text.split("\n") if line]
+
+    def summary(self, run: str) -> dict:
+        return json.loads(self.file(run, "summary.json").read_text(encoding="utf-8"))
+
+    def change_run(self, run: str, change: Callable[[dict], None]) -> dict:
+        """Change `run.json` of a run by hand and write it again."""
+        document = self.run_document(run)
+        change(document)
+        self.file(run, "run.json").write_bytes(canonical_record(document))
+        return document
+
+    def change_entries(self, run: str, change: Callable[[list[dict]], None]) -> list[dict]:
+        """Change the entries of a run by hand and write `results.jsonl` again."""
+        entries = self.entries(run)
+        change(entries)
+        text = "".join(json.dumps(entry, ensure_ascii=False) + "\n" for entry in entries)
+        self.file(run, "results.jsonl").write_text(text, encoding="utf-8")
+        return entries
+
+    def change_summary(self, run: str, change: Callable[[dict], None]) -> dict:
+        """Change `summary.json` of a run by hand and write it again."""
+        document = self.summary(run)
+        change(document)
+        self.file(run, "summary.json").write_bytes(canonical_record(document))
+        return document
+
+    def copy_run(self, source: str, run: str) -> str:
+        """A new record: the three files of `source` under the identifier `run`, with `run_id`
+        and `started_at` of its own and a summary that names the same run."""
+        time = re.fullmatch(r"(\d{4})(\d{2})(\d{2})T(\d{2})(\d{2})(\d{2})Z-[a-z0-9-]+", run)
+        assert time, f"{run} does not have the form of a run identifier"
+        year, month, day, hour, minute, second = time.groups()
+        shutil.copytree(self.runs_dir / source, self.runs_dir / run)
+        self.change_run(
+            run,
+            lambda document: document.update(
+                run_id=run, started_at=f"{year}-{month}-{day}T{hour}:{minute}:{second}Z"
+            ),
+        )
+        self.change_summary(run, lambda document: document.update(run_id=run))
+        return run
+
+    def remove_run(self, run: str) -> None:
+        shutil.rmtree(self.runs_dir / run)
+
+    def files(self) -> dict[str, bytes]:
+        """Every file below the temporary root: its path inside it -> its bytes."""
+        return {
+            file.relative_to(self.root).as_posix(): file.read_bytes()
+            for file in sorted(self.root.rglob("*"))
+            if file.is_file()
+        }
+
+
+@pytest.fixture
+def skeleton_registry(temporary_root: Path) -> SkeletonRegistryCopy:
+    """A temporary repository root with copies of `tests/data/sets` and of
+    `tests/data/runs-invalid-003`; see `SkeletonRegistryCopy`. It is not the current directory
+    of the test."""
+    copy = SkeletonRegistryCopy(root=temporary_root)
+    shutil.copytree(EXAMPLE_SETS, copy.sets_dir)
+    shutil.copytree(EXAMPLE_RUNS_INVALID_003, copy.runs_dir)
+    return copy
+
+
+# --- The run on the example of spec 3 (specs/003-end-to-end-skeleton, "Acceptance Checks") -----
+
+STAND_IN = REPOSITORY_ROOT / "tests" / "data" / "stand-in"
+EXAMPLE_CONFIGS = REPOSITORY_ROOT / "tests" / "data" / "configs"
+
+# Where the acceptance checks AC-002 to AC-013 and AC-023 of spec 3 write their run records:
+# `--runs-dir data/runs`, in the folder `data/` that Git ignores.
+MADE_RUNS = REPOSITORY_ROOT / "data" / "runs"
+
+# The schema of the index `harness` in the store (spec 1's data-model.md, "Index"), and the
+# place of its build record for a build with `--data-dir` (spec 1's contracts/cli.md).
+HARNESS_INDEX_SCHEMA = "idx_harness"
+HARNESS_BUILD_RECORD = REPOSITORY_ROOT / "data" / "indexes" / "harness"
+
+
+@dataclass(frozen=True)
+class HarnessExample:
+    """The example of the spec's "Acceptance Checks", read from `tests/data/harness` and
+    `tests/data/configs` and put together by hand, without code of the package: the passages,
+    the urls, the questions, and the context of data-model.md, "The layout
+    `passages-question-v1`"."""
+
+    def articles(self) -> dict[str, dict]:
+        """Article id -> its row of the corpus file, in the order of the file."""
+        text = (HARNESS_DATA / "hx.jsonl").read_text(encoding="utf-8")
+        rows = [json.loads(line) for line in text.split("\n") if line.strip()]
+        return {row["id"]: row for row in rows}
+
+    def url(self, article_id: str) -> str:
+        return self.articles()[article_id]["url"]
+
+    def passage(self, article_id: str) -> str:
+        """The one passage of an example article under `line-pack-v1`: its non-empty lines,
+        stripped and joined by a line feed (spec 1's research.md, section 12). Every article
+        of the harness is shorter than one passage."""
+        contents = self.articles()[article_id]["contents"]
+        lines = [line.strip() for line in contents.replace("\r", "\n").split("\n") if line.strip()]
+        text = "\n".join(lines)
+        assert 0 < len(text) <= 2000, "an article of the harness gives exactly one passage"
+        return text
+
+    def context(self, article_ids: list[str]) -> str:
+        """The context of the passages of these articles, in this order: the line `Passages:`,
+        an empty line, and for each passage the line `[i] <url>` followed by its text, with an
+        empty line between two passages and no line feed at the end."""
+        passages = [
+            f"[{number}] {self.url(article_id)}\n{self.passage(article_id)}"
+            for number, article_id in enumerate(article_ids, 1)
+        ]
+        return "\n\n".join(["Passages:", *passages])
+
+    def sources(self, article_ids: list[str]) -> list[dict]:
+        """The sources of FR-006 for a list without a repeated article."""
+        return [
+            {"article_id": article_id, "url": self.url(article_id)} for article_id in article_ids
+        ]
+
+    def questions(self, version: str = "harness") -> dict[str, str]:
+        """Question identifier -> the question as published, in the order of the set."""
+        record = json.loads((EXAMPLE_SETS / f"{version}.json").read_text(encoding="utf-8"))
+        published: dict[str, str] = {}
+        for part in ("hxa", "hxb", "hxc"):
+            text = (HARNESS_DATA / f"{part}.jsonl").read_text(encoding="utf-8")
+            rows = [json.loads(line) for line in text.split("\n") if line.strip()]
+            for number, row in enumerate(rows, 1):
+                published[f"{part}-{number:03d}"] = row["question"]
+        return {question["id"]: published[question["id"]] for question in record["questions"]}
+
+    def config(self, name: str = "harness") -> dict:
+        return json.loads((EXAMPLE_CONFIGS / f"{name}.json").read_text(encoding="utf-8"))
+
+
+@pytest.fixture(scope="session")
+def harness_example() -> HarnessExample:
+    """What the example of spec 3 holds; see `HarnessExample`."""
+    return HarnessExample()
+
+
+@dataclass(frozen=True)
+class MadeRuns:
+    """A runs directory of the checkout that `run make` writes into, read by hand."""
+
+    directory: Path
+
+    def run_ids(self) -> list[str]:
+        """The names of everything that the runs directory holds, sorted."""
+        if not self.directory.is_dir():
+            return []
+        return sorted(path.name for path in self.directory.iterdir())
+
+    def only_run(self) -> str:
+        """The identifier of the one run of the directory."""
+        runs = self.run_ids()
+        assert len(runs) == 1, f"{self.directory} holds exactly one directory; it holds {runs}"
+        return runs[0]
+
+    def run_named(self, name: str) -> str:
+        """The identifier of the one run whose name in the identifier is `name`."""
+        runs = [run for run in self.run_ids() if run.endswith(f"Z-{name}")]
+        assert len(runs) == 1, f"one run named {name} expected in {self.directory}; got {runs}"
+        return runs[0]
+
+    def file_names(self, run: str) -> list[str]:
+        return sorted(path.name for path in (self.directory / run).iterdir())
+
+    def text(self, run: str, name: str) -> str:
+        return (self.directory / run / name).read_text(encoding="utf-8")
+
+    def run_document(self, run: str) -> dict:
+        return json.loads(self.text(run, "run.json"))
+
+    def entries(self, run: str) -> list[dict]:
+        return [json.loads(line) for line in self.text(run, "results.jsonl").split("\n") if line]
+
+    def entry(self, run: str, question: str) -> dict:
+        entries = [entry for entry in self.entries(run) if entry.get("question_id") == question]
+        assert len(entries) == 1, f"one entry of {question} expected in {run}; got {len(entries)}"
+        return entries[0]
+
+    def summary(self, run: str) -> dict:
+        return json.loads(self.text(run, "summary.json"))
+
+
+def _remove_runs_directory(directory: Path) -> None:
+    """Remove a runs directory under `data/` and the working place next to it
+    (specs/003-end-to-end-skeleton/research.md, section 13: `<runs directory>.writing`)."""
+    assert REPOSITORY_ROOT / "data" in directory.parents, "only a folder under data/ is removed"
+    shutil.rmtree(directory, ignore_errors=True)
+    shutil.rmtree(directory.with_name(directory.name + ".writing"), ignore_errors=True)
+
+
+@pytest.fixture
+def made_runs() -> MadeRuns:
+    """`data/runs` of the checkout, absent before the test and removed after it.
+
+    The spec says of its checks: "Every check starts with the directories under `data/` that
+    it names absent or empty." The checks AC-002 to AC-013 and AC-023 of spec 3 name
+    `--runs-dir data/runs`, typed at the repository root, and the command line of a check is
+    not changed; a record left by another test would change `ls data/runs`. `data/` is ignored
+    by Git, and nothing outside `data/runs` and `data/runs.writing` is touched: never
+    `evals/`. A record that failed its check and was moved to `data/rejected-runs/` is left
+    where it is, for a person to read.
+    """
+    _remove_runs_directory(MADE_RUNS)
+    yield MadeRuns(directory=MADE_RUNS)
+    _remove_runs_directory(MADE_RUNS)
+
+
+# Where the acceptance checks AC-017, AC-018, AC-020 and AC-021 of spec 3 write their run
+# records, `--runs-dir data/runs-budget`, and where AC-032 writes its record,
+# `--runs-dir data/runs-provider` (plan.md, "Project Structure"): both in the folder `data/`.
+BUDGET_RUNS = REPOSITORY_ROOT / "data" / "runs-budget"
+PROVIDER_RUNS = REPOSITORY_ROOT / "data" / "runs-provider"
+
+
+@pytest.fixture
+def budget_runs() -> MadeRuns:
+    """`data/runs-budget` of the checkout, absent before the test and removed after it.
+
+    As `made_runs`, for the checks of the budget: AC-017, AC-018, AC-020 and AC-021 name
+    `--runs-dir data/runs-budget`, and two of them read `ls data/runs-budget`, so a record
+    left by another test would change the command. Nothing outside `data/runs-budget` and
+    `data/runs-budget.writing` is touched: never `evals/`.
+    """
+    _remove_runs_directory(BUDGET_RUNS)
+    yield MadeRuns(directory=BUDGET_RUNS)
+    _remove_runs_directory(BUDGET_RUNS)
+
+
+@pytest.fixture
+def provider_runs() -> MadeRuns:
+    """`data/runs-provider` of the checkout, absent before the test and left in place after it.
+
+    For AC-032 alone. The record of the three-question check stays where the command wrote
+    it: the workflow saves `data/runs-provider/` as an artifact, and an agent reads the three
+    entries there (tasks.md, T087 and T104; plan.md, "What the DevOps agent builds", point 3).
+    The directory is under `data/`, which Git ignores; the next test that uses the fixture
+    removes it first.
+    """
+    _remove_runs_directory(PROVIDER_RUNS)
+    return MadeRuns(directory=PROVIDER_RUNS)
+
+
+@pytest.fixture
+def harness_index_absent() -> None:
+    """The index `harness` is absent before the test: neither its schema in the store that
+    `DATABASE_URL` names nor its build record `data/indexes/harness/` exists.
+
+    Only for a test marked `store` that has to see the first build of the index. `harness` is
+    the index of the example data of spec 3 and of nothing else: no index of the study has
+    this name, and no other schema is touched. The value of `DATABASE_URL` and the text of a
+    connection error are never shown.
+    """
+    import psycopg
+
+    address = os.environ.get("DATABASE_URL", "")
+    if not address:
+        pytest.fail("a test marked `store` needs the environment variable DATABASE_URL")
+    try:
+        connection = psycopg.connect(address, autocommit=True, connect_timeout=15)
+    except psycopg.Error as error:
+        pytest.fail(
+            f"the store cannot be reached through DATABASE_URL ({type(error).__name__})",
+            pytrace=False,
+        )
+    with connection:
+        connection.execute(f"DROP SCHEMA IF EXISTS {HARNESS_INDEX_SCHEMA} CASCADE")
+    shutil.rmtree(HARNESS_BUILD_RECORD, ignore_errors=True)
+
+
+# --- The record of the baseline in `PROJECT.md` (spec 3: FR-026, AC-034) ------------------------
+
+# The start of the line (data-model.md, "The record of the baseline in `PROJECT.md`").
+BASELINE_LINE_START = "- Baseline run: "
+
+# The whole line, in the form of FR-026: the run identifier between the only two backticks,
+# the day as `2026-12-01`, the full stop last, and nothing else on the line. The identifier has
+# the form of a run identifier of spec 2.
+BASELINE_LINE = re.compile(
+    r"- Baseline run: `(?P<run>[0-9]{8}T[0-9]{6}Z-[a-z0-9]+(?:-[a-z0-9]+)*)`,"
+    r" accepted by the owner on (?P<day>[0-9]{4}-[0-9]{2}-[0-9]{2})\."
+)
+
+
+@dataclass(frozen=True)
+class BaselineRecord:
+    """What a `PROJECT.md` says about the baseline, read by hand from its text.
+
+    `lines` holds every line that starts with `- Baseline run: `, as it stands. `defects`
+    names what is against the rules of data-model.md, "The record of the baseline in
+    `PROJECT.md`": more than one such line; a line outside the list under `### Decided`, so
+    not between that heading and `### Open`; a line of another form. `run` is the run
+    identifier when exactly one line exists and nothing is wrong with it, otherwise `None`.
+    No line at all is no defect: it is the state before the owner has accepted a run.
+    """
+
+    lines: tuple[str, ...]
+    defects: tuple[str, ...]
+    run: str | None
+    day: str | None
+
+
+def read_baseline_record(project_file: Path) -> BaselineRecord:
+    """Read the record of the baseline from a `PROJECT.md`; see `BaselineRecord`."""
+    lines = project_file.read_text(encoding="utf-8").split("\n")
+    decided = [number for number, line in enumerate(lines) if line.rstrip() == "### Decided"]
+    found = [
+        (number, line) for number, line in enumerate(lines) if line.startswith(BASELINE_LINE_START)
+    ]
+    defects: list[str] = []
+    if len(found) > 1:
+        defects.append(
+            f"{len(found)} lines start with `{BASELINE_LINE_START}`; at most one may (FR-026)"
+        )
+    for number, line in found:
+        # Under the heading: after it, with no other heading in between. `### Open` is the
+        # heading that follows the list in `PROJECT.md`.
+        under_decided = (
+            len(decided) == 1
+            and decided[0] < number
+            and not any(between.startswith("#") for between in lines[decided[0] + 1 : number])
+        )
+        if not under_decided:
+            defects.append(
+                f"line {number + 1} does not stand in the list under `### Decided`, between "
+                "that heading and `### Open`"
+            )
+        if not BASELINE_LINE.fullmatch(line):
+            defects.append(
+                f"line {number + 1} does not have the form "
+                "``- Baseline run: `<run id>`, accepted by the owner on <YYYY-MM-DD>.``"
+            )
+    match = BASELINE_LINE.fullmatch(found[0][1]) if len(found) == 1 and not defects else None
+    return BaselineRecord(
+        lines=tuple(line for _, line in found),
+        defects=tuple(defects),
+        run=match.group("run") if match else None,
+        day=match.group("day") if match else None,
+    )
+
+
+@pytest.fixture(scope="session")
+def baseline_record_of() -> Callable[[Path], BaselineRecord]:
+    """The function `read_baseline_record`, for the test of AC-034 and for the unit tests of
+    the reading itself (tests/unit/test_baseline_line.py)."""
+    return read_baseline_record

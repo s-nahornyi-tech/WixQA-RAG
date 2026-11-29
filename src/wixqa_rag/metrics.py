@@ -18,7 +18,10 @@ import math
 from collections.abc import Collection, Iterable, Sequence
 from fractions import Fraction
 
-STATUSES = ("answered", "no_answer", "error", "timeout", "call_limit")
+# The status of a question that was not asked, because the run stopped at its budget (spec 3,
+# FR-033). A run with such an entry is an incomplete run.
+NOT_ASKED = "not_asked"
+STATUSES = ("answered", "no_answer", "error", "timeout", "call_limit", NOT_ASKED)
 BREAKDOWNS = ("all", "single_article", "multi_article")
 LISTS = ("generation_list", "retrieved_list")
 
@@ -32,6 +35,11 @@ def _exact(number: int | float) -> Fraction:
 
 def _number(value: Fraction | None) -> float | None:
     return None if value is None else float(value)
+
+
+def asked(entries: Iterable[dict]) -> list[dict]:
+    """The entries whose status is not `not_asked`, in their order."""
+    return [entry for entry in entries if entry["status"] != NOT_ASKED]
 
 
 # --- One question and one list ------------------------------------------------------------------
@@ -153,19 +161,24 @@ def _list_numbers(rows: Sequence[tuple[set[str], dict]], name: str) -> dict:
     }
 
 
-def _breakdown(rows: Sequence[tuple[set[str], dict]], prices: Sequence[dict]) -> dict:
-    number = len(rows)
+def _breakdown(
+    rows: Sequence[tuple[set[str], dict]], prices: Sequence[dict], statuses: Sequence[str]
+) -> dict:
+    """The numbers of one breakdown. `statuses` are the keys of its status object. The cost
+    per question and the latency are taken over the questions that were asked, which in a
+    complete run are all the questions of the breakdown."""
     total = sum((exact_entry_cost(entry["tokens"], prices) for _, entry in rows), Fraction(0))
-    latencies = [entry["latency_seconds"] for _, entry in rows]
+    of_asked = asked(entry for _, entry in rows)
+    latencies = [entry["latency_seconds"] for entry in of_asked]
     return {
-        "questions": number,
+        "questions": len(rows),
         "status": {
-            status: sum(1 for _, entry in rows if entry["status"] == status) for status in STATUSES
+            status: sum(1 for _, entry in rows if entry["status"] == status) for status in statuses
         },
         **{name: _list_numbers(rows, name) for name in LISTS},
         "cost_usd": {
             "total": float(total),
-            "per_question": _number(total / number) if number else None,
+            "per_question": _number(total / len(of_asked)) if of_asked else None,
         },
         "latency_seconds": {"median": median(latencies), "p95": percentile_95(latencies)},
     }
@@ -176,9 +189,13 @@ def summarize(
 ) -> dict:
     """The numbers of a run: the keys `breakdowns`, `retrieval_misses` and
     `questions_without_gold_articles`, exactly as they stand in `summary.json`. The cost of
-    an entry is computed from its `tokens`, not from its `cost_usd`. Raises `ValueError`
-    when the entries are not one per question, or for a model without a price."""
+    an entry is computed from its `tokens`, not from its `cost_usd`. The status object of a
+    breakdown has the key `not_asked`, as its last, only when the run has such an entry: then
+    in all three breakdowns. Raises `ValueError` when the entries are not one per question,
+    or for a model without a price."""
     ordered = _one_per_question(questions, entries)
+    incomplete = any(entry["status"] == NOT_ASKED for entry in ordered)
+    statuses = STATUSES if incomplete else STATUSES[:-1]
     rows = [(set(gold), entry) for (_, gold), entry in zip(questions, ordered, strict=True)]
     of_breakdown = {
         "all": rows,
@@ -186,7 +203,9 @@ def summarize(
         "multi_article": [row for row in rows if kind_of(row[0]) == "multi_article"],
     }
     return {
-        "breakdowns": {name: _breakdown(of_breakdown[name], prices) for name in BREAKDOWNS},
+        "breakdowns": {
+            name: _breakdown(of_breakdown[name], prices, statuses) for name in BREAKDOWNS
+        },
         "retrieval_misses": [
             entry["question_id"]
             for gold, entry in rows
@@ -202,7 +221,7 @@ def per_question(
     """For every question, in order, a dictionary with `question_id`, `status` and, under the
     name of each of the two lists, `found` (the gold articles in the list), `gold` (the gold
     articles of the question) and `all_found`; `None` in place of the three for a list that
-    is absent or a question without a gold article."""
+    is absent, a question without a gold article or a question that was not asked."""
     rows = []
     for (question, gold), entry in zip(
         questions, _one_per_question(questions, entries), strict=True
@@ -211,7 +230,7 @@ def per_question(
         wanted = set(gold)
         for name in LISTS:
             items = entry[name]
-            if not wanted or items is None:
+            if not wanted or items is None or entry["status"] == NOT_ASKED:
                 row[name] = None
             else:
                 row[name] = {

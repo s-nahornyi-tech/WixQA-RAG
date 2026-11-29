@@ -11,7 +11,7 @@ the status `skipped`.
 Covers US3, FR-014, FR-022 and SC-004.
 
 The record is `example-a` under an identifier of its own, and the status of `hxa-004` is
-`skipped`, which is none of the five statuses. contracts/cli.md, "`run check`", fixes the
+`skipped`, which is none of the six statuses. contracts/cli.md, "`run check`", fixes the
 wording of the line. The command reads the run record and the question-set record and writes
 nothing. The test needs neither the store, the provider nor the dataset host and carries no
 marker.
@@ -22,11 +22,11 @@ COMMAND = (
     " tests/data/sets --run 20261101T100300Z-unknown-status"
 )
 
-EXPECTED = "hxa-004 has the status skipped, which is not one of the five"
+EXPECTED = "hxa-004 has the status skipped, which is not one of the six"
 
 
 def test_ac_023_a_status_that_is_not_one_of_the_five_is_named(run_command):
-    """AC-023: every question has exactly one of the five statuses; another status is named with
+    """AC-023: every question has exactly one of the six statuses; another status is named with
     its question."""
     result = run_command(COMMAND)
 

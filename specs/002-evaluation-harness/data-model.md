@@ -185,7 +185,7 @@ One line per question of the run's question set, in the order of the set.
 | Field | Type | Rule |
 |---|---|---|
 | `question_id` | string | A question of the run's question set; each exactly once, and no other |
-| `status` | string | `answered`, `no_answer`, `error`, `timeout` or `call_limit` |
+| `status` | string | `answered`, `no_answer`, `error`, `timeout`, `call_limit` or `not_asked` *(Changed on 2026-11-29 by spec 3, `specs/003-end-to-end-skeleton`: `not_asked` added.)* |
 | `retrieved_list` | list of strings, or `null` | The list before reranking, as article ids, one per item, in order, repeats kept. `null` when the list was not produced. An empty list is a list |
 | `generation_list` | list of strings, or `null` | The list passed to generation, exactly as passed, in the same form |
 | `context` | string or `null` | The exact text passed to the generator; `null` when nothing was passed |
@@ -193,14 +193,16 @@ One line per question of the run's question set, in the order of the set.
 | `answer_sha256` | string or `null` | The SHA-256 of the UTF-8 bytes of `answer`; `null` exactly when `answer` is `null` |
 | `tokens` | list of objects | One per model that was called for this question: `model`, `input_tokens`, `output_tokens`, whole numbers of 0 or more. Empty when no model was called. Every `model` is in `config.prices`, and none occurs twice |
 | `cost_usd` | number | The sum over `tokens` of `input_tokens` × the model's input price ÷ 1,000,000 plus `output_tokens` × the model's output price ÷ 1,000,000 |
-| `latency_seconds` | number | 0 or more |
+| `latency_seconds` | number or `null` | 0 or more; `null` exactly when the status is `not_asked` *(Changed on 2026-11-29 by spec 3, `specs/003-end-to-end-skeleton`: `null` allowed.)* |
 
 Rules across fields:
 
-1. A question with the status `answered` or `no_answer` has both lists and an `answer` (FR-020).
+1. A question with the status `answered` or `no_answer` has both lists, a `context` and an `answer` (FR-020). *(Changed on 2026-11-29 by spec 3, `specs/003-end-to-end-skeleton`, spec 3 FR-024: the context is required.)*
 2. A question with a `generation_list` has a `retrieved_list`.
 3. An article id in a list is a non-empty string. The check does not ask whether the article exists: the audit result in the summary is what ties the run to an index.
 4. An entry may hold further fields; the check ignores them. The ten fields above are required: a field that is absent is a defect, and `null` is allowed only where the table says so.
+5. An entry with the status `not_asked` has `null` for both lists, the context, the answer, its hash and the latency, an empty `tokens` and a `cost_usd` of 0. *(Changed on 2026-11-29 by spec 3, `specs/003-end-to-end-skeleton`, spec 3 FR-033: rules 5 and 6 added.)*
+6. After an entry with the status `not_asked`, every entry has that status.
 
 ### Summary: `summary.json`
 
@@ -221,11 +223,11 @@ One breakdown:
 | Field | Type | Meaning |
 |---|---|---|
 | `questions` | integer | The questions of the breakdown |
-| `status` | object | The count of each of the five statuses; the counts add up to `questions` |
+| `status` | object | The count of each status; the counts add up to `questions`. The five keys `answered`, `no_answer`, `error`, `timeout`, `call_limit` always; for an incomplete run a sixth key, `not_asked`, stands last in each of the three breakdowns. A status object without that key is that of a complete run *(Changed on 2026-11-29 by spec 3, `specs/003-end-to-end-skeleton`, spec 3 FR-034.)* |
 | `generation_list` | object | `questions`, `mean_share_found`, `all_found`, `share_all_found` (below) |
 | `retrieved_list` | object | The same four numbers for the retrieved list |
-| `cost_usd` | object | `total`, and `per_question` = total ÷ `questions` |
-| `latency_seconds` | object | `median` and `p95` over the questions of the breakdown |
+| `cost_usd` | object | `total`, and `per_question` = total ÷ the number of questions of the breakdown that were asked, which in a complete run is `questions` *(Changed on 2026-11-29 by spec 3, `specs/003-end-to-end-skeleton`, spec 3 FR-034.)* |
+| `latency_seconds` | object | `median` and `p95` over the questions of the breakdown that were asked *(Changed on 2026-11-29 by spec 3, `specs/003-end-to-end-skeleton`, spec 3 FR-034.)* |
 
 The four numbers of a list in a breakdown, over the questions of the breakdown that have a gold article and for which the list exists:
 
@@ -250,6 +252,7 @@ For a question, *G* is the set of its distinct gold article ids. For a list, *A*
 | retrieval miss | A question whose generation list is not `null` and has `all_found` = 0 |
 | cost of an entry | As `cost_usd` above, computed exactly |
 | total cost of a breakdown | The exact sum of the costs of its entries |
+| the questions asked | The questions whose status is not `not_asked`; in a complete run, all questions. The cost per question and the two numbers of the latency are taken over them *(Changed on 2026-11-29 by spec 3, `specs/003-end-to-end-skeleton`, spec 3 FR-034.)* |
 | median of *n* latencies | Sorted ascending: the middle value when *n* is odd, the mean of the two middle values when *n* is even |
 | 95th percentile of *n* latencies | Sorted ascending: the value at position ⌈0.95 × *n*⌉, counted from 1 |
 
@@ -264,8 +267,8 @@ For a question, *G* is the set of its distinct gold article ids. For a list, *A*
 | 3 | `run_id` is not a run identifier, is not the name of the directory, or its time part is not `started_at` |
 | 4 | The question set named in the config is not in the sets directory, or its role or its fingerprint differs from the config |
 | 5 | A question of the set has no entry; an entry names a question that is not in the set; a question has two entries |
-| 6 | A status is not one of the five |
-| 7 | A list is neither `null` nor a list of non-empty strings; rule 1 or rule 2 of the results does not hold |
+| 6 | A status is not one of the six *(Changed on 2026-11-29 by spec 3, `specs/003-end-to-end-skeleton`: "five" became "six".)* |
+| 7 | A list is neither `null` nor a list of non-empty strings; rule 1 or rule 2 of the results does not hold. A missing context of an `answered` or `no_answer` entry is reported as difference 18 only *(Changed on 2026-11-29 by spec 3.)* |
 | 8 | `answer_sha256` is not the SHA-256 of `answer`, or exactly one of the two is `null` |
 | 9 | A `tokens` entry names a model without a price, or names a model twice; `cost_usd` is not the cost computed from `tokens` and `config.prices` |
 | 10 | The audit result is absent or is not a result of spec 1's form; its outcome is not `passed`; its index, its dataset name or revision, or its question set (version, fingerprint, number of questions) differs from the config and the set |
@@ -275,20 +278,25 @@ For a question, *G* is the set of its distinct gold article ids. For a list, *A*
 | 14 | Experiment only: the baseline is on another question set (version or fingerprint) |
 | 15 | Experiment only: the run is on a set whose role is not `golden` |
 | 16 | Experiment only: the configs differ in a parameter other than the one named; they do not differ in the one named; `baseline_value` or `value` is not the value in the respective config |
+| 17 | The entries do not stand in the order of the question set. The first entry that is out of order is named *(Changed on 2026-11-29 by spec 3, `specs/003-end-to-end-skeleton`, spec 3 FR-023: differences 17 to 20 added.)* |
+| 18 | An entry with the status `answered` or `no_answer` has no context (spec 3 FR-024) |
+| 19 | Rule 5 or rule 6 of the results does not hold, or an entry with another status than `not_asked` has no latency (spec 3 FR-033) |
+| 20 | Experiment only: the baseline is an incomplete run (spec 3 FR-032) |
 
 A file that cannot be read stops the examination of what depends on it; every difference that can still be found is reported.
 
 How the check proceeds where the table leaves room:
 
 - **A line that cannot be read.** A line of `results.jsonl` that is not a JSON object is reported with its number: `results.jsonl line <n> is not a JSON object`. The other lines are still examined, entry by entry. The question of the unreadable line is not known, so "has no entry" is then reported for no question.
-- **Order of the entries.** The check does not compare the order of the lines of `results.jsonl` with the order of the set. An entry is found by its `question_id`, and every number is computed with the entries in the order of the set.
+- **Order of the entries.** The check compares the order of the lines of `results.jsonl` with the order of the set and reports the first entry that is out of order (difference 17): the entries that name a question of the set, taken in the order of the file, have to stand in the order of the set. An entry is still found by its `question_id`, and every number is computed with the entries in the order of the set. *(Changed on 2026-11-29 by spec 3, `specs/003-end-to-end-skeleton`, spec 3 FR-023: until then the check did not compare the order.)*
+- **An incomplete run.** A record with at least one `not_asked` entry that keeps rules 5 and 6 passes the check: being incomplete is not a defect. The check of one run then prints the line `incomplete run: <m> of <n> questions asked`. *(Changed on 2026-11-29 by spec 3, `specs/003-end-to-end-skeleton`, spec 3 FR-033 and FR-034.)*
 - **Difference 12.** The numbers of the breakdowns and the retrieval misses of the summary are compared only when they can be computed from the other files: `run.json` and the record of the question set can be read, `config.prices` has its form and names no model twice, every line of `results.jsonl` can be read, there is exactly one entry for every question of the set and no other, and every entry has a sound status, sound lists, sound `tokens` and a sound latency. Otherwise the defects of the entries are reported and these numbers of the summary are not compared. `questions` and `questions_without_gold_articles` are compared with the record of the question set in either case.
 - **Difference 13.** The baseline is checked as a record, by the differences 1 to 12, and not as an experiment: when the baseline is itself an experiment run, the differences 13 to 16 are not looked for in it. A run that names itself as its baseline fails with `the baseline <run id> is the run itself`, and nothing more is compared with the baseline.
 - **Differences 14 and 16.** When the baseline is on another question set, that is reported once, as difference 14. The parameters under `question_set` are then not listed again as differences of the two configs.
 
 The check is *not carried out* when the run does not exist in the registry, or when the registry or the sets directory cannot be read.
 
-**Check of the registry** (FR-024, FR-034): every directory of the runs directory is a run and is checked. A directory whose name is not a run identifier is a failed run. Files directly in the runs directory, such as `.gitkeep`, are not runs. The check reports the number of runs, the number of failed runs, and the numbers of runs on golden sets and on held-out sets, counted by the `config.question_set.role` of every record in which that field can be read. It fails when a run fails.
+**Check of the registry** (FR-024, FR-034): every directory of the runs directory is a run and is checked. A directory whose name is not a run identifier is a failed run. Files directly in the runs directory, such as `.gitkeep`, are not runs. The check reports the number of runs, the number of failed runs, and the numbers of runs on golden sets and on held-out sets, counted by the `config.question_set.role` of every record in which that field can be read. It fails when a run fails. It also reports the number of incomplete runs, when that number is not zero: the runs whose results hold at least one entry with the status `not_asked`. *(Changed on 2026-11-29 by spec 3, `specs/003-end-to-end-skeleton`, spec 3 FR-034.)*
 
 ## Pairwise comparison
 
@@ -303,7 +311,7 @@ For two runs on the same question set, by version and fingerprint (FR-027 to FR-
 
 Each of `left out`, `gained` and `lost` is reported with its question identifiers, in the order of the set. The difference of `gained` and `lost` is not reported. The comparison is not stored: it is derived from two records whenever it is asked for. The outcome `correct` joins with spec 4.
 
-A comparison is *refused* when a record does not pass its check or when the two runs are on different question sets; it is *not carried out* when a run does not exist.
+A comparison is *refused* when a record does not pass its check, when the two runs are on different question sets, or when one of the two runs is incomplete; it is *not carried out* when a run does not exist. *(Changed on 2026-11-29 by spec 3, `specs/003-end-to-end-skeleton`, spec 3 FR-032: the refusal of an incomplete run.)*
 
 ## Example data
 

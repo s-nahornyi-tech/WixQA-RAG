@@ -28,6 +28,8 @@ markers = [
     "store: needs a PostgreSQL with pgvector, reached through DATABASE_URL",
     "provider: calls the embedding provider and needs OPENAI_API_KEY",
     "real_data: needs the dataset host: it fetches or reads Wix/WixQA",
+    "paid: calls the generation provider and spends money; runs only for the label acceptance:paid",
+    "baseline: needs the recorded baseline run in evals/runs/",
 ]
 
 [tool.ruff]

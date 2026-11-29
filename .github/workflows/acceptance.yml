@@ -1,8 +1,11 @@
-# The tests that may call the embedding provider and the dataset host. This workflow receives the
-# provider key, so it never starts by itself. A person starts it in one of two ways:
+# The tests that may call the embedding provider and the dataset host, and the two paid steps of
+# the pipeline. This workflow receives the provider key, so it never starts by itself. A person
+# starts it in one of two ways:
 #
-# - the label "acceptance:example" or "acceptance:full" on a pull request of this repository;
-# - the "Run workflow" button, once this file is on the default branch.
+# - a label on a pull request of this repository: "acceptance:example", "acceptance:full",
+#   "acceptance:paid" or "run:baseline";
+# - the "Run workflow" button, once this file is on the default branch. The button offers the
+#   scopes "example" and "full" only: the two paid steps start by their labels and in no other way.
 #
 # Scope "example": every test except those that need the published dataset. After the tests,
 # the index "example" is dumped, restored into a second database and audited there: a round
@@ -23,8 +26,31 @@
 # when there is one. Nothing is recorded when a step failed: a question set costs nothing to
 # produce, and the next run produces it again. Nothing is recorded for main.
 #
-# Reasons for each choice: specs/001-corpus-and-audit/research.md, sections 3, 4, 6 and 7, and
-# specs/002-evaluation-harness/research.md, sections 13 and 14.
+# Label "acceptance:paid", after the owner's go-ahead for this step: the job of the scope
+# "example" with one selection of tests, those marked "paid". Today that is one test: it asks three
+# questions of the example data with the real providers, with a budget of 0.01 US dollar. What the
+# test left in data/runs-provider/ and the output of the test are saved as an artifact. Nothing is
+# recorded in the repository. No other scope runs a test marked "paid".
+#
+# Label "run:baseline", after the owner's go-ahead for this run: the job "make the baseline run"
+# restores the index wixqa-001 from its snapshot, fetches the dataset, and types one command once,
+# "run make" with the config baseline-001 on the question set golden-001. Its budget is 1.00 US
+# dollar, the value of the command when no budget is given. The exit code of the command decides
+# what follows:
+#
+# - 0, the run is complete, or 3, the run stopped at its budget and is incomplete: the record
+#   evals/runs/<run id>/ is checked with "run check", the result lines, the check and the report
+#   are published, the record is saved as an artifact, and the job "record the run" adds its three
+#   files to the branch in one commit. After exit code 3 that job then fails, so that an
+#   incomplete run is recorded and is not taken for the baseline.
+# - anything else: the output is published, the job fails, and nothing is recorded.
+#
+# Nothing is recorded when a step before the run failed or when the check of the record failed,
+# and nothing is ever recorded for main.
+#
+# Reasons for each choice: specs/001-corpus-and-audit/research.md, sections 3, 4, 6 and 7,
+# specs/002-evaluation-harness/research.md, sections 13 and 14, and
+# specs/003-end-to-end-skeleton/research.md, sections 15 and 16.
 # Every action is pinned to a full commit, and the image to a tag and a digest.
 
 name: acceptance
@@ -66,11 +92,13 @@ defaults:
 jobs:
   acceptance:
     name: acceptance tests
-    # A label other than the two above starts nothing, and neither does a pull request whose
-    # branch is in another repository.
+    # A label other than these three starts nothing in this job, and neither does a pull request
+    # whose branch is in another repository. The label "run:baseline" starts the job "make the
+    # baseline run" and not this one.
     if: >-
       ${{ github.event_name == 'workflow_dispatch'
-      || ((github.event.label.name == 'acceptance:example' || github.event.label.name == 'acceptance:full')
+      || ((github.event.label.name == 'acceptance:example' || github.event.label.name == 'acceptance:full'
+      || github.event.label.name == 'acceptance:paid')
       && github.event.pull_request.head.repo.full_name == github.repository) }}
     runs-on: ubuntu-24.04
     timeout-minutes: 60
@@ -123,16 +151,17 @@ jobs:
           else
             scope="${LABEL_NAME#acceptance:}"
           fi
-          case "${scope}" in
-            example | full) ;;
+          # The scope "paid" exists for its label only: the "Run workflow" button cannot start it.
+          case "${EVENT_NAME}/${scope}" in
+            */example | */full | pull_request/paid) ;;
             *)
-              echo "::error title=acceptance::The scope is neither example nor full."
+              echo "::error title=acceptance::The scope is neither example nor full, nor paid by its label."
               exit 1
               ;;
           esac
           echo "scope=${scope}" >> "${GITHUB_OUTPUT}"
           if [ "${PROVIDER_KEY_IS_SET}" != "true" ]; then
-            echo "::warning title=acceptance::The repository secret OPENAI_API_KEY is not set. Every test that calls the embedding provider will fail."
+            echo "::warning title=acceptance::The repository secret OPENAI_API_KEY is not set. Every test that calls a provider will fail."
           fi
 
       # The head of the branch, not the merge commit that GitHub makes for a pull request. For
@@ -170,15 +199,19 @@ jobs:
           POSTGRES_CONTAINER: ${{ job.services.postgres.id }}
         run: bash .github/scripts/snapshot.sh restore-recorded "${RUNNER_TEMP}/snapshots"
 
-      # Both scopes run these tests; for the scope "example" they are the whole scope.
-      # Only the two steps that run pytest receive the provider key. The reports are written
-      # outside the repository.
+      # The scopes "example" and "full" run these tests; for the scope "example" they are the
+      # whole scope. Neither scope runs a test marked "paid"; the tests marked "baseline" read
+      # the recorded baseline run and run here (specs/003-end-to-end-skeleton/research.md,
+      # section 16). In this job the provider key
+      # reaches the three steps that run pytest, and the step that looks for the key in the files
+      # of the paid test before they are saved. The reports are written outside the repository.
       - name: Tests that need no published dataset
         id: tests_example
+        if: ${{ steps.scope.outputs.scope != 'paid' }}
         env:
           OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
         run: >-
-          uv run pytest -m "not real_data"
+          uv run pytest -m "not real_data and not paid"
           --junit-xml="${RUNNER_TEMP}/junit-example.xml"
 
       - name: Publish the results of these tests as annotations
@@ -222,7 +255,7 @@ jobs:
           bash .github/scripts/watch-store.sh 60 &
           watcher="$!"
           status=0
-          uv run pytest -m "real_data" -o junit_logging=all \
+          uv run pytest -m "real_data and not paid" -o junit_logging=all \
             --junit-xml="${RUNNER_TEMP}/junit-real-data.xml" || status="$?"
           kill "${watcher}" 2> /dev/null || true
           wait "${watcher}" 2> /dev/null || true
@@ -241,10 +274,76 @@ jobs:
           --verdicts
           "${RUNNER_TEMP}/junit-real-data.xml"
 
+      # Label "acceptance:paid": the tests marked "paid" and no other. They call both providers
+      # and spend money, at most the budget that the test gives its command. pytest prints the
+      # output of every test (-rA), and the same output goes into the report. When no test is
+      # marked "paid", pytest ends with exit code 5 and the step fails: a paid check in which
+      # nothing ran is not a check that passed.
+      - name: The tests marked paid, with the real providers
+        id: tests_paid
+        if: ${{ steps.scope.outputs.scope == 'paid' }}
+        env:
+          OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+        run: |
+          folder="${RUNNER_TEMP}/paid-check"
+          mkdir -p "${folder}"
+          status=0
+          uv run pytest -m "paid" -rA -o junit_logging=all \
+            --junit-xml="${folder}/junit-paid.xml" \
+            | tee "${folder}/pytest-output.txt" || status="${PIPESTATUS[0]}"
+          if [ "${status}" -eq 5 ]; then
+            echo "::error title=acceptance::No test is marked paid, so no test ran and no provider was called."
+          fi
+          exit "${status}"
+
+      - name: Publish the results and the verdict lines of the paid tests as annotations
+        if: ${{ !cancelled() && (steps.tests_paid.outcome == 'success' || steps.tests_paid.outcome == 'failure') }}
+        run: >-
+          uv run python .github/scripts/junit_annotations.py
+          --name "paid tests with the real providers"
+          --verdicts
+          "${RUNNER_TEMP}/paid-check/junit-paid.xml"
+
+      # What the paid test left, copied to the folder outside the checkout that holds its output:
+      # the runs directory data/runs-provider/ and, when a record did not pass its check,
+      # data/rejected-runs/. Before anything is saved, every file is searched for the provider
+      # key; when it is found, the files are deleted and nothing is saved. The key is given to
+      # grep through a file descriptor and is not printed.
+      - name: Collect what the paid tests left
+        id: paid_files
+        if: ${{ !cancelled() && (steps.tests_paid.outcome == 'success' || steps.tests_paid.outcome == 'failure') }}
+        env:
+          OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+        run: |
+          folder="${RUNNER_TEMP}/paid-check"
+          for left in runs-provider rejected-runs; do
+            if [ -d "data/${left}" ]; then
+              cp -R "data/${left}" "${folder}/${left}"
+            fi
+          done
+          if [ -n "${OPENAI_API_KEY}" ] && grep --recursive --fixed-strings --quiet \
+            --file=<(printf '%s\n' "${OPENAI_API_KEY}") "${folder}"; then
+            rm -rf "${folder}"
+            echo "::error title=acceptance::A file that the paid tests left contains the provider key. The files were deleted and nothing was saved. Replace the key at the provider and in the repository secret."
+            exit 1
+          fi
+          echo "Saved for the artifact:"
+          (cd "${folder}" && find . -type f | LC_ALL=C sort)
+
+      - name: Save the runs directory and the output of the paid tests as an artifact
+        if: ${{ !cancelled() && steps.paid_files.outcome == 'success' }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: paid-check
+          path: ${{ runner.temp }}/paid-check/
+          retention-days: 7
+          if-no-files-found: error
+
       # In the scope "full" two kinds of file may appear: the build record of a newly built index,
       # evals/indexes/<index>/build.json, and the records of newly produced question sets,
       # evals/golden/<version>.json. A file of either folder that existed and was changed is
-      # still reported.
+      # still reported. In the scopes "example" and "paid" no file may appear: the paid test
+      # writes its run under data/, which Git ignores, and nothing is recorded in the repository.
       - name: No file added or changed by the tests
         if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         env:
@@ -548,8 +647,8 @@ jobs:
 
   # Runs only when the tests passed and a new index was built and prepared. It creates the
   # release with the dump and adds the three record files to the branch in one commit. Only it
-  # and the job "record the question sets" may write to the contents of the repository, and it
-  # runs no code of the repository: it copies files and calls git and gh. It never runs for main.
+  # and the jobs "record the question sets" and "record the run" may write to the contents of the
+  # repository, and it runs no code of the repository: it copies files and calls git and gh. It never runs for main.
   record-index:
     name: record the index
     needs: acceptance
@@ -636,9 +735,9 @@ jobs:
 
   # Runs only when the job with the tests succeeded and handed new question sets over, and when
   # the job "record the index" succeeded or had nothing to record: it comes after that job, so
-  # that two pushes never race. It adds the records to the branch in one commit. It alone, with
-  # the job "record the index", may write to the contents of the repository, and it runs no
-  # code of the repository: it copies files and calls git. It never runs for main.
+  # that two pushes never race. It adds the records to the branch in one commit. It may write to
+  # the contents of the repository, as the jobs "record the index" and "record the run" may, and
+  # it runs no code of the repository: it copies files and calls git. It never runs for main.
   record-question-sets:
     name: record the question sets
     needs: [acceptance, record-index]
@@ -756,16 +855,513 @@ jobs:
           fi
           echo "::notice title=record of the question sets::Commit $(git rev-parse HEAD) on ${BRANCH} adds the records of the question sets ${list} to evals/golden/."
 
+  # Label "run:baseline", after the owner's go-ahead for this run. The job makes one run of the
+  # pipeline with the real providers on the question set golden-001: the one command of the check
+  # AC-033 of specs/003-end-to-end-skeleton/spec.md, typed once. No other event starts it: not the
+  # "Run workflow" button, not another label, and not a pull request whose branch is in another
+  # repository.
+  #
+  # The limit of the job: 200 questions with a time limit of 60 seconds each are 200 minutes at the
+  # very most; the steps before and after the run take the rest.
+  baseline-run:
+    name: make the baseline run
+    if: >-
+      ${{ github.event_name == 'pull_request'
+      && github.event.label.name == 'run:baseline'
+      && github.event.pull_request.head.repo.full_name == github.repository }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 240
+
+    # Set only when the command ended with exit code 0 or 3, its record passed the check and every
+    # step of this job succeeded; the job "record the run" starts only then. The SHA-256 values
+    # are those of run.json, results.jsonl and summary.json, in that order, separated by spaces.
+    outputs:
+      run_id: ${{ steps.prepared.outputs.run_id }}
+      sums: ${{ steps.prepared.outputs.sums }}
+      commit: ${{ steps.prepared.outputs.commit }}
+      code: ${{ steps.prepared.outputs.code }}
+
+    services:
+      # PostgreSQL 18 with pgvector 0.8.7. It accepts connections without a password, is reachable
+      # only inside this job and is discarded with it.
+      postgres:
+        image: pgvector/pgvector:0.8.7-pg18@sha256:38681dc6eaf55308e2a4c6de392d131652dcfac70e1263e35cd9b5ea3fe39782
+        env:
+          POSTGRES_HOST_AUTH_METHOD: trust
+          POSTGRES_DB: wixqa
+        ports:
+          - 5432:5432
+        # The check asks over the network address, not over the local socket: while the container
+        # prepares the database it answers on the socket only, and is not ready yet.
+        options: >-
+          --health-cmd "pg_isready --host 127.0.0.1 --username postgres --dbname wixqa"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 12
+
+    env:
+      DATABASE_URL: postgresql://postgres@localhost:5432/wixqa
+
+    steps:
+      # Before anything is installed or paid for: a run is never made for main, because its
+      # record could not be added there, and never without the key.
+      - name: Read the request
+        env:
+          BRANCH: ${{ github.head_ref }}
+          # Only "true" or "false" reaches this step, never the key.
+          PROVIDER_KEY_IS_SET: ${{ secrets.OPENAI_API_KEY != '' }}
+        run: |
+          if [ -z "${BRANCH}" ] || [ "${BRANCH}" = "main" ]; then
+            echo "::error title=baseline run::The run is not made: its record is added only to a branch other than main, because main changes only through pull requests."
+            exit 1
+          fi
+          if [ "${PROVIDER_KEY_IS_SET}" != "true" ]; then
+            echo "::error title=baseline run::The run is not made: the repository secret OPENAI_API_KEY is not set."
+            exit 1
+          fi
+
+      # The head of the branch as the label event names it, not the merge commit that GitHub
+      # makes for a pull request.
+      - name: Check out the head of the branch
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+
+      - name: Publish the commit
+        run: echo "::notice title=baseline run::label run:baseline, commit $(git rev-parse HEAD)"
+
+      # The uv version comes from the range in pyproject.toml ([tool.uv] required-version).
+      - name: Set up uv
+        uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+        with:
+          enable-cache: false
+
+      - name: Install from the lock file
+        id: install
+        run: uv sync --locked
+
+      # As the scope "full" does: every index that has a snapshot record in the checkout is
+      # brought back, wixqa-001 among them, so nothing is embedded for the index. The token only
+      # reads the release.
+      - name: Restore the recorded snapshots
+        env:
+          GH_TOKEN: ${{ github.token }}
+          POSTGRES_CONTAINER: ${{ job.services.postgres.id }}
+        run: bash .github/scripts/snapshot.sh restore-recorded "${RUNNER_TEMP}/snapshots"
+
+      # The dataset at its pinned revision, into the folder data/, which Git ignores. The command
+      # reads no provider key.
+      - name: Fetch the dataset
+        run: uv run python -m wixqa_rag dataset fetch
+
+      # A run for the registry of the study is refused when the code differs from its commit, and
+      # the record states whether it did. So the run starts only when no step above added or
+      # changed a file outside the ignored folders.
+      - name: The checkout is exactly its commit before the run
+        run: bash .github/scripts/check-worktree.sh
+
+      # The one command of AC-033, and nothing else, so that its exit code is the fact that this
+      # step keeps: 0 a complete run was recorded in the checkout, 3 the run stopped at its budget
+      # and an incomplete run was recorded there, anything else no record exists. The step itself
+      # succeeds whatever the code is; the steps below read the code. Only this step of the job
+      # receives the provider key, apart from the step that searches for the key everything that
+      # is published or saved. It does not start when a step above failed.
+      #
+      # The result lines go to the log, where GitHub masks the value of a secret, and to a file
+      # outside the checkout; the progress lines, one per question, go to the log. Nothing that
+      # the command printed reaches an annotation, the summary page or an artifact before it is
+      # searched for the key.
+      - name: Make the run (the one command of AC-033)
+        id: run
+        env:
+          OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+          PYTHONUNBUFFERED: "1"
+        run: |
+          folder="${RUNNER_TEMP}/run-record/output"
+          mkdir -p "${folder}"
+          code=0
+          uv run python -m wixqa_rag run make --config evals/configs/baseline-001.json --set golden-001 --name baseline \
+            | tee "${folder}/run-make.txt" || code="${PIPESTATUS[0]}"
+          echo "code=${code}" >> "${GITHUB_OUTPUT}"
+          echo "The command ended with exit code ${code}."
+
+      # By the exit code, without publishing anything that the command printed: what it printed
+      # is published only after it was searched for the provider key, by the step "Publish the
+      # outcome, the check and the report". 0 or 3: the last line has to be the verdict of that
+      # code, the output has to name the run, and the directory of the run has to exist; then the
+      # run identifier is set. Anything else: the job fails here, and nothing is recorded.
+      - name: Read the outcome of the run
+        id: outcome
+        if: ${{ !cancelled() && steps.run.outcome == 'success' }}
+        env:
+          CODE: ${{ steps.run.outputs.code }}
+        run: |
+          output="${RUNNER_TEMP}/run-record/output/run-make.txt"
+          case "${CODE}" in
+            0) expected="run make: done" ;;
+            3) expected="run make: stopped" ;;
+            *)
+              echo "::error title=baseline run: not made::The command ended with exit code ${CODE}. No record entered the registry, and nothing is recorded. What the command printed is on the summary page; what the run left is in the artifact baseline-run of this run."
+              exit 1
+              ;;
+          esac
+          verdict="$(tail -n 1 "${output}")"
+          if [ "${verdict}" != "${expected}" ]; then
+            echo "::error title=baseline run::The command ended with exit code ${CODE}, and its last line is not \"${expected}\". Nothing is recorded."
+            exit 1
+          fi
+          run_id="$(sed -n -E 's/^run: (.+)$/\1/p' "${output}" | head -n 1)"
+          if [[ ! "${run_id}" =~ ^[0-9]{8}T[0-9]{6}Z-baseline$ ]]; then
+            echo "::error title=baseline run::The output names no run identifier that ends with -baseline. Nothing is recorded."
+            exit 1
+          fi
+          if [ ! -d "evals/runs/${run_id}" ]; then
+            echo "::error title=baseline run::The directory evals/runs/${run_id} does not exist although the command ended with exit code ${CODE}. Nothing is recorded."
+            exit 1
+          fi
+          echo "run_id=${run_id}" >> "${GITHUB_OUTPUT}"
+
+      # The record is copied to a folder outside the checkout, then checked with "run check" and
+      # reported with "run report". Both read the record and call no provider; the step receives
+      # no secret. Their lines go to files only and are published after the search for the key.
+      # The step fails when the check did not pass, when the report could not be made, or when a
+      # file of the record changed while it was read; then nothing is recorded.
+      - name: Check the record and report the run
+        id: checked
+        if: ${{ !cancelled() && steps.outcome.outputs.run_id != '' }}
+        env:
+          RUN_ID: ${{ steps.outcome.outputs.run_id }}
+        run: |
+          folder="${RUNNER_TEMP}/run-record"
+          cp -R "evals/runs/${RUN_ID}" "${folder}/record"
+          failed=""
+
+          check_code=0
+          uv run python -m wixqa_rag run check --run "${RUN_ID}" \
+            > "${folder}/output/run-check.txt" || check_code="$?"
+          echo "${check_code}" > "${folder}/output/run-check.code"
+          if [ "${check_code}" -ne 0 ] || [ "$(tail -n 1 "${folder}/output/run-check.txt")" != "run check: passed" ]; then
+            failed="the check of the record did not pass"
+          fi
+
+          report_code=0
+          uv run python -m wixqa_rag run report --run "${RUN_ID}" \
+            > "${folder}/output/run-report.txt" || report_code="$?"
+          echo "${report_code}" > "${folder}/output/run-report.code"
+          if [ "${report_code}" -ne 0 ]; then
+            failed="${failed:+${failed}, and }the report could not be made"
+          fi
+
+          if ! diff --recursive --brief "evals/runs/${RUN_ID}" "${folder}/record" > /dev/null; then
+            failed="${failed:+${failed}, and }the directory of the run changed while it was checked"
+          fi
+          echo "run check: exit code ${check_code}; run report: exit code ${report_code}. Their lines are published after the search for the provider key."
+          if [ -n "${failed}" ]; then
+            echo "::error title=record of the run::The run ${RUN_ID} is not recorded: ${failed}. Its files are in the artifact baseline-run of this run, kept for 30 days."
+            exit 1
+          fi
+
+      # Whatever the exit code, and also after a failure or a cancellation of a step above, once
+      # the command was started: everything that a run may have left is copied next to the
+      # output of the command, outside the checkout. That is the new directory of a run in
+      # evals/runs/ when no step above copied it as the record, evals/runs.writing/, where a run
+      # writes its record before it is checked, and data/rejected-runs/, where a record that did
+      # not pass its check is kept. Then every file of the folder is searched for the provider
+      # key, before anything of it is published or saved. When the key is found, the folder is
+      # deleted, and nothing is published, saved or recorded. The key is given to grep through a
+      # file descriptor and is not printed.
+      - name: Collect what the run left and search it for the key
+        id: collected
+        if: ${{ always() && steps.run.outcome != '' && steps.run.outcome != 'skipped' }}
+        env:
+          RUN_ID: ${{ steps.outcome.outputs.run_id }}
+          OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+        run: |
+          folder="${RUNNER_TEMP}/run-record"
+          mkdir -p "${folder}/output" "${folder}/left"
+          [ -f "${folder}/output/run-make.txt" ] || : > "${folder}/output/run-make.txt"
+          while IFS= read -r directory; do
+            [ -n "${directory}" ] || continue
+            [ "${directory}" != "evals/runs/${RUN_ID}/" ] || [ ! -d "${folder}/record" ] || continue
+            mkdir -p "${folder}/left/runs"
+            cp -R "${directory%/}" "${folder}/left/runs/"
+          done <<< "$(git status --porcelain --untracked-files=normal -- evals/runs \
+            | sed -n -E 's#^\?\? (evals/runs/[^/]+/)$#\1#p')"
+          if [ -d evals/runs.writing ]; then
+            cp -R evals/runs.writing "${folder}/left/runs.writing"
+          fi
+          if [ -d data/rejected-runs ]; then
+            cp -R data/rejected-runs "${folder}/left/rejected-runs"
+          fi
+          if [ -z "${OPENAI_API_KEY}" ]; then
+            echo "::error title=baseline run::The provider key is not available to this step, so the files cannot be searched for it. Nothing is published, saved or recorded."
+            exit 1
+          fi
+          if grep --recursive --fixed-strings --quiet \
+            --file=<(printf '%s\n' "${OPENAI_API_KEY}") "${folder}"; then
+            rm -rf "${folder}"
+            echo "::error title=baseline run::A file that the run left, or a line that a command printed, contains the provider key. The files were deleted, and nothing was published, saved or recorded. Replace the key at the provider and in the repository secret."
+            exit 1
+          fi
+          echo "Searched for the provider key and saved for the artifact:"
+          (cd "${folder}" && find . -type f | LC_ALL=C sort)
+
+      # Only what the step above searched. The output of the command, and the lines of the check
+      # and of the report when they were made, become annotations and a part of the summary page.
+      - name: Publish the outcome, the check and the report
+        if: ${{ always() && steps.collected.outcome == 'success' }}
+        env:
+          CODE: ${{ steps.run.outputs.code }}
+          RUN_ID: ${{ steps.outcome.outputs.run_id }}
+        run: |
+          folder="${RUNNER_TEMP}/run-record/output"
+          # One annotation; a line break inside a workflow command is written as %0A.
+          annotate() {
+            local message="$3"
+            message="${message//'%'/%25}"
+            message="${message//$'\r'/%0D}"
+            message="${message//$'\n'/%0A}"
+            echo "::$1 title=$2::${message}"
+          }
+          # At most the first lines of a text, with a note of how many were left out.
+          first_lines() {
+            local limit="$1" file="$2" count
+            count="$(wc -l < "${file}")"
+            head -n "${limit}" "${file}"
+            if [ "${count}" -gt "${limit}" ]; then
+              echo "... and $(( count - limit )) more lines; every line is on the summary page and in the artifact baseline-run of this run"
+            fi
+          }
+          section() {
+            {
+              echo "### $1"
+              echo
+              echo '```text'
+              cat "$2"
+              echo '```'
+              echo
+            } >> "${GITHUB_STEP_SUMMARY}"
+          }
+
+          cat "${folder}/run-make.txt"
+          section "The baseline run: what the command printed (exit code ${CODE:-none})" "${folder}/run-make.txt"
+          if [ -n "${RUN_ID}" ] && [ "${CODE}" = "0" ]; then
+            annotate notice "baseline run ${RUN_ID}: complete" "$(first_lines 60 "${folder}/run-make.txt")"
+          elif [ -n "${RUN_ID}" ] && [ "${CODE}" = "3" ]; then
+            annotate warning "baseline run ${RUN_ID}: incomplete, stopped at its budget" "$(first_lines 60 "${folder}/run-make.txt")"
+          else
+            printed="$(tail -n 40 "${folder}/run-make.txt")"
+            annotate error "baseline run: what the command printed (exit code ${CODE:-none})" "${printed:-The command printed no result line; what it wrote as an error is in the log of the step that made the run.}"
+          fi
+
+          for name in check report; do
+            [ -f "${folder}/run-${name}.txt" ] || continue
+            code="$(cat "${folder}/run-${name}.code")"
+            cat "${folder}/run-${name}.txt"
+            section "${name^} of the run ${RUN_ID} (exit code ${code})" "${folder}/run-${name}.txt"
+            if [ "${code}" = "0" ] && { [ "${name}" = report ] || [ "$(tail -n 1 "${folder}/run-${name}.txt")" = "run check: passed" ]; }; then
+              annotate notice "${name} of the run ${RUN_ID}" "$(first_lines 60 "${folder}/run-${name}.txt")"
+            else
+              annotate error "${name} of the run ${RUN_ID}" "exit code ${code}"$'\n'"$(first_lines 60 "${folder}/run-${name}.txt")"
+            fi
+          done
+
+      # Saved whenever the command was started and the search found no key, whatever the exit
+      # code: the output of the command, the record and the lines of its check and report when
+      # they exist, and in the folder left/ everything else that the run left. The run cannot be
+      # made again without paying, so the artifact is kept for 30 days. Nothing of it reaches the
+      # repository but the record, by the job "record the run".
+      - name: Save what the run left and the outputs as an artifact
+        id: saved
+        if: ${{ always() && steps.collected.outcome == 'success' }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: baseline-run
+          path: ${{ runner.temp }}/run-record/
+          retention-days: 30
+          if-no-files-found: error
+
+      # With a record, three files of one new directory evals/runs/<run id>/ may have appeared and
+      # nothing else; without one, nothing may have appeared.
+      - name: No file added or changed but the new run record
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        env:
+          RUN_ID: ${{ steps.outcome.outputs.run_id }}
+        run: |
+          if [ -n "${RUN_ID}" ]; then
+            bash .github/scripts/check-worktree.sh --allow-new-run-record
+          else
+            bash .github/scripts/check-worktree.sh
+          fi
+
+      # A run that was made and is not going to be recorded: say where it is kept.
+      - name: Say where a run that is not recorded is kept
+        if: ${{ failure() && steps.saved.outcome == 'success' }}
+        run: echo "::warning title=record of the run::Nothing is recorded, because a step failed. What the run left and the outputs of the commands are in the artifact baseline-run of this run, kept for 30 days."
+
+      # The record is handed over only when every step of this job succeeded. It has to hold
+      # exactly its three files, name its own run, and state that the code did not differ from
+      # its commit, which has to be the commit of this checkout. Nothing is recorded for main.
+      - name: Hand the run over to be recorded
+        id: prepared
+        if: ${{ success() && steps.outcome.outputs.run_id != '' }}
+        env:
+          RUN_ID: ${{ steps.outcome.outputs.run_id }}
+          CODE: ${{ steps.run.outputs.code }}
+          BRANCH: ${{ github.head_ref }}
+        run: |
+          record="${RUNNER_TEMP}/run-record/record"
+          stop() {
+            echo "::error title=record of the run::$1 The run ${RUN_ID} is not recorded. Its files are in the artifact baseline-run of this run, kept for 30 days."
+            exit 1
+          }
+          [ -n "${BRANCH}" ] && [ "${BRANCH}" != "main" ] \
+            || stop "A record is added only to a branch other than main."
+          [ "$(cd "${record}" && find . -mindepth 1 | LC_ALL=C sort | tr '\n' ' ')" = "./results.jsonl ./run.json ./summary.json " ] \
+            || stop "The directory of the run does not hold exactly run.json, results.jsonl and summary.json."
+          [ "$(jq --raw-output '.run_id' "${record}/run.json")" = "${RUN_ID}" ] \
+            || stop "run.json does not name the run ${RUN_ID}."
+          [ "$(jq '.uncommitted_changes' "${record}/run.json")" = "false" ] \
+            || stop "run.json does not state \"uncommitted_changes\": false."
+          commit="$(git rev-parse HEAD)"
+          [ "$(jq --raw-output '.commit' "${record}/run.json")" = "${commit}" ] \
+            || stop "run.json does not name ${commit}, the commit of this checkout."
+          sums=""
+          for file in run.json results.jsonl summary.json; do
+            sums+="${sums:+ }$(sha256sum "${record}/${file}" | cut --delimiter=' ' --fields=1)"
+          done
+          {
+            echo "run_id=${RUN_ID}"
+            echo "sums=${sums}"
+            echo "commit=${commit}"
+            echo "code=${CODE}"
+          } >> "${GITHUB_OUTPUT}"
+
+  # Runs only when the job "make the baseline run" succeeded and handed a run over: the command
+  # ended with exit code 0 or 3, and the record passed its check. It adds the three files of the
+  # record to the branch in one commit. It may write to the contents of the repository, and it
+  # runs no code of the repository: it copies files and calls git. It never runs for main. After
+  # the commit, its last step fails when the run is incomplete.
+  record-run:
+    name: record the run
+    needs: baseline-run
+    if: >-
+      ${{ needs.baseline-run.result == 'success'
+      && needs.baseline-run.outputs.run_id != ''
+      && github.event_name == 'pull_request'
+      && github.head_ref != 'main' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    env:
+      RUN_ID: ${{ needs.baseline-run.outputs.run_id }}
+      SUMS: ${{ needs.baseline-run.outputs.sums }}
+      COMMIT: ${{ needs.baseline-run.outputs.commit }}
+      CODE: ${{ needs.baseline-run.outputs.code }}
+      BRANCH: ${{ github.head_ref }}
+
+    steps:
+      - name: Fetch the record
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: baseline-run
+          path: ${{ runner.temp }}/run-record
+
+      # The artifact has to hold exactly the three files that were handed over, each with the
+      # bytes that were checked, and the record has to name its own run.
+      - name: Compare the record with what was checked
+        run: |
+          record="${RUNNER_TEMP}/run-record/record"
+          stop() {
+            echo "::error title=record of the run::$1 Nothing was recorded."
+            exit 1
+          }
+          [ -n "${BRANCH}" ] && [ "${BRANCH}" != "main" ] || stop "The branch is main."
+          [[ "${RUN_ID}" =~ ^[0-9]{8}T[0-9]{6}Z-baseline$ ]] || stop "The run identifier handed over is not valid."
+          [[ "${COMMIT}" =~ ^[0-9a-f]{40}$ ]] || stop "The commit handed over is not valid."
+          [ "${CODE}" = "0" ] || [ "${CODE}" = "3" ] || stop "The exit code handed over is neither 0 nor 3."
+          read -r -a sums <<< "${SUMS}"
+          [ "${#sums[@]}" -eq 3 ] || stop "Three SHA-256 values were not handed over."
+          files=(run.json results.jsonl summary.json)
+          for position in 0 1 2; do
+            file="${files[${position}]}"
+            [[ "${sums[${position}]}" =~ ^[0-9a-f]{64}$ ]] || stop "A SHA-256 handed over is not valid."
+            [ -f "${record}/${file}" ] || stop "The artifact lacks ${file}."
+            actual="$(sha256sum "${record}/${file}" | cut --delimiter=' ' --fields=1)"
+            [ "${actual}" = "${sums[${position}]}" ] \
+              || stop "${file} of the artifact does not have the SHA-256 of the file that was checked."
+          done
+          [ "$(find "${record}" -mindepth 1 | wc -l)" -eq 3 ] \
+            || stop "The record of the artifact holds more than its three files."
+          [ "$(jq --raw-output '.run_id' "${record}/run.json")" = "${RUN_ID}" ] \
+            || stop "run.json does not name the run ${RUN_ID}."
+
+      # The head of the branch. The name is given as a branch, so that nothing else can be
+      # checked out under it.
+      - name: Check out the head of the branch
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: refs/heads/${{ github.head_ref }}
+
+      # One commit with the three files, pushed to the branch the run was started for. The head
+      # of the branch has to be the commit that made the run. A record that is already on the
+      # branch is never replaced. When the branch has moved, nothing is pushed; the record stays
+      # in the artifact and is added by hand. The commit is made in the name of the GitHub
+      # Actions bot, and its message names the run and this workflow run and nothing else.
+      - name: Commit the record to the branch
+        run: |
+          record="${RUNNER_TEMP}/run-record/record"
+          stop() {
+            echo "::error title=record of the run::$1 Nothing was recorded. The three files of the run ${RUN_ID} are in the folder record of the artifact baseline-run of this run, kept for 30 days, and have to be added to evals/runs/${RUN_ID}/ by hand."
+            exit 1
+          }
+          head="$(git rev-parse HEAD)"
+          [ "${head}" = "${COMMIT}" ] \
+            || stop "The head of ${BRANCH} is ${head}, not ${COMMIT}, the commit that made the run: the branch has moved since the run started."
+          [ ! -e "evals/runs/${RUN_ID}" ] \
+            || stop "evals/runs/${RUN_ID} is already on ${BRANCH}; a recorded run is never replaced."
+
+          mkdir -p "evals/runs/${RUN_ID}"
+          files=()
+          for file in results.jsonl run.json summary.json; do
+            cp "${record}/${file}" "evals/runs/${RUN_ID}/${file}"
+            files+=("evals/runs/${RUN_ID}/${file}")
+          done
+          git add -- "${files[@]}"
+          staged="$(git status --porcelain --untracked-files=all)"
+          expected="$(printf 'A  %s\n' "${files[@]}" | LC_ALL=C sort)"
+          [ "$(LC_ALL=C sort <<< "${staged}")" = "${expected}" ] \
+            || stop "The commit would hold something else than the three files of the record."
+
+          git -c user.name="github-actions[bot]" \
+            -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
+            commit --message "chore(evals): record the run ${RUN_ID} (workflow run ${GITHUB_RUN_ID})"
+          if ! git push origin "HEAD:refs/heads/${BRANCH}"; then
+            stop "The commit with the record could not be pushed to ${BRANCH}."
+          fi
+          echo "::notice title=record of the run::Commit $(git rev-parse HEAD) on ${BRANCH} adds run.json, results.jsonl and summary.json of the run ${RUN_ID}."
+
+      # The record is on the branch. A run that stopped at its budget is not the baseline, and
+      # the workflow must not look as if it were: after exit code 3 the job fails here.
+      - name: An incomplete run fails the workflow
+        if: ${{ needs.baseline-run.outputs.code == '3' }}
+        run: |
+          echo "::error title=baseline run::The run ${RUN_ID} was recorded, and it is incomplete: it stopped at its budget before every question was asked (exit code 3). It is not compared with another run and is not the baseline."
+          exit 1
+
   # The label is removed when the run finishes, also after a failure, so that adding it again
   # starts the next run. This job runs no code of the repository, and it alone may write to the
   # pull request.
   remove-label:
     name: remove the label
-    needs: [acceptance, record-index, record-question-sets]
+    needs: [acceptance, record-index, record-question-sets, baseline-run, record-run]
     if: >-
       ${{ always()
       && github.event_name == 'pull_request'
-      && (github.event.label.name == 'acceptance:example' || github.event.label.name == 'acceptance:full')
+      && (github.event.label.name == 'acceptance:example' || github.event.label.name == 'acceptance:full'
+      || github.event.label.name == 'acceptance:paid' || github.event.label.name == 'run:baseline')
       && github.event.pull_request.head.repo.full_name == github.repository }}
     runs-on: ubuntu-24.04
     timeout-minutes: 5

@@ -60,6 +60,8 @@ seed, under a version; it changes only as the golden set does.
 - An experiment run and its baseline run MUST be on the golden set.
 - Runs on different question sets, or on different versions of one question set, MUST NOT be
   compared.
+- An incomplete run (Principle VII) MUST NOT be compared with another run and MUST NOT be the
+  baseline.
 
 Rationale: an average can stay flat while single questions flip in both directions. Only a fixed
 set shows which ones. A pipeline whose every setting was chosen on one set of questions can
@@ -97,7 +99,7 @@ is used on.
 
 The config of a run MUST be stored next to its results. An experiment run MUST differ from the
 baseline run in exactly one config parameter, and its record names that parameter with the old
-and the new value.
+and the new value. The baseline run of an experiment MUST be a complete run (Principle VII).
 
 TODO(REFERENCE_AFTER_ADOPTION): whether experiments that follow an adopted change start from the
 baseline or from the configuration that includes the adopted change is not decided; the owner
@@ -108,11 +110,18 @@ Rationale: when two parameters change together, the effect of each cannot be sep
 ### VII. Failures Are Separate Categories
 
 Every question of a run's question set ends in exactly one status: answered, no answer ("I don't
-know"), error, timeout, or call limit exhausted. The count of each status MUST be reported for
-every run. A failure that kept retrieval from completing is never counted as a retrieval miss.
+know"), error, timeout, call limit exhausted, or not asked. The count of each status MUST be
+reported for every run. A failure that kept retrieval from completing is never counted as a
+retrieval miss.
+
+A question is *not asked* when the run stopped at its budget (Principle IX) before the pipeline
+received the question. A run with at least one such question is *incomplete*; every other run is
+*complete*. A question that was not asked is never counted as a retrieval miss or as a failure of
+the pipeline.
 
 Rationale: a timeout and a wrong document call for different fixes. One number for both hides
-which of them happened.
+which of them happened. A question that was never asked says nothing about the pipeline, and a
+run that asked only the first part of its question set is not a measurement of the whole set.
 
 ### VIII. Breakdowns
 
@@ -125,6 +134,10 @@ Rationale: an overall average can look steady while the questions that need seve
 
 Every run MUST report its cost and its latency next to its quality metrics. A run record without
 them is invalid.
+
+Every run has a budget in US dollars. The owner sets the budget of one full evaluation run, and
+`PROJECT.md` records it. A run that would spend more than its budget stops; the questions it did
+not ask have the status `not_asked` (Principle VII), and its record is still written.
 
 Rationale: a change that improves answers at several times the cost or the delay is a different
 decision from one that improves them at no cost.
@@ -169,13 +182,15 @@ Decided (recorded under "Decided" in `PROJECT.md`):
 - Implementation language: Python.
 - Dataset: `Wix/WixQA` from Hugging Face, MIT license.
 - Embedding model: OpenAI `text-embedding-3-small`.
+- Generation model of the baseline: OpenAI `gpt-6-luna`. Other generation models are compared
+  with the baseline in experiments.
 - Vector store: PostgreSQL with the pgvector extension.
 - Process: GitHub Spec Kit 1.4.2, initialised for Claude Code with shell scripts.
 - Source code on GitHub; work items in a GitHub Project.
 - Language of specs, README and UI: English.
 
-The generation model and the judge model are open decisions in `PROJECT.md`. A spec that needs
-one of them waits for the owner's decision.
+The judge model is an open decision in `PROJECT.md`. A spec that needs it waits for the owner's
+decision.
 
 Rules for every feature:
 
@@ -214,9 +229,13 @@ same list, and both sets of numbers are still reported.
 | `error` | The pipeline raised an error or returned output that cannot be read |
 | `timeout` | The time limit for one question was exceeded |
 | `call_limit` | The limit on model or tool calls for one question was exhausted |
+| `not_asked` | The run stopped at its budget before the pipeline received the question |
 
 The limits are parameters of the run config. The status counts add up to the size of the run's
-question set.
+question set. A question with the status `not_asked` has no list, no context, no answer, no
+token count and no latency, and its cost is zero. A run is *incomplete* when at least one of its
+questions has the status `not_asked`. A report of a complete run may leave the count of `not_asked`
+out; the count is then zero.
 
 **Answer quality** (Principle V). `correct` = 1 when the judge accepts the answer under the rubric
 of spec 4, otherwise 0; a question whose status is not `answered` has `correct` = 0. For a run:
@@ -239,19 +258,22 @@ set and one 0/1 outcome per question (`all_found` on the generation list, or `co
 
 Both numbers are reported together with the identifiers of the questions behind them; their
 difference alone is never reported. For `all_found`, a question that lacks a generation list in
-either run is left out, and the number left out is reported.
+either run is left out, and the number left out is reported. An incomplete run is not compared:
+the questions it asked are the first of its question set in order, not a fair part of it.
 
 **Breakdown** (Principle VIII). A question is *single-article* when it has exactly one gold
 article and *multi-article* when it has two or more.
 
 **Cost** (Principle IX). In US dollars: token counts multiplied by the prices recorded in the run
 config, summed over the model calls of the run. Cost is reported for answering (retrieval,
-reranking, generation) and for judging separately, each as a run total and per question. Building
-an index is recorded with its own cost; a run names the index it used.
+reranking, generation) and for judging separately, each as a run total and per question: the total
+divided by the number of questions that were asked, which in a complete run is every question of
+the question set. Building an index is recorded with its own cost; a run names the index it used.
 
 **Latency** (Principle IX). For each question: wall-clock seconds from the moment the pipeline
 receives the question until it returns an answer or fails. For a run: the median and the 95th
-percentile over all questions of the run's question set. The concurrency setting is part of the
+percentile over the questions that were asked, which in a complete run are all questions of the
+run's question set. The concurrency setting is part of the
 run config; latencies measured under different settings are not compared.
 
 ## Run Record Format
@@ -259,7 +281,8 @@ run config; latencies measured under different settings are not compared.
 The run registry is `evals/runs/`. One run is one directory, `evals/runs/<run-id>/`, of UTF-8 text
 files in JSON or JSON Lines. A run record MUST contain:
 
-- **Identity:** the run id, the start time in UTC, and the commit of the code that produced it.
+- **Identity:** the run id, the start time in UTC, the commit of the code that produced it, and
+  the budget of the run.
 - **Config:** everything needed to repeat the run: the dataset revision, the question set with
   its version and whether it is the golden set or a held-out set, the index used, each model's
   identifier, the prompts, the retrieval and reranking settings, the context size, the limits,
@@ -268,7 +291,9 @@ files in JSON or JSON Lines. A run record MUST contain:
 - **Results, one entry per question of the run's question set:** the question identifier; the
   status; the retrieved list and the generation list as ordered article ids; the context passed
   to the generator in a form from which its exact text can be restored; the answer and its hash
-  (SHA-256 of the answer's UTF-8 text); token counts, cost and latency.
+  (SHA-256 of the answer's UTF-8 text); token counts, cost and latency. The entry of a question
+  that was not asked holds the question identifier, the status and a cost of zero, and records
+  everything else as absent.
 - **Summary:** the audit result of Principle I, the status counts, and every metric of "Metric
   Definitions" in the three breakdowns with its denominators.
 
@@ -360,4 +385,4 @@ been measured yet. A public text claims only what the repository contains at tha
   review agent checks every pull request against the principles. A violation blocks the merge
   until the change is corrected or the constitution is amended.
 
-**Version**: 1.2.0 | **Ratified**: 2026-11-23 | **Last Amended**: 2026-11-27
+**Version**: 1.3.0 | **Ratified**: 2026-11-23 | **Last Amended**: 2026-11-29

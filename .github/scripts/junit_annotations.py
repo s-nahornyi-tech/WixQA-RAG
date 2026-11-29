@@ -10,10 +10,12 @@ opening a log. This script reads the JUnit report that pytest wrote and prints w
 - with --verdicts: one notice with the verdict lines that the commands under test printed, for
   example "audit: passed". They are read from the output that pytest captured for each test,
   so the report has to be written with "-o junit_logging=all", and a test has to pass the
-  output of its command on to its own standard output. When a "set build" ended as done, a
-  second notice gives its line "question set: <version>", which ends with "(already written)"
-  when the record was there before and had the same bytes. A last notice states how long each
-  test took, which for the test that builds an index is the time of the build.
+  output of its command on to its own standard output. The verdict lines of "run make" are
+  among them, also "run make: stopped", the end of a run that stopped at its budget. When a
+  "set build" ended as done, a second notice gives its line "question set: <version>", which
+  ends with "(already written)" when the record was there before and had the same bytes. A
+  last notice states how long each test took, which for the test that builds an index is the
+  time of the build.
 
 The same facts are added to the summary page of the job.
 
@@ -40,12 +42,15 @@ DETAIL_LIMIT = 3000
 SUMMARY_LIMIT = 500
 LIST_LIMIT = 20000
 
-# The verdict lines of specs/001-corpus-and-audit/contracts/cli.md and of
-# specs/002-evaluation-harness/contracts/cli.md, as whole lines.
+# The verdict lines of specs/001-corpus-and-audit/contracts/cli.md, of
+# specs/002-evaluation-harness/contracts/cli.md and of
+# specs/003-end-to-end-skeleton/contracts/cli.md, as whole lines. Only "run make" can end as
+# "stopped": the run stopped at its budget, and the record of an incomplete run was written.
 VERDICT_LINE = re.compile(
     r"(?:dataset fetch|dataset check|index build|audit"
     r"|set build|set check|run report|run check|run compare): "
     r"(?:done|passed|failed|refused|not carried out)"
+    r"|run make: (?:done|stopped|refused|not carried out)"
 )
 # The first line of the report of "set build" (spec 2's contracts/cli.md, "set build"). It ends
 # with "(already written)" when the record existed with the same bytes.

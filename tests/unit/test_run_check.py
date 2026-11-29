@@ -48,7 +48,7 @@ DEFECTS = {
         "hxb-003 is a question of the question set and has no entry"
     ),
     "20261101T100300Z-unknown-status": (
-        "hxa-004 has the status skipped, which is not one of the five"
+        "hxa-004 has the status skipped, which is not one of the six"
     ),
     "20261101T100400Z-wrong-hash": (
         "hxa-001 has an answer_sha256 that is not the hash of its answer"
@@ -1494,7 +1494,7 @@ def test_a_run_that_names_itself_as_its_baseline_does_not_pass(registry_copy, di
 
 def test_every_difference_of_a_record_is_reported(registry_copy, differences):
     """FR-022: the check "MUST fail, and name every defect". One record has a status that is
-    not one of the five, a hash that is not the hash of its answer, a cost that does not
+    not one of the six, a hash that is not the hash of its answer, a cost that does not
     follow from its tokens, an entry for a question outside the set, and a question without
     an entry."""
     outside = registry_copy.entries(RUN_C)[1]
@@ -1513,7 +1513,7 @@ def test_every_difference_of_a_record_is_reported(registry_copy, differences):
     for expected in (
         "hxa-001 has an answer_sha256 that is not the hash of its answer",
         "hxa-002 has cost_usd 0.25, its tokens and the prices give 0.0012",
-        "hxa-004 has the status skipped, which is not one of the five",
+        "hxa-004 has the status skipped, which is not one of the six",
         "hxb-003 is a question of the question set and has no entry",
         "hxc-002 has an entry and is not a question of the question set",
     ):

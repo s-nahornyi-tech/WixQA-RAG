@@ -184,6 +184,16 @@ index build: done
 
 After a verdict of `refused` or `not carried out`, the store holds exactly the indexes it held before, and no build record file was written.
 
+**Added on 2026-11-29 by spec 3** (`specs/003-end-to-end-skeleton`, FR-025): the option `--stand-in DIR`.
+
+```sh
+python -m wixqa_rag index build --index ID --data-dir DIR --stand-in STAND_IN_DIR
+```
+
+With it, the passages are embedded by the stand-in that the directory prescribes, in place of the embedding provider: step 5 is skipped, `OPENAI_API_KEY` is not read, and nothing is spent. The build record names the stand-in's model, its vector size and its price. The option needs `--data-dir`: a build from the pinned dataset with stand-ins is refused, with `reason: stand-ins are not used with the pinned dataset` and the verdict `index build: refused`, before the data directory is looked at. A stand-in directory that cannot be read, or that prescribes no vector for a passage, ends the build as `index build: not carried out`. Without the option the command does what it did before. The directory is fixed in spec 3's [data-model.md](../../003-end-to-end-skeleton/data-model.md), "Stand-in directory".
+
+**Added on 2026-11-29 by spec 3** (FR-022): every command that reaches the store waits at most 10 seconds for the connection, counted until the store has answered that the session is open, and at most 60 seconds for one statement. When either limit passes, `index build` and `index audit` end as not carried out, with `reason: the vector store did not answer within <n> seconds`. This closes item 1 of issue #10.
+
 ## `index audit`
 
 ```sh
