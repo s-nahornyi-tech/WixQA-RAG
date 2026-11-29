@@ -964,11 +964,13 @@ jobs:
       # step keeps: 0 a complete run was recorded in the checkout, 3 the run stopped at its budget
       # and an incomplete run was recorded there, anything else no record exists. The step itself
       # succeeds whatever the code is; the steps below read the code. Only this step of the job
-      # receives the provider key, apart from the step that looks for the key in the files before
-      # they are saved. It does not start when a step above failed.
+      # receives the provider key, apart from the step that searches for the key everything that
+      # is published or saved. It does not start when a step above failed.
       #
-      # The result lines go to the log and to a file outside the checkout; the progress lines,
-      # one per question, go to the log.
+      # The result lines go to the log, where GitHub masks the value of a secret, and to a file
+      # outside the checkout; the progress lines, one per question, go to the log. Nothing that
+      # the command printed reaches an annotation, the summary page or an artifact before it is
+      # searched for the key.
       - name: Make the run (the one command of AC-033)
         id: run
         env:
@@ -983,99 +985,137 @@ jobs:
           echo "code=${code}" >> "${GITHUB_OUTPUT}"
           echo "The command ended with exit code ${code}."
 
-      # By the exit code. 0 or 3: the last line has to be the verdict of that code, the output has
-      # to name the run, and the directory of the run has to exist; the result lines become a
-      # notice. Anything else: the output is published as an error, the job fails here, and
-      # nothing else happens.
+      # By the exit code, without publishing anything that the command printed: what it printed
+      # is published only after it was searched for the provider key, by the step "Publish the
+      # outcome, the check and the report". 0 or 3: the last line has to be the verdict of that
+      # code, the output has to name the run, and the directory of the run has to exist; then the
+      # run identifier is set. Anything else: the job fails here, and nothing is recorded.
       - name: Read the outcome of the run
         id: outcome
+        if: ${{ !cancelled() && steps.run.outcome == 'success' }}
         env:
           CODE: ${{ steps.run.outputs.code }}
         run: |
           output="${RUNNER_TEMP}/run-record/output/run-make.txt"
-          # One annotation; a line break inside a workflow command is written as %0A.
-          annotate() {
-            local message="$3"
-            message="${message//'%'/%25}"
-            message="${message//$'\r'/%0D}"
-            message="${message//$'\n'/%0A}"
-            echo "::$1 title=$2::${message}"
-          }
-          {
-            echo "### The baseline run: what the command printed (exit code ${CODE})"
-            echo
-            echo '```text'
-            cat "${output}"
-            echo '```'
-            echo
-          } >> "${GITHUB_STEP_SUMMARY}"
-
           case "${CODE}" in
             0) expected="run make: done" ;;
             3) expected="run make: stopped" ;;
             *)
-              printed="$(tail -n 40 "${output}")"
-              annotate error "baseline run: not made" "The command ended with exit code ${CODE}. No record was written, and nothing is recorded. The last lines that it printed:"$'\n'"${printed:-The command printed no result line; what it wrote as an error is in the log of the step that made the run.}"
+              echo "::error title=baseline run: not made::The command ended with exit code ${CODE}. No record entered the registry, and nothing is recorded. What the command printed is on the summary page; what the run left is in the artifact baseline-run of this run."
               exit 1
               ;;
           esac
-
           verdict="$(tail -n 1 "${output}")"
           if [ "${verdict}" != "${expected}" ]; then
-            annotate error "baseline run" "The command ended with exit code ${CODE}, and its last line is not \"${expected}\". Nothing is recorded."
+            echo "::error title=baseline run::The command ended with exit code ${CODE}, and its last line is not \"${expected}\". Nothing is recorded."
             exit 1
           fi
           run_id="$(sed -n -E 's/^run: (.+)$/\1/p' "${output}" | head -n 1)"
           if [[ ! "${run_id}" =~ ^[0-9]{8}T[0-9]{6}Z-baseline$ ]]; then
-            annotate error "baseline run" "The output names no run identifier that ends with -baseline. Nothing is recorded."
+            echo "::error title=baseline run::The output names no run identifier that ends with -baseline. Nothing is recorded."
             exit 1
           fi
           if [ ! -d "evals/runs/${run_id}" ]; then
-            annotate error "baseline run" "The directory evals/runs/${run_id} does not exist although the command ended with exit code ${CODE}. Nothing is recorded."
+            echo "::error title=baseline run::The directory evals/runs/${run_id} does not exist although the command ended with exit code ${CODE}. Nothing is recorded."
             exit 1
           fi
           echo "run_id=${run_id}" >> "${GITHUB_OUTPUT}"
 
-          if [ "${CODE}" = "0" ]; then
-            annotate notice "baseline run ${run_id}: complete" "$(cat "${output}")"
-          else
-            annotate warning "baseline run ${run_id}: incomplete, stopped at its budget" "$(cat "${output}")"
+      # The record is copied to a folder outside the checkout, then checked with "run check" and
+      # reported with "run report". Both read the record and call no provider; the step receives
+      # no secret. Their lines go to files only and are published after the search for the key.
+      # The step fails when the check did not pass, when the report could not be made, or when a
+      # file of the record changed while it was read; then nothing is recorded.
+      - name: Check the record and report the run
+        id: checked
+        if: ${{ !cancelled() && steps.outcome.outputs.run_id != '' }}
+        env:
+          RUN_ID: ${{ steps.outcome.outputs.run_id }}
+        run: |
+          folder="${RUNNER_TEMP}/run-record"
+          cp -R "evals/runs/${RUN_ID}" "${folder}/record"
+          failed=""
+
+          check_code=0
+          uv run python -m wixqa_rag run check --run "${RUN_ID}" \
+            > "${folder}/output/run-check.txt" || check_code="$?"
+          echo "${check_code}" > "${folder}/output/run-check.code"
+          if [ "${check_code}" -ne 0 ] || [ "$(tail -n 1 "${folder}/output/run-check.txt")" != "run check: passed" ]; then
+            failed="the check of the record did not pass"
           fi
 
-      # A run that was paid for is kept whatever follows: its directory is copied to a folder
-      # outside the checkout as soon as it exists. Before anything is saved or recorded, every
-      # file is searched for the provider key; when it is found, the copies are deleted, nothing
-      # is saved and nothing is recorded. The key is given to grep through a file descriptor and
-      # is not printed.
-      - name: Copy the record outside the checkout
-        id: copied
-        if: ${{ !cancelled() && steps.outcome.outputs.run_id != '' }}
+          report_code=0
+          uv run python -m wixqa_rag run report --run "${RUN_ID}" \
+            > "${folder}/output/run-report.txt" || report_code="$?"
+          echo "${report_code}" > "${folder}/output/run-report.code"
+          if [ "${report_code}" -ne 0 ]; then
+            failed="${failed:+${failed}, and }the report could not be made"
+          fi
+
+          if ! diff --recursive --brief "evals/runs/${RUN_ID}" "${folder}/record" > /dev/null; then
+            failed="${failed:+${failed}, and }the directory of the run changed while it was checked"
+          fi
+          echo "run check: exit code ${check_code}; run report: exit code ${report_code}. Their lines are published after the search for the provider key."
+          if [ -n "${failed}" ]; then
+            echo "::error title=record of the run::The run ${RUN_ID} is not recorded: ${failed}. Its files are in the artifact baseline-run of this run, kept for 30 days."
+            exit 1
+          fi
+
+      # Whatever the exit code, and also after a failure or a cancellation of a step above, once
+      # the command was started: everything that a run may have left is copied next to the
+      # output of the command, outside the checkout. That is the new directory of a run in
+      # evals/runs/ when no step above copied it as the record, evals/runs.writing/, where a run
+      # writes its record before it is checked, and data/rejected-runs/, where a record that did
+      # not pass its check is kept. Then every file of the folder is searched for the provider
+      # key, before anything of it is published or saved. When the key is found, the folder is
+      # deleted, and nothing is published, saved or recorded. The key is given to grep through a
+      # file descriptor and is not printed.
+      - name: Collect what the run left and search it for the key
+        id: collected
+        if: ${{ always() && steps.run.outcome != '' && steps.run.outcome != 'skipped' }}
         env:
           RUN_ID: ${{ steps.outcome.outputs.run_id }}
           OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
         run: |
           folder="${RUNNER_TEMP}/run-record"
-          cp -R "evals/runs/${RUN_ID}" "${folder}/record"
-          if [ -n "${OPENAI_API_KEY}" ] && grep --recursive --fixed-strings --quiet \
-            --file=<(printf '%s\n' "${OPENAI_API_KEY}") "${folder}"; then
-            rm -rf "${folder}"
-            echo "::error title=baseline run::A file of the run contains the provider key. The copies were deleted, nothing was saved and nothing is recorded. Replace the key at the provider and in the repository secret."
+          mkdir -p "${folder}/output" "${folder}/left"
+          [ -f "${folder}/output/run-make.txt" ] || : > "${folder}/output/run-make.txt"
+          while IFS= read -r directory; do
+            [ -n "${directory}" ] || continue
+            [ "${directory}" != "evals/runs/${RUN_ID}/" ] || [ ! -d "${folder}/record" ] || continue
+            mkdir -p "${folder}/left/runs"
+            cp -R "${directory%/}" "${folder}/left/runs/"
+          done <<< "$(git status --porcelain --untracked-files=normal -- evals/runs \
+            | sed -n -E 's#^\?\? (evals/runs/[^/]+/)$#\1#p')"
+          if [ -d evals/runs.writing ]; then
+            cp -R evals/runs.writing "${folder}/left/runs.writing"
+          fi
+          if [ -d data/rejected-runs ]; then
+            cp -R data/rejected-runs "${folder}/left/rejected-runs"
+          fi
+          if [ -z "${OPENAI_API_KEY}" ]; then
+            echo "::error title=baseline run::The provider key is not available to this step, so the files cannot be searched for it. Nothing is published, saved or recorded."
             exit 1
           fi
-          echo "The record of the run ${RUN_ID}:"
-          (cd "${folder}/record" && find . -type f | LC_ALL=C sort)
+          if grep --recursive --fixed-strings --quiet \
+            --file=<(printf '%s\n' "${OPENAI_API_KEY}") "${folder}"; then
+            rm -rf "${folder}"
+            echo "::error title=baseline run::A file that the run left, or a line that a command printed, contains the provider key. The files were deleted, and nothing was published, saved or recorded. Replace the key at the provider and in the repository secret."
+            exit 1
+          fi
+          echo "Searched for the provider key and saved for the artifact:"
+          (cd "${folder}" && find . -type f | LC_ALL=C sort)
 
-      # The check of the new record, and its report. Both read the record and call no provider;
-      # the step receives no secret. The lines of both become notices and a part of the summary
-      # page. The step fails when the check did not pass, when the report could not be made, or
-      # when a file of the record changed while it was read; then nothing is recorded.
-      - name: Check the record and report the run
-        id: checked
-        if: ${{ !cancelled() && steps.copied.outcome == 'success' }}
+      # Only what the step above searched. The output of the command, and the lines of the check
+      # and of the report when they were made, become annotations and a part of the summary page.
+      - name: Publish the outcome, the check and the report
+        if: ${{ always() && steps.collected.outcome == 'success' }}
         env:
+          CODE: ${{ steps.run.outputs.code }}
           RUN_ID: ${{ steps.outcome.outputs.run_id }}
         run: |
-          folder="${RUNNER_TEMP}/run-record"
+          folder="${RUNNER_TEMP}/run-record/output"
+          # One annotation; a line break inside a workflow command is written as %0A.
           annotate() {
             local message="$3"
             message="${message//'%'/%25}"
@@ -1089,65 +1129,54 @@ jobs:
             count="$(wc -l < "${file}")"
             head -n "${limit}" "${file}"
             if [ "${count}" -gt "${limit}" ]; then
-              echo "... and $(( count - limit )) more lines; every line is on the summary page and in the artifact run-${RUN_ID} of this run"
+              echo "... and $(( count - limit )) more lines; every line is on the summary page and in the artifact baseline-run of this run"
             fi
           }
-          failed=""
+          section() {
+            {
+              echo "### $1"
+              echo
+              echo '```text'
+              cat "$2"
+              echo '```'
+              echo
+            } >> "${GITHUB_STEP_SUMMARY}"
+          }
 
-          check_code=0
-          uv run python -m wixqa_rag run check --run "${RUN_ID}" \
-            > "${folder}/output/run-check.txt" || check_code="$?"
-          cat "${folder}/output/run-check.txt"
-          if [ "${check_code}" -eq 0 ] && [ "$(tail -n 1 "${folder}/output/run-check.txt")" = "run check: passed" ]; then
-            annotate notice "check of the run ${RUN_ID}" "$(first_lines 60 "${folder}/output/run-check.txt")"
+          cat "${folder}/run-make.txt"
+          section "The baseline run: what the command printed (exit code ${CODE:-none})" "${folder}/run-make.txt"
+          if [ -n "${RUN_ID}" ] && [ "${CODE}" = "0" ]; then
+            annotate notice "baseline run ${RUN_ID}: complete" "$(first_lines 60 "${folder}/run-make.txt")"
+          elif [ -n "${RUN_ID}" ] && [ "${CODE}" = "3" ]; then
+            annotate warning "baseline run ${RUN_ID}: incomplete, stopped at its budget" "$(first_lines 60 "${folder}/run-make.txt")"
           else
-            annotate error "check of the run ${RUN_ID}" "exit code ${check_code}"$'\n'"$(first_lines 60 "${folder}/output/run-check.txt")"
-            failed="the check of the record did not pass"
+            printed="$(tail -n 40 "${folder}/run-make.txt")"
+            annotate error "baseline run: what the command printed (exit code ${CODE:-none})" "${printed:-The command printed no result line; what it wrote as an error is in the log of the step that made the run.}"
           fi
 
-          report_code=0
-          uv run python -m wixqa_rag run report --run "${RUN_ID}" \
-            > "${folder}/output/run-report.txt" || report_code="$?"
-          cat "${folder}/output/run-report.txt"
-          if [ "${report_code}" -eq 0 ]; then
-            annotate notice "report of the run ${RUN_ID}" "$(first_lines 60 "${folder}/output/run-report.txt")"
-          else
-            annotate error "report of the run ${RUN_ID}" "exit code ${report_code}"$'\n'"$(first_lines 60 "${folder}/output/run-report.txt")"
-            failed="${failed:+${failed}, and }the report could not be made"
-          fi
+          for name in check report; do
+            [ -f "${folder}/run-${name}.txt" ] || continue
+            code="$(cat "${folder}/run-${name}.code")"
+            cat "${folder}/run-${name}.txt"
+            section "${name^} of the run ${RUN_ID} (exit code ${code})" "${folder}/run-${name}.txt"
+            if [ "${code}" = "0" ] && { [ "${name}" = report ] || [ "$(tail -n 1 "${folder}/run-${name}.txt")" = "run check: passed" ]; }; then
+              annotate notice "${name} of the run ${RUN_ID}" "$(first_lines 60 "${folder}/run-${name}.txt")"
+            else
+              annotate error "${name} of the run ${RUN_ID}" "exit code ${code}"$'\n'"$(first_lines 60 "${folder}/run-${name}.txt")"
+            fi
+          done
 
-          {
-            echo "### Check of the run ${RUN_ID} (exit code ${check_code})"
-            echo
-            echo '```text'
-            cat "${folder}/output/run-check.txt"
-            echo '```'
-            echo
-            echo "### Report of the run ${RUN_ID} (exit code ${report_code})"
-            echo
-            echo '```text'
-            cat "${folder}/output/run-report.txt"
-            echo '```'
-            echo
-          } >> "${GITHUB_STEP_SUMMARY}"
-
-          if ! diff --recursive --brief "evals/runs/${RUN_ID}" "${folder}/record"; then
-            failed="${failed:+${failed}, and }the directory of the run changed while it was checked"
-          fi
-          if [ -n "${failed}" ]; then
-            echo "::error title=record of the run::The run ${RUN_ID} is not recorded: ${failed}. Its files are in the artifact run-${RUN_ID} of this run, kept for 30 days."
-            exit 1
-          fi
-
-      # Saved whenever the run left a record, also when its check failed: the record, the output
-      # of the command, of the check and of the report. The run cannot be made again without
-      # paying, so the artifact is kept for 30 days.
-      - name: Save the record and the outputs as an artifact
+      # Saved whenever the command was started and the search found no key, whatever the exit
+      # code: the output of the command, the record and the lines of its check and report when
+      # they exist, and in the folder left/ everything else that the run left. The run cannot be
+      # made again without paying, so the artifact is kept for 30 days. Nothing of it reaches the
+      # repository but the record, by the job "record the run".
+      - name: Save what the run left and the outputs as an artifact
         id: saved
-        if: ${{ !cancelled() && steps.copied.outcome == 'success' }}
+        if: ${{ always() && steps.collected.outcome == 'success' }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: run-${{ steps.outcome.outputs.run_id }}
+          name: baseline-run
           path: ${{ runner.temp }}/run-record/
           retention-days: 30
           if-no-files-found: error
@@ -1167,10 +1196,8 @@ jobs:
 
       # A run that was made and is not going to be recorded: say where it is kept.
       - name: Say where a run that is not recorded is kept
-        if: ${{ failure() && steps.outcome.outputs.run_id != '' && steps.saved.outcome == 'success' }}
-        env:
-          RUN_ID: ${{ steps.outcome.outputs.run_id }}
-        run: echo "::warning title=record of the run::This workflow run made the run ${RUN_ID} and does not record it, because a step failed. Its record and the outputs are in the artifact run-${RUN_ID} of this run, kept for 30 days."
+        if: ${{ failure() && steps.saved.outcome == 'success' }}
+        run: echo "::warning title=record of the run::Nothing is recorded, because a step failed. What the run left and the outputs of the commands are in the artifact baseline-run of this run, kept for 30 days."
 
       # The record is handed over only when every step of this job succeeded. It has to hold
       # exactly its three files, name its own run, and state that the code did not differ from
@@ -1185,7 +1212,7 @@ jobs:
         run: |
           record="${RUNNER_TEMP}/run-record/record"
           stop() {
-            echo "::error title=record of the run::$1 The run ${RUN_ID} is not recorded. Its files are in the artifact run-${RUN_ID} of this run, kept for 30 days."
+            echo "::error title=record of the run::$1 The run ${RUN_ID} is not recorded. Its files are in the artifact baseline-run of this run, kept for 30 days."
             exit 1
           }
           [ -n "${BRANCH}" ] && [ "${BRANCH}" != "main" ] \
@@ -1238,7 +1265,7 @@ jobs:
       - name: Fetch the record
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          name: run-${{ needs.baseline-run.outputs.run_id }}
+          name: baseline-run
           path: ${{ runner.temp }}/run-record
 
       # The artifact has to hold exactly the three files that were handed over, each with the
@@ -1286,7 +1313,7 @@ jobs:
         run: |
           record="${RUNNER_TEMP}/run-record/record"
           stop() {
-            echo "::error title=record of the run::$1 Nothing was recorded. The three files of the run ${RUN_ID} are in the folder record of the artifact run-${RUN_ID} of this run, kept for 30 days, and have to be added to evals/runs/${RUN_ID}/ by hand."
+            echo "::error title=record of the run::$1 Nothing was recorded. The three files of the run ${RUN_ID} are in the folder record of the artifact baseline-run of this run, kept for 30 days, and have to be added to evals/runs/${RUN_ID}/ by hand."
             exit 1
           }
           head="$(git rev-parse HEAD)"
