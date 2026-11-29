@@ -20,8 +20,16 @@ from pathlib import Path
 from wixqa_rag import settings
 
 # The exit code of each verdict (contracts/cli.md, "Exit codes" and "Verdict lines"). Code 1
-# means only that a check or an audit ran to the end and found a difference.
-EXIT_CODES = {"done": 0, "passed": 0, "failed": 1, "refused": 2, "not carried out": 2}
+# means only that a check or an audit ran to the end and found a difference. Code 3 is that
+# of `run make: stopped` alone: the run stopped at its budget, and its record was written.
+EXIT_CODES = {
+    "done": 0,
+    "passed": 0,
+    "failed": 1,
+    "refused": 2,
+    "not carried out": 2,
+    "stopped": 3,
+}
 
 
 def result(name: str, value: object) -> None:
@@ -120,6 +128,11 @@ def _dataset_check(arguments: argparse.Namespace) -> int:
 
 
 def _index_build(arguments: argparse.Namespace) -> int:
+    if arguments.stand_in is not None:
+        # The build with stand-ins comes with the pipeline (tasks.md, Phase 4).
+        reason("index build with --stand-in is not built yet")
+        return verdict("index build", "not carried out")
+
     from wixqa_rag import embedding, index
 
     # The embedder makes its client, and reads the provider key, at its first request.
@@ -198,6 +211,12 @@ def _run_compare(arguments: argparse.Namespace) -> int:
     from wixqa_rag import runs
 
     return runs.compare(arguments.first, arguments.second, arguments.runs_dir, arguments.sets_dir)
+
+
+def _run_make(arguments: argparse.Namespace) -> int:
+    # The run itself comes with the pipeline (tasks.md, Phase 4).
+    reason("run make is not built yet")
+    return verdict("run make", "not carried out")
 
 
 def _add_registry(command) -> None:
@@ -294,6 +313,12 @@ def build_parser() -> argparse.ArgumentParser:
         metavar="DIR",
         help="the data directory to build from; without it, the default data directory",
     )
+    build.add_argument(
+        "--stand-in",
+        type=Path,
+        metavar="STAND_IN_DIR",
+        help="a stand-in directory in place of the embedding provider; needs --data-dir",
+    )
     audit = _add_command(
         index,
         "audit",
@@ -362,7 +387,9 @@ def build_parser() -> argparse.ArgumentParser:
 
     # The parsed arguments hold the function of a command as `run`, so the option `--run`
     # is kept as `run_id`.
-    runs = _add_group(groups, "run", "The records of the run registry.")
+    runs = _add_group(
+        groups, "run", "The runs of the pipeline and the records of the run registry."
+    )
     report = _add_command(
         runs, "report", "run report", _run_report, "Print the numbers of one run."
     )
@@ -388,6 +415,38 @@ def build_parser() -> argparse.ArgumentParser:
     compare.add_argument("--first", required=True, metavar="ID", help="the first run")
     compare.add_argument("--second", required=True, metavar="ID", help="the second run")
     _add_registry(compare)
+    # A name of the wrong form and a budget that is not a number above 0 are step 1 of the
+    # command, not wrong arguments, so both values are taken as typed.
+    make = _add_command(
+        runs,
+        "make",
+        "run make",
+        _run_make,
+        "Make one run of the pipeline on a question set and write its record.",
+    )
+    make.add_argument(
+        "--config", type=Path, required=True, metavar="FILE", help="the pipeline config"
+    )
+    make.add_argument("--set", required=True, metavar="V", help="the version of the question set")
+    make.add_argument(
+        "--name", required=True, metavar="NAME", help="the name in the run identifier"
+    )
+    make.add_argument(
+        "--budget-usd", metavar="X", help="the budget in US dollars; without it, 1.00"
+    )
+    make.add_argument(
+        "--stand-in",
+        type=Path,
+        metavar="DIR",
+        help="a stand-in directory in place of both providers",
+    )
+    make.add_argument(
+        "--data-dir",
+        type=Path,
+        metavar="DIR",
+        help="the data directory; without it, the default data directory",
+    )
+    _add_registry(make)
     return parser
 
 

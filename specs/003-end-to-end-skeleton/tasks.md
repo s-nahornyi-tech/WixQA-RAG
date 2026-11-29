@@ -74,13 +74,13 @@ Single project: the package in `src/wixqa_rag/`, tests in `tests/`, workflows in
 - [x] T011 [P] Unit tests in `tests/unit/test_skeleton_example_data.py`, which compute everything themselves and use no code of the package but `splitting.split`: the stand-in vectors give, by cosine similarity, the three nearest passages of each question in the order of the spec's table, with no two of the three equal; every stand-in text of a passage is a passage of `tests/data/harness/`; the five configs have every field of data-model.md, "Pipeline config", and differ from `harness.json` only where their row says; the manifest of `tests/data/harness-one-more-article/` matches its files; in the seven records the fingerprints, the hashes of the answers and the costs hold, and the summary of `example-e` is the one of data-model.md
 - [x] T012 [P] Add the verdict lines of `run make`, with `stopped`, to `VERDICT_LINE` in `tests/conftest.py`, and extend `tests/unit/test_command_helper.py` for them: a block ends at `run make: stopped`
 - [x] T013 [P] Unit tests in `tests/unit/test_cli_run_make_frame.py`: the group `run` has the command `make` with the options of contracts/cli.md; `index build` has `--stand-in`; `cli.EXIT_CODES["stopped"]` is 3; an unknown option of `run make` and a missing required option end with a `reason:` line, `run make: not carried out` and exit code 2 (contracts/cli.md, "General rules" and "`run make`"; contracts/pipeline.md, "`wixqa_rag.cli`: additions")
-- [ ] T014 Run the workspace tier and confirm that the tests of T013 fail because the code is missing and that the tests of T011 and T012 pass, since they test the data and the helper; then confirm the same in the run of `checks` for the pull request and report its identifier
+- [x] T014 Run the workspace tier and confirm that the tests of T013 fail because the code is missing and that the tests of T011 and T012 pass, since they test the data and the helper; then confirm the same in the run of `checks` for the pull request and report its identifier
 
 **Checkpoint (red)**: The example data exists and agrees with itself, and the tests of the foundation that test code fail
 
 ### Implementation of the foundation
 
-- [ ] T015 Add to `src/wixqa_rag/cli.py` the command `run make` with its options, the option `--stand-in` of `index build`, and `"stopped": 3` in `EXIT_CODES`; until Phase 4, `run make` and a build with `--stand-in` end as not carried out with the reason that they are not built yet (contracts/cli.md; contracts/pipeline.md, "`wixqa_rag.cli`: additions")
+- [x] T015 Add to `src/wixqa_rag/cli.py` the command `run make` with its options, the option `--stand-in` of `index build`, and `"stopped": 3` in `EXIT_CODES`; until Phase 4, `run make` and a build with `--stand-in` end as not carried out with the reason that they are not built yet (contracts/cli.md; contracts/pipeline.md, "`wixqa_rag.cli`: additions")
 - [ ] T016 Run the tests of the foundation and confirm that each passes, with no test changed; the run of `checks` is green
 
 **Checkpoint**: Foundation ready - user story implementation can now begin
