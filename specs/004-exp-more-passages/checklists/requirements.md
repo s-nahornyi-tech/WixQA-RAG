@@ -13,7 +13,7 @@
 
 ## Requirement Completeness
 
-- [ ] No [NEEDS CLARIFICATION] markers remain
+- [x] No [NEEDS CLARIFICATION] markers remain
 - [x] Requirements are testable and unambiguous
 - [x] Success criteria are measurable
 - [x] Success criteria are technology-agnostic (no implementation details)
@@ -31,7 +31,7 @@
 
 ## Notes
 
-- Validation run once, on 2026-11-30. One item is open: one [NEEDS CLARIFICATION] marker, in FR-016 and in section 5 of `experiment.md`, on whether the decision rule requires a margin. It is the owner's choice, because it decides what the run can show; the spec is not ready for `/speckit-plan` until it is answered.
+- Validation run on 2026-11-30, and again after the owner's answer of the same day. The one [NEEDS CLARIFICATION] marker, on the margin of the decision rule (FR-016 and section 5 of `experiment.md`), was answered by the owner (answer "B": an exact two-sided sign test at the level 0.05) and replaced. No marker remains; the spec is ready for `/speckit-plan` once the owner approves it.
 - "No implementation details": the sections above "Acceptance Checks" name GitHub Actions, a pull request and the repository secret (FR-008). These are the owner's decision of 2026-11-24 on where paid commands run (`PROJECT.md`, "Decided"), and spec 3 states them in the same way; they are constraints, not a design. Commands and files appear only in "Acceptance Checks", as the project's spec template requires.
 - "Written for non-technical stakeholders": the terms *parameter*, *generation list*, *gained* and *lost* are those of the constitution and of spec 2; the spec uses no other technical term outside "Acceptance Checks".
 - "Requirements are testable": FR-007 to FR-009 are checked by AC-009 and AC-010 after the paid run; FR-010 to FR-012 are obligations of the plan and are checked at the plan's constitution check, not by a command; FR-016 and FR-017 are checked by AC-011 and by the owner's decision in `experiment.md`.

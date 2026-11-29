@@ -74,14 +74,28 @@ The rule is applied only to a run that is complete, passes its check, and differ
 
 The change is **adopted** when both hold:
 
-1. over all questions, gained is greater than lost, so that the share of questions with `all_found` = 1 on the generation list rises;
-2. among the 41 multi-article questions, lost is not greater than gained.
+1. over all questions, gained is greater than lost, so that the share of questions with `all_found` = 1 on the generation list rises, and the sign test below gives *p* < 0.05;
+2. among the multi-article questions, lost is not greater than gained.
 
-Otherwise it is **not adopted**.
+Otherwise it is **not adopted**. Owner's decision of 2026-11-30 (answer "B"); the level 0.05 is chosen as a starting point, no run.
 
-[NEEDS CLARIFICATION: Does the rule also require a margin? Option A, the plain rule above: a gain of 2 or 3 questions is adopted, and the decision says that a difference of that size can be chance. Option B, the rule above and in addition an exact two-sided sign test on the questions that changed, at the level 0.05 (chosen as a starting point, no run): with no question lost, at least 6 gained; with 1 lost, at least 8; with 2 lost, at least 10; with 3 lost, at least 12. Over all questions and, separately, among the multi-article questions.]
+**The sign test.** The exact two-sided sign test on the questions whose outcome changed, which is McNemar's exact test:
 
-**Chance.** The golden set is one draw of questions. Among the 41 multi-article questions of `golden-001`, a difference of 2 or 3 questions between gained and lost can come from which questions happen to be in the set, and would not necessarily appear on other questions: by an exact sign test, 3 gained and 0 lost occur by chance with a probability of 0.25. No run has measured how much the lists differ between two runs of the same config. The decision says so whenever the difference is that small.
+- *n* = gained + lost. A question with the same outcome in both runs, 0 and 0 or 1 and 1, is a tie and is not counted; a question left out of the comparison is not counted either.
+- Under the hypothesis that the change makes no difference, each of the *n* questions is as likely to be gained as lost, so the number lost follows the binomial distribution with *n* trials and probability 1/2.
+- *p* = min(1, 2 × Σ C(*n*, *i*) ÷ 2^*n*), the sum over *i* = 0 to min(gained, lost). It is two-sided: a change of the same size in the other direction counts as just as extreme.
+- The test is passed when *p* < 0.05, strictly.
+
+So, for a number of lost questions, the smallest number gained that passes:
+
+| Lost | 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| Gained, at least | 6 | 8 | 10 | 12 | 13 | 15 | 17 | 18 | 20 | 21 | 23 |
+| *p* at that number | 0.0313 | 0.0391 | 0.0386 | 0.0352 | 0.0490 | 0.0414 | 0.0347 | 0.0433 | 0.0357 | 0.0428 | 0.0351 |
+
+For more lost questions, *p* is computed by the formula. The decision records gained, lost, *n* and *p* over all questions, and gained and lost among the multi-article questions. The test is applied over all questions only, not separately to the multi-article questions.
+
+**Chance.** The golden set is one draw of questions, and a small difference between gained and lost can come from which questions happen to be in it: 3 gained and 0 lost give *p* = 0.25. The test bounds that risk only for this draw. No run has measured how much the lists of two runs of the same config differ, and the test does not cover that.
 
 **Cost and latency** are reported next to the result and are not part of the rule. The estimate of section 2 is about 1.7 to 1.8 times the cost of the baseline. A change that the rule adopts at a higher cost is named as such in the decision.
 

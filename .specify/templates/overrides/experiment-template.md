@@ -92,14 +92,28 @@ The rule is applied only to a run that is complete, passes its check, and differ
 
 The change is **adopted** when both hold:
 
-1. over all questions, gained is greater than lost, so that the share of questions with `all_found` = 1 on the generation list rises;
+1. over all questions, gained is greater than lost, so that the share of questions with `all_found` = 1 on the generation list rises, and the sign test below gives *p* < 0.05;
 2. among the multi-article questions, lost is not greater than gained.
 
-Otherwise it is **not adopted**.
+Otherwise it is **not adopted**. The level 0.05 is the owner's decision of 2026-11-30 for the experiments of row 5a, chosen as a starting point, no run; a spec that sets another rule says why.
 
-[Margin, if the spec sets one: e.g. "When gained exceeds lost by [m] questions or fewer, the result is recorded as not distinguishable from chance and the change is not adopted." Chosen as a starting point, no run.]
+**The sign test.** The exact two-sided sign test on the questions whose outcome changed, which is McNemar's exact test:
 
-**Chance.** The golden set is one draw of questions. Among the 41 multi-article questions of `golden-001`, a difference of 2 or 3 questions between gained and lost can come from which questions happen to be in the set, and would not necessarily appear on other questions. No run has measured how large such a difference is by chance. The record of the decision says so whenever the difference is that small.
+- *n* = gained + lost. A question with the same outcome in both runs, 0 and 0 or 1 and 1, is a tie and is not counted; a question left out of the comparison is not counted either.
+- Under the hypothesis that the change makes no difference, each of the *n* questions is as likely to be gained as lost, so the number lost follows the binomial distribution with *n* trials and probability 1/2.
+- *p* = min(1, 2 × Σ C(*n*, *i*) ÷ 2^*n*), the sum over *i* = 0 to min(gained, lost). It is two-sided: a change of the same size in the other direction counts as just as extreme.
+- The test is passed when *p* < 0.05, strictly.
+
+So, for a number of lost questions, the smallest number gained that passes:
+
+| Lost | 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| Gained, at least | 6 | 8 | 10 | 12 | 13 | 15 | 17 | 18 | 20 | 21 | 23 |
+| *p* at that number | 0.0313 | 0.0391 | 0.0386 | 0.0352 | 0.0490 | 0.0414 | 0.0347 | 0.0433 | 0.0357 | 0.0428 | 0.0351 |
+
+For more lost questions, *p* is computed by the formula. The decision records gained, lost, *n* and *p* over all questions, and gained and lost among the multi-article questions. The test is applied over all questions only, not separately to the multi-article questions.
+
+**Chance.** The golden set is one draw of questions, and a small difference between gained and lost can come from which questions happen to be in it: 3 gained and 0 lost give *p* = 0.25. The test bounds that risk only for this draw. No run has measured how much the lists of two runs of the same config differ, and the test does not cover that.
 
 **Cost and latency.** [What the rule says about them, e.g. "They are reported next to the result and are not part of the rule. A change that is adopted by the rule at a higher cost is named as such in the decision."]
 
