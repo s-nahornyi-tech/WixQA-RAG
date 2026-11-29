@@ -54,6 +54,7 @@ Rules:
 3. `generation` is a fourteenth field of `config`, next to the thirteen of spec 2; `limits.retry_wait_seconds` is a third key of `limits`. Spec 2 allows a later spec to add fields, and its check ignores them.
 4. The limits for waiting on the store are not in the config (FR-002, FR-022).
 5. With stand-ins the config still names the models: the embedding model has to be the one that the stand-in index was built with (step 10 of "The steps before a run"), and the token counts and prices go by the names of the config.
+6. A `name` that is not the name of its file is not sound, and the reason names `name`. A price that is not a number or is below 0, and a model that has two prices, are not sound, and the reason names `prices`.
 
 **The layout `passages-question-v1`.** For the passages *p₁ … pₙ* in the order retrieved and the question *q*:
 
@@ -182,6 +183,8 @@ FR-012 fixes the order and the verdict of each step. The reason that the command
 
 The start time, and with it the run identifier, is taken once, before step 1. The store is first reached in step 9; the stand-in directory is read between steps 4 and 5, and one that cannot be read ends the command as not carried out. Step 2 is decided on the runs directory as it was given: `evals/runs` is the registry of the study when `--runs-dir` is absent or names that directory.
 
+In the reasons of steps 1 and 2, `<X>` is the budget as it was typed. In the reasons of step 4, `<field>` is the dotted path of the field, as the table of "Pipeline config" writes it. When `--stand-in` and `--data-dir` are both given together with `evals/runs`, step 2 prints one reason line, the one of the stand-ins. In step 9, `<the audit's reason>` is the reason as `index audit` words it (spec 1's contracts/cli.md): `index <ID> does not exist` for an index that the store does not hold, `the vector store did not answer within 10 seconds` for a store that stays silent.
+
 ## Stand-in directory
 
 Two JSON files, written by hand (FR-025).
@@ -212,7 +215,7 @@ Two JSON files, written by hand (FR-025).
 | `questions[].delay_seconds` | number | Optional: the stand-in waits this long before it replies or fails |
 | `questions[].fails` | string | Optional: `for good` or `temporarily`, on every attempt, without token counts |
 
-Rules: a text or a question that the file does not list fails for good, with the reason `the stand-in prescribes nothing for <the first 60 characters>`. No text and no question occurs twice. The stand-in generator reports the service tier of the config and no cached, cache-write or reasoning tokens. The stand-ins never read `OPENAI_API_KEY` and never open a network connection.
+Rules: a text or a question that the file does not list fails for good, with the reason `the stand-in prescribes nothing for <the first 60 characters>`. No text and no question occurs twice. The stand-in generator reports the service tier of the config and no cached, cache-write or reasoning tokens. The stand-ins never read `OPENAI_API_KEY` and never open a network connection. A build with the stand-in writes `model` of `embedding.json` into its build record as both `model_requested` and `model_reported`.
 
 ## Example data
 
@@ -317,4 +320,6 @@ The spec's "Acceptance Checks" lists the lines. The values behind them, for the 
 | `hxb-002` | `call_limit` | `hx-003`, `hx-002`, `hx-001` | 4 | 10 / 0; none | 0.00001 |
 | `hxb-003` | `answered` | `hx-006`, `hx-001`, `hx-002` | 2 | 10 / 0; 1500 / 150 | 0.00181 |
 
-The total is 0.00868. Five calls end without token counts: the embedding call of `hxa-005`, the generation call of `hxb-001`, and the three generation calls of `hxb-002`.
+With `harness.json` and the set `harness`, the longest question has 112 bytes, the longest passage 344, the longest url 40, and the instructions 356. The bound of an embedding call is (112 + 16) × 1.0 ÷ 1,000,000 = 0.000128. The input limit of a generation call is 356 + 32 + 3 × (344 + 40 + 16) + 112 + 256 = 1,956, and its bound is 1,956 × 1.0 ÷ 1,000,000 + 300 × 2.0 ÷ 1,000,000 = 0.002556. The bound of a question is 0.000128 + 3 × 0.002556 = 0.007796.
+
+The total is 0.00868. Five calls end without token counts: the embedding call of `hxa-005`, the generation call of `hxb-001`, and the three generation calls of `hxb-002`. They count at their bounds, so the run spends 0.00868 + 0.000128 + 4 × 0.002556 = 0.019032.

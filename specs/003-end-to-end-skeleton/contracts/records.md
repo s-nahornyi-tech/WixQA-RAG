@@ -288,6 +288,8 @@ The entry of a question that was not asked:
 | `reason` | string or `null` | For `error`, `timeout` and `call_limit`; one line; never the text of a library's error as it stands, and never a value of a setting |
 | `generation_usage` | object or `null` | `service_tier` (string), `cached_tokens`, `cache_write_tokens`, `reasoning_tokens` (integers), as the reply reported them |
 
+The wording of a `reason` is not fixed: it is one line that is not empty, and the reason in the entry of `hxb-001` above is one possible wording.
+
 Which field is set for which status: data-model.md, "An entry of `results.jsonl`".
 
 ### `summary.json`

@@ -48,6 +48,11 @@ Rules:
 3. The client is made at the first call, and only then is `OPENAI_API_KEY` read, as in `embedding.Embedder`.
 4. A reply without text raises `FailureForGood`. A reply that was cut off and has text is returned with `cut_off` set.
 5. `reason` never holds the text of a library's error as it stands; it names the kind of failure and the HTTP status, for example `the provider reported a rate limit (HTTP 429)`.
+6. Each of the three exceptions is made with its reason as its one argument, as in `TemporaryFailure("the provider reported a rate limit (HTTP 429)")`. None of the three is a subclass of another.
+7. `classify` returns a `TemporaryFailure` for the library's `APITimeoutError`, and a `FailureForGood` for an error that the table of research.md, section 5, does not list.
+8. Neither of the two OpenAI classes takes a client: each makes its own by calling `openai.OpenAI`. `max_retries=0` and the timeout may be given to the constructor, to `with_options(...)` or to the request; the timeout in force for a request is the `time_left` of that call, so it differs from call to call.
+9. `OpenAIGenerator.generate` applies rule 4 to the reply it received. A reply with the status `incomplete` for `content_filter` raises `FailureForGood`, also when it has text.
+10. The embedding request carries the model and, as `input`, the text or a list that holds only the text. The generation request carries, as `input`, the message as a text or as one message of the role `user`; it has no key besides `model`, `instructions`, `input`, `reasoning`, `max_output_tokens`, `prompt_cache_options`, `service_tier` and `timeout`.
 
 ## `wixqa_rag.standin`
 
@@ -59,6 +64,8 @@ Rules:
 
 The stand-ins follow the rules of `providers`: one call is one model call; a prescribed delay is waited, at most `time_left`, and then the call raises `TemporaryFailure` as a real call that ran out of time does; a text without a prescription raises `FailureForGood`. `index_embedder.embed` raises `RuntimeError` for a text without a prescription or with a prescribed failure, which ends `index build` as not carried out.
 
+`read` takes the directory and nothing else. The stand-ins have no clock of their own: a prescribed delay passes in real time, and `time.sleep` is one way to wait it. `index_embedder.provider` is a text that is not empty and is not `openai`. `index_embedder.embed(texts)` returns a value with `vectors` (one for each text, in the order of the texts), `tokens` (the sum of the prescribed counts) and `model`. A file in which a text or a question occurs twice, or in which a vector does not have `dimensions` numbers, raises `StandInError`.
+
 ## `wixqa_rag.pipelineconfig`
 
 | Name | Kind | Meaning |
@@ -67,6 +74,8 @@ The stand-ins follow the rules of `providers`: one call is one model call; a pre
 | `NotSound` | exception | The config breaks a rule of data-model.md, "Pipeline config" (step 4). `reason` names the field |
 | `PipelineConfig` | value | `name`, `document` (the fields of the file without `name`, in the order of the contract: what goes into `config` of `run.json`), and the values as attributes: `index`, `embedding_model`, `generation_model`, `instructions`, `no_answer`, `top_k`, `reasoning_effort`, `max_output_tokens`, `service_tier`, `timeout_seconds`, `max_calls`, `retry_wait_seconds`, `prices` |
 | `read(file)` | function | Returns a `PipelineConfig`; raises `ConfigError` or `NotSound` |
+
+`NotSound.reason` is the whole reason line of step 4, without `reason: `: it starts with `the config <FILE>`, where `<FILE>` is the file as it was given to `read`, and it names a field by its dotted path, as in `the config <FILE> lacks limits.max_calls`.
 
 ## `wixqa_rag.bounds`
 
@@ -109,6 +118,11 @@ Rules:
 1. `pipeline` reads no file and prints nothing. The search, the wait and the clock come in through `Settings`, so a unit test runs `answer` without a store, without waiting and with a clock of its own.
 2. `entry["generation_list"]` is built from the passages that were placed in the message, and `entry["retrieved_list"]` from what `search` returned (FR-004).
 3. The answer is recorded as returned; only `status_of` looks at it without its outer white space.
+4. `Settings` is made with the keywords `config`, `embedder`, `generator`, `search`, `sleep` and `clock`. `config` is a `PipelineConfig`; `clock` is a function without arguments that returns seconds.
+5. The entry of an `Outcome` has the sixteen fields of an entry other than `cost_usd`, and no other. The order of the keys is fixed for the line of `results.jsonl` only (contracts/records.md).
+6. A `Call` for an embedding that reported its tokens has `output_tokens` 0.
+7. `sleep` is called once before each further attempt, with `retry_wait_seconds` of the config, and not after the last call of a question.
+8. A search that uses up the time of the question ends the question as `timeout`, whatever the search raised; `retrieved_list` and `retrieved` are then `null`.
 
 ## `wixqa_rag.making`
 
@@ -118,6 +132,10 @@ Rules:
 | `DEFAULT_BUDGET_USD`, `LARGEST_BUDGET_USD` | numbers | 1.00 and 1.00 (FR-018) |
 | `Budget` | class | The state of data-model.md, "The budget of a run": `spent`, `calls_at_bound`, `calls_above_bound`; `covers_a_question()`; `count(call, bound)` |
 | `command(config_file, question_set, name, budget_usd=None, stand_in=None, data_dir=None, sets_dir=None, runs_dir=None)` | function | The command: prints the lines and the verdict and returns the exit code 0, 2 or 3 |
+
+`command` receives `budget_usd` as the text that was typed, or `None` without the option: a budget that is no number is step 1 and not a wrong argument. A file or a directory is a `pathlib.Path`, or `None` without the option.
+
+`making` reaches the store through `store.connect`, `store.state_of`, `store.article_ids`, `store.search`, `store.longest_passage_bytes` and the gate `audit.require_passed_audit` only; it executes no statement on a connection itself. It calls these, `runs.examine` and `standin.read` as attributes of their modules (`runs.examine(...)`), so that a test can put a double in their place.
 
 ## `wixqa_rag.store`: additions and changes
 

@@ -36,7 +36,7 @@ No value of a setting is printed or recorded (FR-030).
 
 The verdict lines and the names of the result lines in this file are fixed. The wording after `reason:` is fixed as far as [../data-model.md](../data-model.md), "The steps before a run", states it; a line always names the file, the field, the setting, the index, the model, the run or the budget concerned.
 
-**Numbers in the output.** A cost, a budget and a bound: eight digits after the decimal point. Counts: whole numbers.
+**Numbers in the output.** A cost, a budget and a bound: eight digits after the decimal point. Counts: whole numbers. In the reason lines of steps 1 and 2 the budget stands as it was typed, and the limit as `1.00`: `reason: the budget 1.5 is above the limit 1.00`.
 
 ## `run make`
 
@@ -64,20 +64,21 @@ The command works in the order of the eleven steps of [../data-model.md](../data
 14. The record is written next to the runs directory, checked, and moved into it.
 15. The result lines and the verdict are printed.
 
-Progress goes to standard error: one line per question, `<n> of <N>: <question> <status>`.
+Progress goes to standard error: one line per question, `<n> of <N>: <question> <status>`, where `<question>` is the identifier of the question, as in `4 of 8: hxa-004 no_answer`.
 
-Output of a complete run, the command of AC-002. The bounds and what was spent depend on the bytes of the example texts and are written here as `…`:
+Output of a complete run, the command of AC-002. The bounds and what was spent follow from the bytes of the example texts ([../data-model.md](../data-model.md), "What the run on the example gives"):
 
 ```text
 run: 20261201T093000Z-harness
 config: harness
+stand-ins: tests/data/stand-in
 question set: harness (golden)
 questions: 8
 index: harness
 audit outcome: passed
-bound of an embedding call: …
-bound of a generation call: …
-bound of a question: …
+bound of an embedding call: 0.00012800
+bound of a generation call: 0.00255600
+bound of a question: 0.00779600
 status, all questions: 8 questions, answered 4, no_answer 1, error 1, timeout 1, call_limit 1
 questions asked: 8
 questions not asked: 0
@@ -86,14 +87,14 @@ calls counted at their bound: 5
 calls above their bound: 0
 replies off price: 0
 budget_usd: 1.00000000
-spent_usd: …
+spent_usd: 0.01903200
 record: data/runs/20261201T093000Z-harness
 record check: passed
 run make: done
 ```
 
 - For a held-out set, the line `held-out set: its questions are not used to choose a setting` follows `question set:` (FR-017).
-- With `--stand-in`, the line `stand-ins: <DIR>` follows `config:`.
+- With `--stand-in`, the line `stand-ins: <DIR>` follows `config:`, as above; without it the output has no such line.
 - `replies off price` is the number of replies of the generation model that report another service tier than the config's, or cached tokens, or cache-write tokens (research.md, section 4).
 
 Output of a run that stopped at its budget, the command of AC-017. The `status,` line has its sixth count, as in the report of an incomplete run:
@@ -124,7 +125,7 @@ reason: the run stopped at its budget of 0.01200000 before hxa-004: 0.00400000 s
 run make: stopped
 ```
 
-When the audit of step 9 failed, its lines are printed before the reason, as `index audit` prints them, with `audit outcome: failed` in place of the audit's own verdict line:
+When the audit of step 9 failed, its three lists are printed before the reason, each as `index audit` prints it: the line with the count, then every id or pair on a line of its own, indented by two spaces. `audit outcome: failed` follows, in place of the audit's own verdict line. Between `index:` and the reason no other line is printed: the other lines of `index audit` (`dataset:`, `revision:`, `articles in corpus:`, `articles in index:`, `questions without article ids:`, `audit result:`) are left out.
 
 ```text
 run: 20261201T093000Z-one-more
@@ -153,13 +154,15 @@ run make: not carried out
 | The record does not pass the run check | `record check: failed`, every `difference:` line of the check, `reason: the record did not pass the run check; it is kept in data/rejected-runs/<run id>` | `run make: not carried out` | 2 |
 | Any other error | `reason: …` | `run make: not carried out` | 2 |
 
+For a failure about the run, the `reason:` line carries the `reason` of the failure as it stands, and the output ends with the three lines `spent_usd:`, `reason:` and the verdict.
+
 The lines `run:` and `config:` are printed once steps 1 to 4 hold; `question set:` and `questions:` once step 8 holds; `index:` with step 9. A request that ends at step 1 to 3 prints its reason and the verdict only.
 
 After exit code 2 the runs directory holds what it held before. After exit codes 0 and 3 it holds one more directory, named by the run identifier, with three files.
 
 ## `index build`: the option `--stand-in`
 
-Fixed in spec 1's [contracts/cli.md](../../001-corpus-and-audit/contracts/cli.md), which is edited for this feature. In short: `index build --index ID --data-dir DIR --stand-in STAND_IN_DIR` embeds with the stand-in, reads no provider key and spends nothing; without `--data-dir` it is refused with `reason: stand-ins are not used with the pinned dataset`.
+Fixed in spec 1's [contracts/cli.md](../../001-corpus-and-audit/contracts/cli.md), which is edited for this feature. In short: `index build --index ID --data-dir DIR --stand-in STAND_IN_DIR` embeds with the stand-in, reads no provider key and spends nothing; without `--data-dir` it is refused with `reason: stand-ins are not used with the pinned dataset`. A stand-in directory that cannot be read ends the build as not carried out, with one `reason:` line that names the directory.
 
 Output of the first build of AC-001:
 
@@ -211,6 +214,6 @@ cost_usd answering, all questions: 3 questions asked, total 0.00400000, per ques
 | AC-003 to AC-009 | `run make`, then `run check`, `run report`, `run compare` | The record that the run leaves; the reports are those of spec 2 |
 | AC-011 to AC-014, AC-016, AC-019, AC-020 | `run make` | The steps 9, 9, 10, 2, 5, 2 and 11, with their reasons and verdicts |
 | AC-017, AC-018, AC-021 | `run make` with a budget | The output of a stopped run, exit code 3, and the report of an incomplete run |
-| AC-022, AC-023 | `index audit`, `run make` | The reason `the vector store did not answer within 10 seconds` |
+| AC-022, AC-023 | `index audit`, `run make` | The reason `the vector store did not answer within 10 seconds`; `run make` prints it inside the reason of step 9: `the audit of the index harness was not carried out: the vector store did not answer within 10 seconds` |
 | AC-024 to AC-031 | `run check`, `run compare` | The differences 17 to 20 and the refusal, in spec 2's contract |
 | AC-032 to AC-034 | `run make`, `run check`, `run report` | The same lines, with the real providers and data |
