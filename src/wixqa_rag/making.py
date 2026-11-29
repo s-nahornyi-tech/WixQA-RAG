@@ -205,7 +205,7 @@ def command(
     started = datetime.now(UTC).replace(microsecond=0)
     config_file = Path(config_file)
     registry = settings.RUNS_DIR if runs_dir is None else Path(runs_dir)
-    for_the_study = registry == settings.RUNS_DIR
+    for_the_study = _is_the_study_registry(registry)
 
     # Step 1: the name and the budget have their form.
     try:
@@ -549,6 +549,14 @@ def command(
         )
         return cli.verdict(NAME, "stopped")
     return cli.verdict(NAME, "done")
+
+
+def _is_the_study_registry(registry: Path) -> bool:
+    """Whether a runs directory is the registry of the study, `evals/runs`, under any
+    spelling: both paths are read from the repository root, the current directory, with
+    symbolic links followed. A path that does not exist yet is resolved as far as it exists
+    (data-model.md, "The steps before a run"; steps 2 and 6)."""
+    return registry.resolve() == settings.RUNS_DIR.resolve()
 
 
 def _remove_if_empty(directory: Path) -> None:

@@ -87,9 +87,18 @@ class Outcome:
     calls: list[Call]
 
 
+class _Abandoned(Exception):
+    """The question was abandoned: no further call is sent for it. `answer` catches it."""
+
+
 class Partial:
     """What the work on one question has reached. `answer` keeps it up to date; a caller
-    that stops waiting for `answer` reads it with `abandon` (research.md, section 9)."""
+    that stops waiting for `answer` reads it with `abandon` (research.md, section 9).
+
+    Once abandoned, a `Partial` changes no more, and it refuses to send a call: whether it
+    was abandoned and the registration of a call in flight are one step under its lock, so
+    no call can be sent that is counted neither with its tokens nor at its bound.
+    """
 
     def __init__(self) -> None:
         self._lock = threading.Lock()
@@ -120,8 +129,21 @@ class Partial:
                 for name, value in values.items():
                     setattr(self, name, value)
 
-    def _sent(self, model: str, step: str) -> None:
-        self._set(in_flight=model, step=step)
+    def _go_on(self) -> None:
+        """Raise `_Abandoned` when the question was abandoned."""
+        with self._lock:
+            if self.abandoned:
+                raise _Abandoned()
+
+    def _send(self, model: str, step: str, **values) -> None:
+        """Register a call as in flight, with what comes into being when it is sent, or
+        raise `_Abandoned`, in one step: the caller sends the call only after this returns."""
+        with self._lock:
+            if self.abandoned:
+                raise _Abandoned()
+            for name, value in values.items():
+                setattr(self, name, value)
+            self.in_flight, self.step = model, step
 
     def _ended(self, call: Call) -> None:
         with self._lock:
@@ -260,7 +282,15 @@ def answer(question_id: str, question: str, settings: Settings) -> Outcome:
     def left() -> float:
         return started + config.timeout_seconds - clock()
 
+    def abandoned() -> Outcome:
+        """The way out of a question that its caller abandoned: the `timeout` entry of what
+        it had reached, which the caller makes as well."""
+        partial.abandon()
+        return Outcome(entry=timed_out_entry(question_id, partial), calls=list(partial.calls))
+
     def ended(status: str, reason: str | None = None, reply=None) -> Outcome:
+        if partial.abandoned:
+            return abandoned()
         latency = clock() - started
         if status == "timeout":
             # The limit passed: the latency is not below it by the rounding of the clock.
@@ -271,14 +301,25 @@ def answer(question_id: str, question: str, settings: Settings) -> Outcome:
     def timed_out() -> Outcome:
         return ended("timeout", _time_limit_passed(config, partial.step))
 
-    def attempts(model: str, step: str, call: Callable[[float], object], counts) -> object:
+    def attempts(
+        model: str, step: str, call: Callable[[float], object], counts, **placing
+    ) -> object:
         """Make a model call until it returns, by the rules of FR-008. Returns the reply, or
-        the `Outcome` of the way out."""
+        the `Outcome` of the way out. `placing` is what comes into being when the first call
+        is sent, or when it would have been sent and no call is left for it."""
         while True:
             time_left = left()
             if time_left <= 0:
                 return timed_out()
-            partial._sent(model, step)
+            if len(partial.calls) >= config.max_calls:
+                # No call is sent when calls = `max_calls` (data-model.md, "How a question
+                # ends").
+                partial._set(**placing)
+                return ended(
+                    "call_limit",
+                    f"the limit of {config.max_calls} model calls was reached before {step}",
+                )
+            partial._send(model, step, **placing)
             try:
                 reply = call(time_left)
             except providers.RunFailure:
@@ -311,6 +352,16 @@ def answer(question_id: str, question: str, settings: Settings) -> Outcome:
             partial._ended(Call(model, *counts(reply)))
             return reply
 
+    try:
+        return _answer(question, settings, partial, attempts, ended, timed_out, left)
+    except _Abandoned:
+        return abandoned()
+
+
+def _answer(question, settings, partial, attempts, ended, timed_out, left) -> Outcome:
+    """The steps of one question; `answer` gives the ways out."""
+    config = settings.config
+
     # Embed the question.
     embedded = attempts(
         config.embedding_model,
@@ -322,6 +373,7 @@ def answer(question_id: str, question: str, settings: Settings) -> Outcome:
         return embedded
 
     # Search the index. The search is not a model call.
+    partial._go_on()
     time_left = left()
     partial._set(step="the search of the index")
     if time_left <= 0:
@@ -341,19 +393,17 @@ def answer(question_id: str, question: str, settings: Settings) -> Outcome:
     partial._set(retrieved=passages)
 
     # Compose the context and send the request. The generation list and the context come
-    # into being when the first request is sent, from the passages placed in it.
+    # into being when the first request is sent, from the passages placed in it, or when it
+    # would have been sent and no call is left for it.
     context = compose_context(passages)
     message = compose_message(context, question)
-
-    def generate(time_left: float):
-        partial._set(placed=passages, context=context)
-        return settings.generator.generate(config.instructions, message, time_left)
-
     reply = attempts(
         config.generation_model,
         "the call to the generation model",
-        generate,
+        lambda time_left: settings.generator.generate(config.instructions, message, time_left),
         lambda reply: (reply.input_tokens, reply.output_tokens),
+        placed=passages,
+        context=context,
     )
     if isinstance(reply, Outcome):
         return reply
