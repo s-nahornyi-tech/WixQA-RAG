@@ -125,6 +125,7 @@ Cycle for one spec:
 - Generation model for the baseline (owner's decision of 2026-11-29): OpenAI `gpt-6-luna`, the smallest model of the current family. `gpt-5-nano` was considered and set aside: OpenAI's deprecations page lists it for shutdown on 2026-12-11, after which a baseline made with it could not be repeated. Other generation models are compared with the baseline in an experiment of their own.
 - Budget for one full evaluation run (owner's decision of 2026-11-29): at most 1 US dollar. A run that would spend more stops. The limit is raised only by a new decision of the owner, for example for an experiment with a more expensive model.
 - Baseline run: `20261129T223523Z-baseline`, accepted by the owner on 2026-11-30.
+- Cost of the baseline run (as its record states): 0.03684222 US dollar spent for the 200 questions of `golden-001`, of a budget of 1.00; 0.00018421 per question, for the embedding of the question and the answer of `gpt-6-luna`. The index `wixqa-001` was built once before, for 0.0589.
 - Vector store: PostgreSQL with the pgvector extension.
 - Python tooling: Python 3.14; uv manages the environment and the dependencies, and `uv.lock` is the lock file; tests run with pytest; CI runs on GitHub Actions.
 - Where the commands run (owner's decision of 2026-11-24): every command that needs the dataset host or the embedding provider runs on GitHub Actions, started by hand, with the provider key stored as a repository secret.
