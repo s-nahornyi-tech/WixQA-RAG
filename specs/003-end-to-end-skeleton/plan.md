@@ -184,7 +184,7 @@ data/                       # Outside version control
 | `acceptance.yml`, scopes `example` and `full` | When a person starts it | PostgreSQL and the key; `full` also the dataset host | The same tests. Neither scope runs a test marked `paid` or `baseline` |
 | `acceptance.yml`, label `acceptance:paid` | When a person sets the label, after the owner's go-ahead | PostgreSQL and the key | AC-032: three questions with the real providers, a budget of 0.01 US dollar |
 | `acceptance.yml`, label `run:baseline` | When a person sets the label, after the owner's go-ahead | PostgreSQL, the key, the dataset host, the snapshot of `wixqa-001` | AC-033, once: the baseline run, a budget of 1.00 US dollar. The job `record-run` adds its record to the branch |
-| Everywhere, after the record is on the branch | | The checkout | AC-034 |
+| Everywhere, after the record is on the branch and `PROJECT.md` names it as the baseline | | The checkout | AC-034 |
 
 **Cost.** AC-001 to AC-031 call no provider. AC-032 embeds the five passages of the example index of spec 1 when no earlier test of the run has built it, a few hundred tokens, and asks three questions; its budget of 0.01 US dollar is the most it can spend on them. AC-033 is the baseline run with a budget of 1.00 US dollar; research.md, section 8, estimates its cost between 0.06 and 0.16 US dollar, and that is an estimate. The real corpus is not embedded again: the index is restored from its snapshot. Every run of `acceptance` also runs the provider tests of spec 1, which embed the example datasets, less than one cent.
 
@@ -201,7 +201,7 @@ By the pattern of the index record and of the question sets (research.md, sectio
 7. A job `record-run`, with the right to write to the contents of the repository and with no code of the repository run in it, adds the record to the branch in one commit, `chore(evals): record the run <run id> (workflow run <id>)`. It runs only when the step of point 4 ended with 0 or 3 and the check of point 5 passed, and never for `main`. After it, a last step fails the workflow when the exit code was 3, with a message that the recorded run is incomplete.
 8. Nothing is recorded when a step before the run failed, when the run ended with exit code 2, or when the check of the record failed.
 9. The limit of the job that makes the run is set above 200 minutes (200 questions at 60 seconds), and the concurrency group of the workflow stays, so that two runs for one branch never run side by side.
-10. When the baseline record is on the branch: the deselection of `baseline` is removed from `checks.yml` and from the scopes, in a commit of its own.
+10. When the baseline record is on the branch and the owner's acceptance is recorded in `PROJECT.md` (FR-026, as corrected on 2026-11-29): the deselection of `baseline` is removed from `checks.yml` and from the scopes, in a commit of its own.
 
 A commit that a job pushes with its own token starts no workflow; AC-034 therefore first runs in `checks` with the commit of point 10, which an agent pushes.
 
@@ -218,7 +218,7 @@ One pull request from the branch `003-end-to-end-skeleton`, which exists with th
 7. **Texts** (coding agent): the README's table of commands and its status line, `evals/README.md` with `configs/` and the fields that a run record gained, `.env.example` with what `run make` reads. Each is kept true to the repository at its stage: until step 10, "no run exists".
 8. **Review** (code review agent): the whole diff against the spec, the constitution 1.3.0 and the edited documents of specs 1 and 2, the workflow change included. Its findings are closed before any paid step, each fix with its test first.
 9. **The three-question check** (AC-032): a person reads the provider's pricing page first (quickstart.md, part B). With the owner's go-ahead, the label `acceptance:paid`. An agent reads the output and the three entries: no call above its bound, no reply off price, the reported model, the real token counts. If a count is not zero, or a question ended as `error`, the work stops, and the owner is told what was found; nothing is repaired by a guess.
-10. **The baseline, last** (AC-033, AC-034): with the owner's go-ahead for this run, the label `run:baseline`. The job records the run. An agent runs `run check` and `run report` on the branch and reports the numbers as they are. The owner says whether the run is the baseline; the acceptance is recorded in `PROJECT.md` with the run identifier. The DevOps agent's commit of point 10 above lets AC-034 run in `checks`.
+10. **The baseline, last** (AC-033, AC-034): with the owner's go-ahead for this run, the label `run:baseline`. The job records the run. An agent runs `run check` and `run report` on the branch and reports the numbers as they are. The owner says whether the run is the baseline; the acceptance is recorded in `PROJECT.md` with the run identifier, in the one line of data-model.md, "The record of the baseline in `PROJECT.md`", by which AC-034 finds the run. The DevOps agent's commit of point 10 above lets AC-034 run in `checks`.
 11. **Merge**: the description of the pull request is rewritten to what was built and found, and the pull request is marked ready. The owner squash-merges. The description ends with `Spec: specs/003-end-to-end-skeleton`, `Closes #<the issue of this spec>`, `Run: <run id of the baseline>` and `Compared-With: none`.
 
 The tasks are in [tasks.md](tasks.md), which `/speckit-tasks` writes after this plan.
@@ -256,7 +256,7 @@ The tasks are in [tasks.md](tasks.md), which `/speckit-tasks` writes after this 
 | FR-023 | Difference 17 of the run check; the writer keeps the order | AC-008, AC-024, AC-026 |
 | FR-024 | Difference 18 | AC-025, AC-026 |
 | FR-025 | `standin.py`; `--stand-in`; step 2; the refusal in `index.build` | AC-001, AC-014, AC-015 |
-| FR-026 | The baseline run; the owner's acceptance in `PROJECT.md` | AC-033, AC-034 |
+| FR-026 | The baseline run; the owner's acceptance in `PROJECT.md`, one line of a fixed form | AC-033, AC-034 |
 | FR-027 | Only `golden-001` is run | AC-033, AC-034 |
 | FR-028 | The two labels of `acceptance.yml` | AC-016, AC-033 |
 | FR-029 | The four verdicts and the three exit codes of `run make` | AC-002, AC-011, AC-017 |
@@ -274,7 +274,7 @@ The tasks are in [tasks.md](tasks.md), which `/speckit-tasks` writes after this 
 | SC-007 | `env -u OPENAI_API_KEY` in every check on example data | AC-001, AC-002 |
 | SC-008 | The baseline record | AC-033, AC-034 |
 | SC-009 | The marks of an incomplete run | AC-017, AC-021, AC-027, AC-030, AC-031 |
-| SC-010 | No held-out run in the registry | AC-034 |
+| SC-010 | No held-out run in the registry at the acceptance of this feature | AC-034 |
 
 All 34 checks appear in the table. The edge cases of the spec are covered by unit tests where no check reads them: fewer passages than k, several passages of one article, equal similarities, a reply without text, an answer cut off, the sentence inside other text, a late reply, a failure about the run, a call without token counts, an identifier that exists, and a config without a price.
 

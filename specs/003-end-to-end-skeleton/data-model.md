@@ -14,6 +14,7 @@ No run exists. Every number in this file belongs to example data written by hand
 | Stand-in directory | `tests/data/stand-in/` | The testing agent | `run make --stand-in`, `index build --stand-in` |
 | Run record | `<runs directory>/<run id>/`, three files of spec 2 with additions | `run make`, once | `run check`, `run report`, `run compare`; spec 4 |
 | Rejected record | `data/rejected-runs/<run id>/`, outside version control | `run make`, when its record fails the check | A person |
+| Record of the baseline | One line of `PROJECT.md`, under "Decided" | The spec agent, once, after the owner's acceptance, with the owner's approval | AC-034; a reader |
 | Index, build record, audit result, question set | As in specs 1 and 2 | Specs 1 and 2 | `run make` |
 
 ## Pipeline config
@@ -162,6 +163,22 @@ What an entry holds, by status. "When reached" means: when the step that produce
 ### `summary.json`
 
 The document that `runs.summary_document` of spec 2 returns, with the audit result of the gate (FR-013). For an incomplete run it follows the changed rules of spec 2's data model: `not_asked` as a sixth key of every status object, the cost per question and the latency over the questions asked.
+
+## The record of the baseline in `PROJECT.md`
+
+Added on 2026-11-29 with the fourth clarification of the spec made after the approval (FR-026, AC-034). The baseline is the run that this line names; nothing else marks a run as the baseline: not its name, not its place in the registry.
+
+| Point | Rule |
+|---|---|
+| File and place | `PROJECT.md`, an item of the list under the heading `### Decided`, so between that heading and `### Open` |
+| Form | `` - Baseline run: `<run id>`, accepted by the owner on <YYYY-MM-DD>. `` The line starts at the first column with `- Baseline run: `; the run identifier stands between the only two backticks of the line; the day is the owner's local date of the acceptance, in the form `2026-12-01`; the line ends with the full stop. Nothing else stands on the line |
+| How often | At most once. No other line of `PROJECT.md` starts with `- Baseline run: ` |
+| Before a baseline exists | No such line: nothing stands in its place, no placeholder and no empty identifier. This is the state of 2026-11-29 |
+| The run it names | A directory `evals/runs/<run id>/` whose record is of a complete run of the pipeline config `baseline-001` on `golden-001` with the index `wixqa-001` and passes `run check --run <run id>` (FR-026, FR-032) |
+| Who writes it | The spec agent prepares the change of `PROJECT.md` after the owner's acceptance; the owner approves it in the pull request of spec 3 (tasks.md, T110). No command of the package reads or writes `PROJECT.md` |
+| How a command reads it | `` sed -n 's/^- Baseline run: `\([^`]*\)`, accepted by the owner on [0-9]\{4\}-[0-9]\{2\}-[0-9]\{2\}\.$/\1/p' PROJECT.md ``: it prints the run identifier, and nothing when the line is absent or has another form |
+
+If the owner later accepts another run in place of this one, that is a new decision of the owner, and the line is replaced, not repeated. A record of an earlier attempt stays in the registry and is not named anywhere in `PROJECT.md`.
 
 ## The steps before a run
 

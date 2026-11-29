@@ -258,9 +258,9 @@ It runs in a transaction that first executes `SET LOCAL enable_indexscan = off` 
 | AC-022, AC-023 | The checkout and `timeout` of coreutils | none | A workspace, `checks` |
 | AC-032 | PostgreSQL, the provider key | `store`, `provider`, `paid` | `acceptance` with the label `acceptance:paid` |
 | AC-033 | PostgreSQL, the key, the dataset, the restored index | none: a step of the workflow | `acceptance` with the label `run:baseline` |
-| AC-034 | The checkout with the baseline record | `baseline` | Everywhere, once the record is on the branch; left out by `-m "not baseline"` until then |
+| AC-034 | The checkout with the baseline record and the line of `PROJECT.md` that names it | `baseline` | Everywhere, once the record is on the branch and `PROJECT.md` names it; left out by `-m "not baseline"` until then |
 
-**Rationale**: The tiers of specs 1 and 2 stay. `paid` keeps the generation provider out of every run that was not asked for by its own label. `baseline` lets AC-034 be written first and red without making `checks` red for the weeks before the baseline exists; the DevOps agent removes the exclusion in the commit that follows the record.
+**Rationale**: The tiers of specs 1 and 2 stay. `paid` keeps the generation provider out of every run that was not asked for by its own label. `baseline` lets AC-034 be written first and red without making `checks` red for the weeks before the baseline exists; the DevOps agent removes the exclusion in a commit that follows the record and the line of `PROJECT.md` that names the run as the baseline (changed on 2026-11-29 with the correction of AC-034: the check finds the run by that line).
 
 ## Facts checked on 2026-11-29
 

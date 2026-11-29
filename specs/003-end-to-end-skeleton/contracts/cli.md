@@ -216,4 +216,4 @@ cost_usd answering, all questions: 3 questions asked, total 0.00400000, per ques
 | AC-017, AC-018, AC-021 | `run make` with a budget | The output of a stopped run, exit code 3, and the report of an incomplete run |
 | AC-022, AC-023 | `index audit`, `run make` | The reason `the vector store did not answer within 10 seconds`; `run make` prints it inside the reason of step 9: `the audit of the index harness was not carried out: the vector store did not answer within 10 seconds` |
 | AC-024 to AC-031 | `run check`, `run compare` | The differences 17 to 20 and the refusal, in spec 2's contract |
-| AC-032 to AC-034 | `run make`, `run check`, `run report` | The same lines, with the real providers and data |
+| AC-032 to AC-034 | `run make`, `run check`, `run report` | The same lines, with the real providers and data. AC-034 reads the run identifier from the record of the baseline in `PROJECT.md` ([records.md](records.md), "Record of the baseline") and passes it to `run check --run` and `run report --run` |

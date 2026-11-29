@@ -299,3 +299,13 @@ Exactly the document of spec 2's `runs.summary_document`, written as spec 2's co
 ## Rejected record
 
 `data/rejected-runs/<run id>/`, outside version control: the three files of a record that did not pass the run check, as they were written, and a file `differences.txt` with the lines of the check. No command reads it.
+
+## Record of the baseline
+
+Added on 2026-11-29 (spec.md, FR-026 and AC-034, as corrected on that day). One line of `PROJECT.md`, an item of the list under `### Decided`:
+
+```text
+- Baseline run: `<run id>`, accepted by the owner on <YYYY-MM-DD>.
+```
+
+With a run identifier and a day it reads, for example, ``- Baseline run: `20261201T093000Z-baseline`, accepted by the owner on 2026-12-01.``; the identifier and the day of this example are an illustration, and no run exists. At most one line of `PROJECT.md` starts with `- Baseline run: `, and none before the owner has accepted a run. The rules are in [../data-model.md](../data-model.md), "The record of the baseline in `PROJECT.md`". No command of the package reads or writes the line; AC-034 reads it with `sed`.
