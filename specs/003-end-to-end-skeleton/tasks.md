@@ -176,7 +176,7 @@ Single project: the package in `src/wixqa_rag/`, tests in `tests/`, workflows in
 - [x] T072 [US1] Create `src/wixqa_rag/making.py` with the steps 1 to 10 before a run and their reasons and verdicts (data-model.md, "The steps before a run"; contracts/cli.md, "`run make`"; FR-012, FR-014, FR-025; depends on T065, T067, T069)
 - [x] T073 [US1] Add to `src/wixqa_rag/making.py` the bounds of the run, `Budget` with its counting, the loop over the questions with one thread per question awaited for the time limit, and the cost of each entry (data-model.md, "The bounds" and "The budget of a run", rules 2 and 3; research.md, sections 7 and 9; contracts/pipeline.md, "How `making.command` records a run", steps 4 and 5; data-model.md, "An entry of `results.jsonl`": `cost_usd`; FR-011, FR-016, FR-021; depends on T068, T071, T072)
 - [x] T074 [US1] Add to `src/wixqa_rag/making.py` the writing of the record next to the registry, its check, the rename or the move to `data/rejected-runs/`, the result lines and the verdict `done`; wire `run make` in `src/wixqa_rag/cli.py` (data-model.md, "`run.json`": `pipeline_config`, `budget_usd`, `spent_usd`, `calls_at_bound`, `calls_above_bound`, `bound_of_a_question_usd`, `replies_off_price`, `stand_ins`; contracts/records.md, "Run record"; contracts/cli.md, the output of a complete run and the table of situations; research.md, section 13; FR-013, FR-015, FR-017, FR-029; depends on T073)
-- [ ] T075 Run the tests of User Stories 1 and 2 in the workspace, and `checks` for the pull request, and confirm that each passes, with no test changed: AC-001 to AC-015, AC-022 and AC-023 among them; every test of specs 1 and 2 passes
+- [x] T075 Run the tests of User Stories 1 and 2 in the workspace, and `checks` for the pull request, and confirm that each passes, with no test changed: AC-001 to AC-015, AC-022 and AC-023 among them; every test of specs 1 and 2 passes
 
 **Checkpoint (green)**: `run make` with stand-ins makes a complete run on the example data, and its record passes the run check
 
@@ -190,21 +190,23 @@ Single project: the package in `src/wixqa_rag/`, tests in `tests/`, workflows in
 
 ### Tests for User Story 3 (REQUIRED - written first by the testing agent) ⚠️
 
-- [ ] T076 [P] [US3] Acceptance test for check AC-017 in `tests/acceptance/test_s3_ac_017_run_make_stops_at_budget.py` (marker `store`)
-- [ ] T077 [P] [US3] Acceptance test for check AC-018 in `tests/acceptance/test_s3_ac_018_run_make_budget_enough.py` (marker `store`)
-- [ ] T078 [P] [US3] Acceptance test for check AC-019 in `tests/acceptance/test_s3_ac_019_budget_above_limit.py`
-- [ ] T079 [P] [US3] Acceptance test for check AC-020 in `tests/acceptance/test_s3_ac_020_budget_below_one_question.py` (marker `store`)
-- [ ] T080 [P] [US3] Acceptance test for check AC-021 in `tests/acceptance/test_s3_ac_021_run_report_incomplete_run.py` (marker `store`)
-- [ ] T081 [P] [US3] Unit tests in `tests/unit/test_making_budget.py`, with a pipeline double: the run stops before the first question whose bound does not fit, with the numbers of the spec's example (0.012: three asked, five not asked, 0.004 spent; 0.05: complete, 0.01755 spent, five calls at their bound); the `not_asked` entries as contracts/records.md gives them; the pipeline is not called for them; step 11 refuses a budget below the bound of one question and step 2 a budget above 1.00, in this order of FR-012; the verdict `stopped`, its reason line and exit code 3; `spent_usd` is never below the total cost of the summary (data-model.md, "The budget of a run", rule 1; FR-018 to FR-021, FR-029)
-- [ ] T082 Run the tests of User Story 3 in the workspace and confirm that each fails because the behaviour is missing; then confirm the same in the run of `checks` and report its identifier
+> **Order changed on 2026-11-29.** The stop at the budget (T083, T084) was built with Phase 4, because tests of Phase 4 (the record of a run and step 11) already needed it. The tests of this phase were then written from the documents, without reading the code, and they pass at once: no red run of `checks` exists for them (T082). In its place the testing agent ran the unit tests of T081 with the stop switched off by a probe kept outside the repository: 19 of the 34 failed and 15 passed, the 15 being the complete runs and the refusals of steps 2 and 11.
+
+- [x] T076 [P] [US3] Acceptance test for check AC-017 in `tests/acceptance/test_s3_ac_017_run_make_stops_at_budget.py` (marker `store`)
+- [x] T077 [P] [US3] Acceptance test for check AC-018 in `tests/acceptance/test_s3_ac_018_run_make_budget_enough.py` (marker `store`)
+- [x] T078 [P] [US3] Acceptance test for check AC-019 in `tests/acceptance/test_s3_ac_019_budget_above_limit.py`
+- [x] T079 [P] [US3] Acceptance test for check AC-020 in `tests/acceptance/test_s3_ac_020_budget_below_one_question.py` (marker `store`)
+- [x] T080 [P] [US3] Acceptance test for check AC-021 in `tests/acceptance/test_s3_ac_021_run_report_incomplete_run.py` (marker `store`)
+- [x] T081 [P] [US3] Unit tests in `tests/unit/test_making_budget.py`, with a pipeline double: the run stops before the first question whose bound does not fit, with the numbers of the spec's example (0.012: three asked, five not asked, 0.004 spent; 0.05: complete, 0.01755 spent, five calls at their bound); the `not_asked` entries as contracts/records.md gives them; the pipeline is not called for them; step 11 refuses a budget below the bound of one question and step 2 a budget above 1.00, in this order of FR-012; the verdict `stopped`, its reason line and exit code 3; `spent_usd` is never below the total cost of the summary (data-model.md, "The budget of a run", rule 1; FR-018 to FR-021, FR-029)
+- [x] T082 Run the tests of User Story 3 in the workspace and confirm that each fails because the behaviour is missing; then confirm the same in the run of `checks` and report its identifier
 
 **Checkpoint (red)**: Every test of User Story 3 exists and fails. No implementation task of this story starts before this point
 
 ### Implementation for User Story 3
 
-- [ ] T083 [US3] Add step 11 to the steps before a run in `src/wixqa_rag/making.py` (data-model.md, "The steps before a run", step 11; FR-018)
-- [ ] T084 [US3] Add to `src/wixqa_rag/making.py` the comparison before each question, the `not_asked` entries for the question at which the run stops and every later one, the lines `questions asked:` and `questions not asked:`, the reason line of a stop, and the verdict `stopped` with exit code 3 (data-model.md, "The budget of a run", rule 1, and "An entry of `results.jsonl`", the column `not_asked`; contracts/cli.md, the output of a run that stopped; FR-019, FR-020, FR-029; depends on T083)
-- [ ] T085 Run the tests of User Story 3 in the workspace, and `checks` for the pull request, and confirm that each passes, with no test changed; AC-001 to AC-031 pass, apart from AC-016
+- [x] T083 [US3] Add step 11 to the steps before a run in `src/wixqa_rag/making.py` (data-model.md, "The steps before a run", step 11; FR-018)
+- [x] T084 [US3] Add to `src/wixqa_rag/making.py` the comparison before each question, the `not_asked` entries for the question at which the run stops and every later one, the lines `questions asked:` and `questions not asked:`, the reason line of a stop, and the verdict `stopped` with exit code 3 (data-model.md, "The budget of a run", rule 1, and "An entry of `results.jsonl`", the column `not_asked`; contracts/cli.md, the output of a run that stopped; FR-019, FR-020, FR-029; depends on T083)
+- [x] T085 Run the tests of User Story 3 in the workspace, and `checks` for the pull request, and confirm that each passes, with no test changed; AC-001 to AC-031 pass, apart from AC-016
 
 **Checkpoint (green)**: Stories 1 to 3 work on the example data
 
@@ -218,11 +220,11 @@ Single project: the package in `src/wixqa_rag/`, tests in `tests/`, workflows in
 
 ### Tests for User Story 4 (REQUIRED - written first by the testing agent) ⚠️
 
-- [ ] T086 [P] [US4] Acceptance test for check AC-016 in `tests/acceptance/test_s3_ac_016_run_make_without_key.py`
-- [ ] T087 [P] [US1] Acceptance test for check AC-032 in `tests/acceptance/test_s3_ac_032_run_make_real_providers.py` (markers `store`, `provider` and `paid`); the test also leaves the output of the run and `data/runs-provider/` in place for the artifact
-- [ ] T088 [P] [US4] Acceptance test for check AC-034 in `tests/acceptance/test_s3_ac_034_baseline_record.py` (marker `baseline`): it reads `spent_usd`, `budget_usd` and the cost line as the check says, that the registry holds no run on a held-out set and no incomplete run, and that the directory of the run holds the three files and no other (FR-026, FR-027, FR-031, SC-008, SC-010). AC-033 has no test of its own: it is the step of the workflow of T005, made once (spec.md, AC-033), and T107 confirms its output line by line
-- [ ] T089 [P] [US4] Unit test in `tests/unit/test_baseline_config.py`: `evals/configs/baseline-001.json` is, byte for byte, the document of contracts/records.md, "Pipeline config"; its instructions are the text of FR-005 of spec.md; `tests/data/configs/example-provider.json` differs from it in `name` and `index` only
-- [ ] T090 Run the tests of User Story 4 in the workspace and confirm that T086 and T089 fail because the config does not exist, and that T087 and T088, run by name, fail: the first for the missing key, the second because the registry holds no run. No run of `acceptance` is started for this
+- [x] T086 [P] [US4] Acceptance test for check AC-016 in `tests/acceptance/test_s3_ac_016_run_make_without_key.py`
+- [x] T087 [P] [US1] Acceptance test for check AC-032 in `tests/acceptance/test_s3_ac_032_run_make_real_providers.py` (markers `store`, `provider` and `paid`); the test also leaves the output of the run and `data/runs-provider/` in place for the artifact
+- [x] T088 [P] [US4] Acceptance test for check AC-034 in `tests/acceptance/test_s3_ac_034_baseline_record.py` (marker `baseline`): it reads `spent_usd`, `budget_usd` and the cost line as the check says, that the registry holds no run on a held-out set and no incomplete run, and that the directory of the run holds the three files and no other (FR-026, FR-027, FR-031, SC-008, SC-010). AC-033 has no test of its own: it is the step of the workflow of T005, made once (spec.md, AC-033), and T107 confirms its output line by line
+- [x] T089 [P] [US4] Unit test in `tests/unit/test_baseline_config.py`: `evals/configs/baseline-001.json` is, byte for byte, the document of contracts/records.md, "Pipeline config"; its instructions are the text of FR-005 of spec.md; `tests/data/configs/example-provider.json` differs from it in `name` and `index` only
+- [x] T090 Run the tests of User Story 4 in the workspace and confirm that T086 and T089 fail because the config does not exist, and that T087 and T088, run by name, fail: the first for the missing key, the second because the registry holds no run. No run of `acceptance` is started for this
 
 **Checkpoint (red)**: Every test of User Story 4 exists and fails
 

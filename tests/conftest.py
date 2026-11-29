@@ -825,6 +825,41 @@ def made_runs() -> MadeRuns:
     _remove_runs_directory(MADE_RUNS)
 
 
+# Where the acceptance checks AC-017, AC-018, AC-020 and AC-021 of spec 3 write their run
+# records, `--runs-dir data/runs-budget`, and where AC-032 writes its record,
+# `--runs-dir data/runs-provider` (plan.md, "Project Structure"): both in the folder `data/`.
+BUDGET_RUNS = REPOSITORY_ROOT / "data" / "runs-budget"
+PROVIDER_RUNS = REPOSITORY_ROOT / "data" / "runs-provider"
+
+
+@pytest.fixture
+def budget_runs() -> MadeRuns:
+    """`data/runs-budget` of the checkout, absent before the test and removed after it.
+
+    As `made_runs`, for the checks of the budget: AC-017, AC-018, AC-020 and AC-021 name
+    `--runs-dir data/runs-budget`, and two of them read `ls data/runs-budget`, so a record
+    left by another test would change the command. Nothing outside `data/runs-budget` and
+    `data/runs-budget.writing` is touched: never `evals/`.
+    """
+    _remove_runs_directory(BUDGET_RUNS)
+    yield MadeRuns(directory=BUDGET_RUNS)
+    _remove_runs_directory(BUDGET_RUNS)
+
+
+@pytest.fixture
+def provider_runs() -> MadeRuns:
+    """`data/runs-provider` of the checkout, absent before the test and left in place after it.
+
+    For AC-032 alone. The record of the three-question check stays where the command wrote
+    it: the workflow saves `data/runs-provider/` as an artifact, and an agent reads the three
+    entries there (tasks.md, T087 and T104; plan.md, "What the DevOps agent builds", point 3).
+    The directory is under `data/`, which Git ignores; the next test that uses the fixture
+    removes it first.
+    """
+    _remove_runs_directory(PROVIDER_RUNS)
+    return MadeRuns(directory=PROVIDER_RUNS)
+
+
 @pytest.fixture
 def harness_index_absent() -> None:
     """The index `harness` is absent before the test: neither its schema in the store that
