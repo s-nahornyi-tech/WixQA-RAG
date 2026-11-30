@@ -1,7 +1,7 @@
 """The command line, `python -m wixqa_rag` (contracts/cli.md, "General rules").
 
-The frame: the four groups `dataset`, `index`, `set` and `run`, the kinds of output line, and
-the mapping of every outcome to an exit code.
+The frame: the groups `dataset`, `index`, `set`, `run` and `rerank`, the kinds of output line,
+and the mapping of every outcome to an exit code.
 
 A command is added to its group in `build_parser` with `_add_command`: the start of its
 verdict line and `run`, a function that takes the parsed arguments, prints the result lines,
@@ -230,6 +230,44 @@ def _run_make(arguments: argparse.Namespace) -> int:
         arguments.sets_dir,
         arguments.runs_dir,
         baseline=arguments.baseline,
+        models_dir=arguments.models_dir,
+    )
+
+
+def _rerank_fetch(arguments: argparse.Namespace) -> int:
+    import urllib.request
+
+    from wixqa_rag import reranking
+
+    try:
+        recipe = reranking.read_recipe(arguments.recipe, arguments.rerankers_dir, None)
+    except (reranking.UnknownRecipe, reranking.NotSound) as error:
+        reason(error.reason)
+        return verdict(reranking.FETCH, "refused")
+    return reranking.fetch(recipe, arguments.models_dir, urllib.request.urlopen)
+
+
+def _rerank_check(arguments: argparse.Namespace) -> int:
+    from wixqa_rag import rerankcheck
+
+    return rerankcheck.command(
+        arguments.config,
+        arguments.set,
+        arguments.models_dir,
+        arguments.stand_in,
+        arguments.data_dir,
+        arguments.sets_dir,
+    )
+
+
+def _add_models_dir(command) -> None:
+    """The option `--models-dir` (specs/007-exp-reranker, contracts/cli.md)."""
+    command.add_argument(
+        "--models-dir",
+        type=Path,
+        metavar="DIR",
+        help="where the files of a reranking recipe are, DIR/<recipe>/<path>; "
+        "without it, data/models",
     )
 
 
@@ -465,7 +503,49 @@ def build_parser() -> argparse.ArgumentParser:
         metavar="ID",
         help="the identifier of the baseline run; with it, the run is an experiment run",
     )
+    _add_models_dir(make)
     _add_registry(make)
+
+    rerank = _add_group(
+        groups, "rerank", "The files of a reranking recipe and the timing of its reranker."
+    )
+    fetch = _add_command(
+        rerank,
+        "fetch",
+        "rerank fetch",
+        _rerank_fetch,
+        "Fetch the files of a reranking recipe and check them against the recipe.",
+    )
+    fetch.add_argument("--recipe", required=True, metavar="NAME", help="the reranking recipe")
+    _add_models_dir(fetch)
+    fetch.add_argument(
+        "--rerankers-dir",
+        type=Path,
+        metavar="DIR",
+        help="where the recipe records are; without it, evals/rerankers",
+    )
+    check_rerank = _add_command(
+        rerank,
+        "check",
+        "rerank check",
+        _rerank_check,
+        "Score the longest passages of the index against the longest question twice, and time "
+        "both rounds.",
+    )
+    check_rerank.add_argument(
+        "--config", type=Path, required=True, metavar="FILE", help="the pipeline config"
+    )
+    check_rerank.add_argument(
+        "--set", required=True, metavar="V", help="the version of the question set"
+    )
+    _add_models_dir(check_rerank)
+    check_rerank.add_argument(
+        "--stand-in",
+        type=Path,
+        metavar="DIR",
+        help="a stand-in directory: the stand-in reranker, for the tests",
+    )
+    _add_directories(check_rerank)
     return parser
 
 

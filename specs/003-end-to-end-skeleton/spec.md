@@ -149,7 +149,7 @@ With the owner's go-ahead, the operator makes the run of the config `baseline-00
   | Index | `wixqa-001` | Spec 1; the index that the audit checks |
   | Embedding model for questions | `text-embedding-3-small`, the model that the index was built with | Decided in `PROJECT.md` |
   | Similarity | Cosine similarity; exact comparison with every passage of the index | Starting point |
-  | k: passages retrieved for one question | 5 | Starting point |
+  | k: passages retrieved for one question *(Changed on 2026-11-30 by spec 007, `specs/007-exp-reranker`, FR-005: k is the number of passages passed to generation; without a reranker it is also the number retrieved.)* | 5 | Starting point |
   | Reranking | None | Owner's preference: the primitive pipeline first |
   | Passages passed to generation | All k, in the order retrieved, each whole as the index stores it | Starting point |
   | Generation model | OpenAI `gpt-6-luna` | Owner's decision of 2026-11-29 |

@@ -19,6 +19,11 @@ from wixqa_rag import providers
 
 EMBEDDING_FILE = "embedding.json"
 GENERATION_FILE = "generation.json"
+# The stand-in reranker of spec 7, optional in a stand-in directory (specs/007-exp-reranker,
+# data-model.md, "The stand-in reranker").
+RERANK_FILE = "rerank.json"
+# A pair that the stand-in reranker does not name gets this number minus its position.
+_UNNAMED_PAIR = 6
 
 # The provider that a build record names for a build with stand-ins.
 PROVIDER = "stand-in"
@@ -103,6 +108,25 @@ class _Generator:
         )
 
 
+class _Reranker:
+    """The stand-in reranker (specs/007-exp-reranker, data-model.md, "The stand-in
+    reranker"). It scores a pair from the table of `rerank.json`, by the text of the question
+    and the article id of the candidate; a pair that the table does not name, or that comes
+    without an article id, gets 6 minus its position, counted from 0. It is not a model call
+    and costs nothing."""
+
+    def __init__(self, scores: dict[str, dict[str, float]]) -> None:
+        self._scores = scores
+
+    def score(
+        self, question: str, text: str, *, article_id: str | None = None, position: int = 0
+    ) -> float:
+        named = self._scores.get(question, {})
+        if article_id is not None and article_id in named:
+            return float(named[article_id])
+        return float(_UNNAMED_PAIR - position)
+
+
 @dataclass(frozen=True)
 class _Embedded:
     """The answer of the index embedder, as `embedding.Embedded`."""
@@ -141,7 +165,11 @@ class _IndexEmbedder:
 class StandIns:
     """The stand-ins of one directory."""
 
-    def __init__(self, embedding: dict, generation: dict) -> None:
+    def __init__(self, embedding: dict, generation: dict, rerank: dict | None = None) -> None:
+        rerank = {"recipes": [], "questions": []} if rerank is None else rerank
+        # The stand-in recipes by name: the object of each row of `rerank.json`.
+        self.rerank_recipes = {row["name"]: dict(row) for row in rerank["recipes"]}
+        self._rerank_scores = {entry["question"]: entry["scores"] for entry in rerank["questions"]}
         self._texts = {entry["text"]: entry for entry in embedding["texts"]}
         self._questions = {entry["question"]: entry for entry in generation["questions"]}
         self._generation_model = generation["model"]
@@ -156,6 +184,10 @@ class StandIns:
     def generator(self, service_tier: str) -> _Generator:
         """The stand-in generator, which reports the service tier of the config."""
         return _Generator(self._generation_model, self._questions, service_tier)
+
+    def reranker(self) -> _Reranker:
+        """The stand-in reranker of the directory."""
+        return _Reranker(self._rerank_scores)
 
 
 def _is_whole(value: object) -> bool:
@@ -242,8 +274,28 @@ def _check_generation(file: Path, document: dict) -> None:
                 raise StandInError(f"{where} has no {field} that is a whole number of 0 or more")
 
 
+def _check_rerank(file: Path, document: dict) -> None:
+    for number, entry in enumerate(_entries(file, document, "recipes", "name"), start=1):
+        where = f"{file.as_posix()}: entry {number} of recipes"
+        if not _is_whole(entry.get("candidates")) or entry["candidates"] < 1:
+            raise StandInError(f"{where} has no candidates that are a whole number of 1 or more")
+        if set(entry) != {"name", "candidates"}:
+            raise StandInError(f"{where} has fields other than name and candidates")
+    for number, entry in enumerate(_entries(file, document, "questions", "question"), start=1):
+        scores = entry.get("scores")
+        if not (
+            isinstance(scores, dict)
+            and all(isinstance(key, str) and _is_number(value) for key, value in scores.items())
+        ):
+            raise StandInError(
+                f"{file.as_posix()}: entry {number} of questions has no scores that are an "
+                "object of numbers"
+            )
+
+
 def read(directory: Path | str) -> StandIns:
-    """Read both files of a stand-in directory. Raises `StandInError`."""
+    """Read the files of a stand-in directory: both files of the providers, and the file of
+    the stand-in reranker when the directory holds one. Raises `StandInError`."""
     directory = Path(directory)
     if not directory.is_dir():
         raise StandInError(
@@ -253,4 +305,8 @@ def read(directory: Path | str) -> StandIns:
     _check_embedding(directory / EMBEDDING_FILE, embedding)
     generation = _read_object(directory / GENERATION_FILE)
     _check_generation(directory / GENERATION_FILE, generation)
-    return StandIns(embedding, generation)
+    rerank = None
+    if (directory / RERANK_FILE).exists():
+        rerank = _read_object(directory / RERANK_FILE)
+        _check_rerank(directory / RERANK_FILE, rerank)
+    return StandIns(embedding, generation, rerank)

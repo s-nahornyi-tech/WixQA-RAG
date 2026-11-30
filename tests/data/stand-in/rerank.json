@@ -1,0 +1,36 @@
+{
+  "recipes": [
+    {
+      "name": "stand-in-rerank-n6",
+      "candidates": 6
+    },
+    {
+      "name": "stand-in-rerank-n2",
+      "candidates": 2
+    }
+  ],
+  "questions": [
+    {
+      "question": "How do I connect a domain that I already own to my site?",
+      "scores": {
+        "hx-001": 3,
+        "hx-002": 6,
+        "hx-003": 5,
+        "hx-004": 4,
+        "hx-005": 2,
+        "hx-006": 1
+      }
+    },
+    {
+      "question": "How do I create a mailbox that uses my own domain name?",
+      "scores": {
+        "hx-001": 5,
+        "hx-002": 6,
+        "hx-003": 4,
+        "hx-004": 3,
+        "hx-005": 2,
+        "hx-006": 1
+      }
+    }
+  ]
+}
