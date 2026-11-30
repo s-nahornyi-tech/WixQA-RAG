@@ -4,7 +4,7 @@
 
 **Created**: 2026-11-30
 
-**Status**: Draft
+**Status**: Approved by the owner on 2026-11-30
 
 **Input**: User description: "The fourth retrieval experiment of the owner's plan of 2026-11-30 (row 5a of "Spec order" in PROJECT.md): a reranker over a wider set of candidates. The dense search returns N candidates (for example 50), a reranker scores each pair of the question and a passage, and the first k = 5 by that score go to generation, as in the baseline. Lay out the options for the reranker model for the owner, with cost per run, latency, reproducibility and what each adds to the project: (A) a local open cross-encoder from Hugging Face at a pinned revision, run on the CPU of the GitHub runner; (B) the generation model `gpt-6-luna` used as a reranker; (C) a hosted rerank service such as Cohere. Put the choice to the owner as an open question, with a recommendation. The one parameter is one setting with the value of the baseline and a named recipe; changing any value of a recipe is a new name and a new experiment. Both lists are recorded and measured: the N candidates before reranking and the k passages after. Say how the reranker's time and, for B and C, its cost and calls enter the bound of a question, the call limit and the time limit of 60 seconds. Decision rule: the template's default, compared with the baseline run. Depends on spec 004 being merged first. The owner gave the go-ahead for the paid runs of the plan on 2026-11-30; a new key for option C would need the owner to add a secret."
 
@@ -15,6 +15,7 @@ The experiment document of this feature is [experiment.md](experiment.md): the h
 ### Session 2026-11-30
 
 - Q: Which reranker does the experiment use: (A) a local open cross-encoder on the CPU of the GitHub runner, (B) `gpt-6-luna` used as a reranker, or (C) a hosted rerank service? → A: A (owner's answer of 2026-11-30): the small free model on the GitHub runner, option A1 of `experiment.md`: `cross-encoder/ms-marco-MiniLM-L6-v2` at the revision `233902d25c440f23af6f7d6e94d2946bac0bee0a`, N = 50, k = 5, recipe `ce-minilm-l6-n50` (FR-003). What applied only to options B and C is removed; `experiment.md`, section 2, keeps one note of why they were set aside.
+- The owner approved this spec, with sections 1 to 6 of `experiment.md`, on 2026-11-30 (the text of commit `cc21a66`). The plan starts from that text.
 
 ## User Scenarios & Testing *(mandatory)*
 

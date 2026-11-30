@@ -1,0 +1,9 @@
+{
+  "runs": [
+    {
+      "name": "exp-rerank-n50",
+      "config": "exp-rerank-n50",
+      "baseline": true
+    }
+  ]
+}
