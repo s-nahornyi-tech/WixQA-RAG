@@ -30,7 +30,7 @@ The pipeline config of the experiment is `evals/configs/exp-hybrid.json`. It dif
 
 **The recipe `hybrid-rrf-v1`** (spec, FR-002):
 
-1. **Dense list:** dense search of spec 3 over every passage of the index, the *N* most similar passages, most similar first; equal similarities by article id, then passage number. *N* = not chosen yet. The owner chooses it from the result of the depth check (section 4), before the experiment run, and it is written here with the day of the choice and the identifier of that result (spec, FR-027). Once written, it is part of `hybrid-rrf-v1` and never changes under that name.
+1. **Dense list:** dense search of spec 3 over every passage of the index, the *N* most similar passages, most similar first; equal similarities by article id, then passage number. *N* = 50, chosen by the owner on 2026-11-30 from the depth check `20261130T090238Z-depth`. The owner chose it from the result of the depth check (section 4), before the experiment run, and it is written here with the day of the choice and the identifier of that result (spec, FR-027). Once written, it is part of `hybrid-rrf-v1` and never changes under that name.
 2. **Keyword list:** passage texts as the index stores them and the question as published, reduced to word stems by the built-in text-search configuration `english` (which removes English stop words); a passage is found when it holds at least one stem of the question; found passages ranked by the built-in frequency ranking, default weights, rank divided by one plus the logarithm of the passage's length; the *N* highest; equal ranks by article id, then passage number. A question without a stem has an empty keyword list.
 3. **Fusion:** each passage in either list scores Σ 1 ÷ (60 + its place), over the lists it is in, the first place being 1; exact fractions.
 4. **Order:** highest score first; equal scores by the better place in the dense list (a passage in the dense list before one that is not), then by the better place in the keyword list.
@@ -127,11 +127,26 @@ The decision is the owner's. The rule gives a verdict; the owner records the dec
 | Run | Identifier | Config | Status |
 |---|---|---|---|
 | Baseline | `20261129T223523Z-baseline` | `baseline-001` | Recorded; accepted by the owner on 2026-11-30 |
-| Depth check (diagnostic, not a run) | not made yet | none | Not made |
-| Experiment | not made yet | `exp-hybrid` | Not made; waits for the owner's choice of *N* |
+| Depth check (diagnostic, not a run) | `20261130T090238Z-depth` | none | Made on 2026-11-30 by workflow run 46386798759 on commit `bbfa23c`; exit code 0; 3,596 tokens, spent 0.00007192 US dollar; recorded in commit `98e5e50` |
+| Experiment | not made yet | `exp-hybrid` | Not made; *N* = 50 is recorded (section 2) |
 | Repeat of the baseline (spec 004) | as recorded in `specs/004-exp-more-passages/experiment.md` | `baseline-001` | Made by spec 004 |
 
-- Depth check: not made yet
+- Depth check: `20261130T090238Z-depth`
+
+The summary of the depth check, from `evals/diagnostics/20261130T090238Z-depth/summary.json`. These are diagnostics of lists that no run passed to generation, not results of this experiment and not retrieval metrics (section 4; constitution, Principle II). Each cell is the number of questions with every gold article in the fused first five, if each list held that many candidates; the last column is the same count for the first five of the dense list, which is the baseline's `all_found` on the generation list (section 3). No question was left out.
+
+| Questions | 20 candidates | 50 candidates | 100 candidates | Dense, first 5 |
+|---|---|---|---|---|
+| All (200) | 104 | 106 | 106 | 118 |
+| Single-article (159) | 94 | 97 | 97 | 105 |
+| Multi-article (41) | 10 | 9 | 9 | 13 |
+
+Every gold article in the dense list or in the keyword list, at the same three depths: 169, 189 and 196 of 200 questions. Gold articles without a stem (an article none of whose passages shares a stem with its question): 0 of 245, in each breakdown.
+
+The owner chose *N* = 50 on 2026-11-30 (section 2): 50 and 100 give the same counts, the best of the three, and 50 keeps the lists shorter. At each of the three values the fused first five hold every gold article for fewer questions than the dense first five, in each breakdown; so the experiment run is expected to lose more questions than it gains, and the run decides it.
+
+The choice of *N* was made on `golden-001`, the questions on which the rule of section 5 then decides: one value from three, on retrieval alone and before any answer was generated, which may favour the experiment on these questions (spec, FR-028).
+
 - Experiment run: not made yet
 - Compared with: `20261129T223523Z-baseline`
 
@@ -151,4 +166,4 @@ Not decided yet.
 
 ## Amendments
 
-None.
+- Amendment of 2026-11-30 (spec, FR-027), approved by the owner on 2026-11-30: section 2, the recipe, step 1, records *N* = 50, chosen by the owner on 2026-11-30 from the depth check `20261130T090238Z-depth`, in place of "not chosen yet"; section 6 names the depth check and its summary. The reason and the note of FR-028 are in section 6. Nothing else of sections 1 to 5 changes.
