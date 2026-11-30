@@ -29,7 +29,7 @@ Between step 10 and step 11 of spec 3's "The steps before a run", only when `--b
 | d | The question set of the run has the role golden | `the run is an experiment on the held-out set <V>; an experiment run is made on a golden set` | Always |
 | e | The baseline is on the same version of the question set, with the same fingerprint | `the baseline <ID> is on the question set <W>, the run is on <V>`; `the baseline <ID> is on another record of the question set <V>` | a holds and its config can be read |
 | f | The two configs differ in at least one parameter | `the config does not differ from the baseline <ID> in any parameter` | As e |
-| g | They differ in at most one parameter | `the config differs from the baseline <ID> in <k> parameters: <p1>, <p2>, …; an experiment run differs in exactly one` | As e |
+| g | They differ in at most one parameter *(Changed on 2026-11-30 by spec 008, `specs/008-exp-combination`, FR-003 and FR-004: when they differ in two or more and every changed parameter has exactly one measuring run in the registry, the run is a combination run and row g holds; otherwise this reason line is printed unchanged, followed by the lines of spec 008 about the measuring runs when at least one changed parameter has one.)* | `the config differs from the baseline <ID> in <k> parameters: <p1>, <p2>, …; an experiment run differs in exactly one` | As e |
 
 In f and g, the parameters are those of `config_differences(baseline config, run config)`, without `experiment` and, when e does not hold, without the leaves under `question_set`, as the check of spec 2 counts them. The parameters in g are listed in the order that function returns, which is sorted.
 
