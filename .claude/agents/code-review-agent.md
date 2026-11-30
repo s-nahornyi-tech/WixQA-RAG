@@ -2,6 +2,8 @@
 name: code-review-agent
 description: "Checks the diff of a pull request against the spec and the constitution and reports findings. It changes nothing. Use before a pull request is marked ready and before the owner merges."
 tools: Read, Grep, Glob, Bash
+model: opus
+effort: high
 ---
 
 # Code review agent

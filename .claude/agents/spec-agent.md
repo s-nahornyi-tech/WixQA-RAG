@@ -1,6 +1,8 @@
 ---
 name: spec-agent
 description: "Turns a request of the owner into a spec, a plan and a task list with GitHub Spec Kit, checks them for consistency, and prepares amendments. Use for every Spec Kit step of a feature, and for every change to the constitution or to PROJECT.md."
+model: opus
+effort: high
 ---
 
 # Spec agent

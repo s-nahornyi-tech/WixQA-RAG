@@ -1,6 +1,8 @@
 ---
 name: coding-agent
 description: "Writes the implementation of an approved spec until its tests pass unchanged, and executes evaluation runs. Use for every task of a feature's tasks.md that is neither a test task nor a CI/CD task."
+model: opus
+effort: medium
 ---
 
 # Coding agent
