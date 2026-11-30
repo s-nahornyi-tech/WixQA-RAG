@@ -56,6 +56,7 @@ from _combination_helpers import (
     as_made,
     change_run,
     change_summary,
+    copy_with_a_combination_entry,
     read_run,
     with_leaf,
 )
@@ -356,6 +357,49 @@ def test_measuring_runs_gives_the_sorted_identifiers_of_each_parameter(pool, tmp
         "generation.max_output_tokens": [],
         "reranking.enabled": [pool.id("rerank")],
         "retrieval.top_k": sorted([pool.id("k4"), pool.id("k4b")]),
+    }
+
+
+def test_a_copy_of_a_measuring_run_with_a_combination_entry_is_not_a_measuring_run(pool, tmp_path):
+    """FR-003: a measuring run is "a run whose record passes its check"; FR-007: the check of a
+    run record examines difference 22 for a record whose `config` has the key `combination`.
+    A copy of `k4` with a combination entry beside its experiment entry passes steps 1 and 2
+    of data-model.md, "The measuring run", but its own check fails ("a combination run has an
+    experiment entry"), so step 3 excludes it: `retrieval.top_k` has the one measuring run
+    `k4`, and the run is a combination run, not refused with "more than one"."""
+    registry = pool.registry(tmp_path / "runs", "base", "k4", "tokens")
+    base, k4 = pool.id("base"), pool.id("k4")
+    copy = copy_with_a_combination_entry(
+        registry,
+        k4,
+        {
+            "baseline": base,
+            "changes": [
+                change(pool, "tokens", "generation.max_output_tokens", 300, 200),
+                change(pool, "k4", "retrieval.top_k", 3, 4),
+            ],
+        },
+    )
+    examination = runs().examine(copy, registry, pool.sets)
+    assert "a combination run has an experiment entry" in examination.differences, (
+        f"the copy {copy} fails its own check by difference 22; the check reports "
+        f"{list(examination.differences)}"
+    )
+    config = made_config(pool, {**TOP_K_4, **TOKENS_200})
+
+    assert measuring(pool, base, registry, config, ["retrieval.top_k"]) == {
+        "retrieval.top_k": [k4]
+    }, f"{copy} does not pass its check and is not a measuring run; only {k4} is"
+    experiment, combination, reasons = against(pool, config, base, registry)
+    assert experiment is None and reasons == [], (
+        f"one measuring run of each changed parameter: no refusal; got {reasons}"
+    )
+    assert combination == {
+        "baseline": base,
+        "changes": [
+            change(pool, "tokens", "generation.max_output_tokens", 300, 200),
+            change(pool, "k4", "retrieval.top_k", 3, 4),
+        ],
     }
 
 

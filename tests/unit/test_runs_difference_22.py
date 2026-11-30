@@ -46,7 +46,14 @@ import json
 from pathlib import Path
 
 import pytest
-from _combination_helpers import Pool, as_made, change_run, change_summary, read_run
+from _combination_helpers import (
+    Pool,
+    as_made,
+    change_run,
+    change_summary,
+    copy_with_a_combination_entry,
+    read_run,
+)
 
 NO_SUCH_RUN = "20261101T100000Z-no-such-run"
 
@@ -485,6 +492,26 @@ def test_a_measuring_run_that_does_not_pass_its_check_is_reported(registry):
     including(
         registry.differences(),
         f"the experiment run {k4} of retrieval.top_k does not pass its check",
+    )
+
+
+def test_a_measuring_run_whose_combination_entry_fails_its_check_is_reported(registry):
+    """FR-007: "each named measuring run ... passes its check"; the check of a record whose
+    `config` has the key `combination` examines difference 22 (data-model.md, "The check of a
+    run record: difference 22"). A copy of `k4` with a combination entry beside its experiment
+    entry measured `retrieval.top_k` from 3 to 4 on the baseline, yet fails its own check;
+    named as the measuring run of `retrieval.top_k`, it is reported as not passing it."""
+    copy = copy_with_a_combination_entry(
+        registry.directory,
+        registry.id("k4"),
+        read_run(registry.directory, registry.comb)["config"]["combination"],
+    )
+    own = runs().examine(copy, registry.directory, registry.pool.sets)
+    including(list(own.differences), "a combination run has an experiment entry")
+    measured_by(registry, copy)
+    including(
+        registry.differences(),
+        f"the experiment run {copy} of retrieval.top_k does not pass its check",
     )
 
 

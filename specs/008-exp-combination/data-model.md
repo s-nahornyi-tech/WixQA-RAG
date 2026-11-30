@@ -60,7 +60,7 @@ For a changed parameter *p* of a run naming the baseline *B*, a run *M* of the r
 
 1. *M* is not *B*;
 2. `run.json` of *M* can be read, and its `config.experiment` is an object with `baseline` = *B*, `parameter` = *p*, `baseline_value` the same JSON value as the leaf *p* of *B*'s config (`null` when absent there), and `value` the same JSON value as the leaf *p* of the config of the run being made (`null` when absent);
-3. the record of *M* passes its whole check as an experiment run (differences 1 to 21), and is complete.
+3. the record of *M* passes its whole check (every difference, 22 included, as FR-003 and FR-007 require), and is complete. A run is never examined again inside its own check, so two records that name each other cannot make the check loop (amended after the code review of d3cc37b).
 
 Steps 1 and 2 read `run.json` only; step 3 is made only for the runs that pass them. A run that fails any step is neither counted nor named. `runs.measuring_runs` gives, for the changed parameters it is asked about, a mapping from each dotted path to the sorted identifiers of its measuring runs, empty when it has none (contracts/records.md).
 

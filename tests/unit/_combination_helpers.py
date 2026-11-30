@@ -205,6 +205,17 @@ def copy_run(registry: Path, source: str, run: str) -> str:
     return run
 
 
+def copy_with_a_combination_entry(registry: Path, source: str, entry: dict) -> str:
+    """A copy of the experiment run `source` of the registry, under the identifier of `source`
+    with `-comb` added to its name, whose `config` has the key `combination` with `entry`
+    beside its experiment entry. Its own check fails by difference 22 ("a combination run has
+    an experiment entry", data-model.md, "The check of a run record: difference 22"), while
+    every one of differences 1 to 21 still holds for it as for `source`."""
+    run = copy_run(registry, source, f"{source}-comb")
+    change_run(registry, run, lambda document: document["config"].update(combination=entry))
+    return run
+
+
 def with_leaf(config: dict, path: str, value) -> dict:
     """A deep copy of a config with one leaf set."""
     result = json.loads(json.dumps(config))

@@ -53,7 +53,7 @@ with one `changed parameter:` line per parameter in the order of their dotted pa
 
 1. are not the baseline itself;
 2. have a `run.json` that can be read, whose `config.experiment` is an object with `baseline` equal to the baseline, `parameter` equal to the parameter, `baseline_value` the same JSON value as that leaf of the baseline's config (absent counts as `null`, as spec 004 records it), and `value` the same JSON value as that leaf of the config of the run being made;
-3. then pass the whole check of a run record, with its own experiment check (differences 1 to 21), and are complete.
+3. then pass the whole check of a run record, with every difference, 22 included (FR-003, FR-007), and are complete; a run is not examined again inside its own check.
 
 The first two tests read `run.json` only; the full check is made only for the runs that pass them. A run that fails test 3 is neither counted nor named (spec, edge cases). The identifiers of the runs found for one parameter are sorted. `runs.measuring_runs` returns them as a `dict` keyed by the dotted path, the keys in the order of the parameters asked for (contracts/records.md): step 10a and the reason lines look a parameter up by its path, and the order of the keys keeps the order of the lines. A list in the order of the parameters was considered; it ties every reader to the position of a path in the list it passed. "The same JSON value" is the comparison that the check already uses (`runs._same`: `true` is not `1`, `1` is not `1.0`).
 
