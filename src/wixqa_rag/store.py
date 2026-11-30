@@ -226,3 +226,18 @@ def longest_passage_bytes(connection: psycopg.Connection, index: str) -> int:
         )
     ).fetchone()
     return int(row[0])
+
+
+def longest_passages(connection: psycopg.Connection, index: str, n: int) -> list[str]:
+    """The `n` passage texts of an index with the most UTF-8 bytes, most bytes first;
+    passages of equal size by article id and then by passage number (specs/007-exp-reranker,
+    contracts/records.md, "Python names"). Fewer when the index holds fewer passages."""
+    rows = connection.execute(
+        sql.SQL(
+            "SELECT text FROM {}"
+            " ORDER BY octet_length(convert_to(text, 'UTF8')) DESC, article_id, passage_no"
+            " LIMIT %s"
+        ).format(sql.Identifier(schema_name(index), "passages")),
+        (n,),
+    ).fetchall()
+    return [row[0] for row in rows]

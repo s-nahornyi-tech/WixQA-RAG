@@ -10,6 +10,10 @@ that it awaits for the time limit, and compares the budget before each. The reco
 written next to the runs directory, checked there with the run check of spec 2, and moved
 into the registry only when it passes.
 
+A config that names a reranking recipe (specs/007-exp-reranker) adds step 4b, the recipe,
+after step 4 and the stand-in directory, and step 10b, the reranker made ready, after step 10a;
+a config without one passes both without a line or a check.
+
 `command` is the only function of this feature that writes a file, and it writes new files
 only. It reaches the store through `store.connect`, `store.state_of`, `store.search`,
 `store.longest_passage_bytes` and the audit gate, and through nothing else.
@@ -37,6 +41,7 @@ from wixqa_rag import (
     pipelineconfig,
     providers,
     questionsets,
+    reranking,
     runs,
     settings,
     standin,
@@ -110,7 +115,7 @@ def _bytes(text: str) -> int:
     return len(text.encode("utf-8"))
 
 
-def _question_texts(directory: Path, manifest: dataset.Manifest) -> dict[str, str]:
+def question_texts(directory: Path, manifest: dataset.Manifest) -> dict[str, str]:
     """The text of every question of the question parts of a data directory, as published,
     under its question identifier."""
     texts = {}
@@ -142,6 +147,15 @@ def _not_asked(question: str) -> dict:
         "reason": None,
         "generation_usage": None,
     }
+
+
+def _not_asked_with(question: str, config) -> dict:
+    """The entry of a question that was not asked, with `reranked` for a run with a recipe
+    (specs/007-exp-reranker, data-model.md, "An entry of `results.jsonl`")."""
+    entry = _not_asked(question)
+    if config.reranking is not None:
+        entry["reranked"] = None
+    return entry
 
 
 def _with_cost(entry: dict, prices: list[dict]) -> dict:
@@ -185,6 +199,53 @@ def _ask(question_id: str, question: str, of_the_run: pipeline.Settings):
     raise error
 
 
+def examined_data(name: str, question_set: str, data_dir: Path | None, sets_dir: Path | None):
+    """Step 8 of the steps before a run: the data directory passes the dataset check, and the
+    question set its check. Returns the data directory, its manifest and the question set, or,
+    when a check does not hold, prints the differences, the reason and the verdict line of the
+    command `name` and returns its exit code. `rerank check` uses it too."""
+
+    def stop(reason: str) -> int:
+        cli.reason(reason)
+        return cli.verdict(name, "not carried out")
+
+    try:
+        if data_dir is None:
+            pinned = dataset.read_pinned()
+            directory = settings.data_dir_of_revision(pinned.revision)
+            examination = dataset.examine(directory, pinned)
+        else:
+            directory = Path(data_dir)
+            examination = dataset.examine(directory)
+    except dataset.DatasetError:
+        place = Path(data_dir).as_posix() if data_dir is not None else "the pinned dataset"
+        return stop(f"the dataset check failed for {place}")
+    if examination.differences:
+        for text in examination.differences:
+            cli.difference(text)
+        return stop(f"the dataset check failed for {directory.as_posix()}")
+    manifest = examination.manifest
+    sets = settings.SETS_DIR if sets_dir is None else Path(sets_dir)
+    check_failed = f"the check of question set {question_set} failed"
+    try:
+        checked = questionsets.examine_with_complemented(question_set, directory, sets)
+    except questionsets.SetNotFound as error:
+        return stop(error.reason)
+    except questionsets.SetError as error:
+        cli.difference(str(error))
+        return stop(check_failed)
+    except questionsets.ComplementedSetFailed as error:
+        for text in error.differences:
+            cli.difference(text)
+        cli.difference(str(error))
+        return stop(check_failed)
+    if checked.differences:
+        for text in checked.differences:
+            cli.difference(text)
+        return stop(check_failed)
+    return directory, manifest, checked.question_set
+
+
 def _write_json(file: Path, document: dict) -> None:
     file.write_text(json.dumps(document, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
 
@@ -199,11 +260,14 @@ def command(
     sets_dir: Path | None = None,
     runs_dir: Path | None = None,
     baseline: str | None = None,
+    models_dir: Path | None = None,
 ) -> int:
     """The command `run make`: prints the lines and the verdict and returns the exit code 0,
     2 or 3. `budget_usd` is the budget as it was typed, or None for the default. `baseline`
     is the identifier given with `--baseline`, or None for a run that names no baseline
-    (specs/004-exp-more-passages, contracts/records.md, "Python names")."""
+    (specs/004-exp-more-passages, contracts/records.md, "Python names"). `models_dir` is the
+    directory given with `--models-dir`, or None for `data/models`; it is read only for a
+    recipe that is not a stand-in (specs/007-exp-reranker, contracts/cli.md)."""
     # The start time, and with it the run identifier, is taken once, before step 1.
     started = datetime.now(UTC).replace(microsecond=0)
     config_file = Path(config_file)
@@ -270,6 +334,31 @@ def command(
         embedder = stand_ins.question_embedder
         generator = stand_ins.generator(config.service_tier)
 
+    # Step 4b: the recipe that `reranking.enabled` names is known and sound, and it has at
+    # least k candidates (specs/007-exp-reranker, data-model.md, "The steps before a run").
+    recipe = None
+    if config.reranking is not None:
+        try:
+            recipe = reranking.read_recipe(
+                config.reranking,
+                reranking.RERANKERS_DIR,
+                None if stand_in is None else stand_ins,
+            )
+        except reranking.UnknownRecipe:
+            return _stop(
+                f"the config {config_file.as_posix()} has a reranking.enabled that names no "
+                f"reranking recipe: {config.reranking}",
+                "refused",
+            )
+        except reranking.NotSound as error:
+            return _stop(error.reason, "refused")
+        if config.top_k > recipe.candidates:
+            return _stop(
+                f"the config {config_file.as_posix()} has a reranking.enabled whose recipe "
+                f"{recipe.name} has {recipe.candidates} candidates, fewer than k = {config.top_k}",
+                "refused",
+            )
+
     # Step 5: the settings are present. No value of a setting is printed or recorded.
     needed = ["DATABASE_URL"] if stand_in is not None else ["DATABASE_URL", "OPENAI_API_KEY"]
     missing = [setting for setting in needed if not os.environ.get(setting, "")]
@@ -292,41 +381,11 @@ def command(
         return _stop(f"run {run_id} exists in {registry.as_posix()}", "refused")
 
     # Step 8: the data directory passes the dataset check, and the question set its check.
-    try:
-        if data_dir is None:
-            pinned = dataset.read_pinned()
-            directory = settings.data_dir_of_revision(pinned.revision)
-            examination = dataset.examine(directory, pinned)
-        else:
-            directory = Path(data_dir)
-            examination = dataset.examine(directory)
-    except dataset.DatasetError:
-        place = Path(data_dir).as_posix() if data_dir is not None else "the pinned dataset"
-        return _stop(f"the dataset check failed for {place}", "not carried out")
-    if examination.differences:
-        for text in examination.differences:
-            cli.difference(text)
-        return _stop(f"the dataset check failed for {directory.as_posix()}", "not carried out")
-    manifest = examination.manifest
+    examined = examined_data(NAME, question_set, data_dir, sets_dir)
+    if isinstance(examined, int):
+        return examined
+    directory, manifest, the_set = examined
     sets = settings.SETS_DIR if sets_dir is None else Path(sets_dir)
-    check_failed = f"the check of question set {question_set} failed"
-    try:
-        checked = questionsets.examine_with_complemented(question_set, directory, sets)
-    except questionsets.SetNotFound as error:
-        return _stop(error.reason, "not carried out")
-    except questionsets.SetError as error:
-        cli.difference(str(error))
-        return _stop(check_failed, "not carried out")
-    except questionsets.ComplementedSetFailed as error:
-        for text in error.differences:
-            cli.difference(text)
-        cli.difference(str(error))
-        return _stop(check_failed, "not carried out")
-    if checked.differences:
-        for text in checked.differences:
-            cli.difference(text)
-        return _stop(check_failed, "not carried out")
-    the_set = checked.question_set
     cli.result("question set", f"{the_set.version} ({the_set.role})")
     if the_set.role == "held-out":
         cli.result("held-out set", "its questions are not used to choose a setting")
@@ -410,11 +469,26 @@ def command(
             )
             recorded_config["experiment"] = experiment
 
+        # Step 10b: the reranker of the recipe is ready (specs/007-exp-reranker).
+        reranker, runtime = None, None
+        if recipe is not None:
+            try:
+                reranker = reranking.ready(recipe, models_dir)
+            except reranking.NotReady as error:
+                return _stop(error.reason, "not carried out")
+            if not recipe.stand_in:
+                runtime = reranking.installed_versions()
+            cli.result(
+                "reranking",
+                f"{recipe.name}, {recipe.candidates} candidates, first {config.top_k} to "
+                "generation",
+            )
+
         # The bounds, from the config, the index, the corpus file and the question set.
         prices = {price["model"]: price for price in config.prices}
         corpus = next(part for part in manifest.parts if part.role == "corpus")
         urls = {row["id"]: row["url"] for row in _rows(directory / corpus.path)}
-        texts = _question_texts(directory, manifest)
+        texts = question_texts(directory, manifest)
         asked = [(question, texts[question]) for question, _ in the_set.questions]
         longest_question = max((_bytes(text) for _, text in asked), default=0)
         longest_url = max((_bytes(url) for url in urls.values()), default=0)
@@ -468,6 +542,7 @@ def command(
             search=search,
             sleep=time.sleep,
             clock=time.monotonic,
+            reranker=reranker,
         )
         budget_of_the_run = Budget(budget, question_bound, config.prices)
         entries: list[dict] = []
@@ -476,7 +551,7 @@ def command(
             if stopped_before is None and not budget_of_the_run.covers_a_question():
                 stopped_before = question
             if stopped_before is not None:
-                entries.append(_not_asked(question))
+                entries.append(_not_asked_with(question, config))
             else:
                 entry, calls, failure = _ask(question, text, of_the_run)
                 for call in calls:
@@ -509,6 +584,12 @@ def command(
         "uncommitted_changes": uncommitted_changes,
         "pipeline_config": config.name,
         "stand_ins": stand_in is not None,
+        # Only for a config with a recipe (specs/007-exp-reranker, contracts/records.md).
+        **(
+            {}
+            if recipe is None
+            else {"reranking_recipe": recipe.record, "reranking_runtime": runtime}
+        ),
         "budget_usd": float(budget),
         "spent_usd": float(budget_of_the_run.spent),
         "bound_of_a_question_usd": float(question_bound),

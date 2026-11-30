@@ -954,6 +954,79 @@ def _differences_of_an_experiment(
     return found
 
 
+def _differences_of_reranking(run_document: dict, config: dict, entries: list[dict]) -> list[str]:
+    """Difference 21 of a run whose `config.reranking.enabled` is a text: the recipe is
+    recorded under that name, no retrieved list holds more than its candidates, and the
+    generation list of every entry is the first k of the order restored from the recorded
+    scores, which `reranked` names with their scores and positions (specs/007-exp-reranker,
+    data-model.md, "The check of a run record: difference 21"; FR-009)."""
+    name = config["reranking"]["enabled"]
+    found = []
+    recipe = run_document.get("reranking_recipe")
+    candidates = None
+    if not isinstance(recipe, dict):
+        found.append(f"{RUN_FILE} lacks the field reranking_recipe of the recipe {name}")
+    elif recipe.get("name") != name:
+        found.append(
+            f"{RUN_FILE}: the name of reranking_recipe {_show(recipe.get('name'))} is not "
+            f"config.reranking.enabled {name}"
+        )
+    elif _is_whole(recipe.get("candidates")):
+        candidates = recipe["candidates"]
+    retrieval = config.get("retrieval")
+    top_k = retrieval.get("top_k") if isinstance(retrieval, dict) else None
+    if not _is_whole(top_k):
+        top_k = None
+
+    for entry in entries:
+        question = entry.get("question_id")
+        if not isinstance(question, str):
+            continue
+        listed = entry.get("retrieved_list")
+        if candidates is not None and isinstance(listed, list) and len(listed) > candidates:
+            found.append(
+                f"{question}: the retrieved list has {len(listed)} items, more than the "
+                f"{candidates} candidates of the recipe {name}"
+            )
+        if entry.get("generation_list") is None:
+            continue
+        retrieved = entry.get("retrieved")
+        if not isinstance(retrieved, list) or not all(
+            isinstance(item, dict) and _is_number(item.get("score")) for item in retrieved
+        ):
+            found.append(f"{question}: an item of retrieved has no score from the reranker")
+            continue
+        if not isinstance(entry.get("reranked"), list):
+            found.append(f"{question}: the entry has a generation list and no reranked")
+            continue
+        if top_k is None:
+            continue
+        scores = [item["score"] for item in retrieved]
+        first = sorted(range(len(scores)), key=lambda position: (-scores[position], position))
+        first = first[:top_k]
+        if entry["generation_list"] != [
+            retrieved[position].get("article_id") for position in first
+        ]:
+            found.append(
+                f"{question}: the generation list is not the first {top_k} of its reranked order"
+            )
+        expected = [
+            {
+                "article_id": retrieved[position].get("article_id"),
+                "passage_no": retrieved[position].get("passage_no"),
+                "score": scores[position],
+                "retrieved_position": position + 1,
+            }
+            for position in first
+        ]
+        if entry["reranked"] != expected:
+            found.append(
+                f"{question}: reranked does not name the first {top_k} candidates of its "
+                "reranked order with their scores and positions"
+            )
+    return found
+
+
 def _examine(
     name: str,
     runs: Path,
@@ -1092,6 +1165,15 @@ def _examine(
         )
         if "audit" in summary:
             differences.extend(_differences_of_the_audit(summary["audit"], config, question_set))
+
+    # Difference 21: a run with a reranking recipe.
+    if (
+        run_document is not None
+        and config is not None
+        and isinstance(config.get("reranking"), dict)
+        and isinstance(config["reranking"].get("enabled"), str)
+    ):
+        differences.extend(_differences_of_reranking(run_document, config, entries))
 
     # Differences 13 to 16 and 20: an experiment run.
     if with_experiment and config is not None and isinstance(config.get("experiment"), dict):
