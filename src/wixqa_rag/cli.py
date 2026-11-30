@@ -17,7 +17,7 @@ import traceback
 from collections.abc import Callable, Sequence
 from pathlib import Path
 
-from wixqa_rag import settings, splitting
+from wixqa_rag import settings
 
 # The exit code of each verdict (contracts/cli.md, "Exit codes" and "Verdict lines"). Code 1
 # means only that a check or an audit ran to the end and found a difference. Code 3 is that
@@ -137,14 +137,10 @@ def _index_build(arguments: argparse.Namespace) -> int:
     from wixqa_rag import embedding, index
 
     if arguments.stand_in is not None:
-        return index.build_with_stand_ins(
-            arguments.index, arguments.data_dir, arguments.stand_in, rule=arguments.splitting
-        )
+        return index.build_with_stand_ins(arguments.index, arguments.data_dir, arguments.stand_in)
 
     # The embedder makes its client, and reads the provider key, at its first request.
-    return index.build(
-        arguments.index, arguments.data_dir, embedding.Embedder(), rule=arguments.splitting
-    )
+    return index.build(arguments.index, arguments.data_dir, embedding.Embedder())
 
 
 def _index_audit(arguments: argparse.Namespace) -> int:
@@ -336,14 +332,6 @@ def build_parser() -> argparse.ArgumentParser:
         type=Path,
         metavar="STAND_IN_DIR",
         help="a stand-in directory in place of the embedding provider; needs --data-dir",
-    )
-    build.add_argument(
-        "--splitting",
-        choices=tuple(splitting.RULES),
-        default=splitting.RULE,
-        metavar="RULE",
-        help=f"the splitting rule, one of {', '.join(splitting.RULES)}; without it, "
-        f"{splitting.RULE}",
     )
     audit = _add_command(
         index,

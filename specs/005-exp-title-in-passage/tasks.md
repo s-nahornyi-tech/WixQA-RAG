@@ -113,10 +113,10 @@ Rules learned from specs 3 and 004:
 
 ### Implementation for User Story 1
 
-- [x] T018 [US1] Implement `split_with_title` and `RULES` in `src/wixqa_rag/splitting.py` (research.md, section 1; data-model.md, "The splitting rule"; contracts/cli.md, "Python names"); `split`, `RULE` and `MAX_CHARS` unchanged
-- [x] T019 [US1] Take the rule as the keyword `rule` of `index.build` and `index.build_with_stand_ins` in `src/wixqa_rag/index.py`: the passages come from `splitting.RULES[rule]`; the record's `splitting` and the line `splitting rule:` name the rule; the comparison of settings is unchanged (depends on T018)
-- [x] T020 [US1] Add `--splitting RULE` to `index build` in `src/wixqa_rag/cli.py`, with the choices of `splitting.RULES` and the default `line-pack-v1`, passed to both build functions; an unknown value is a wrong argument (contracts/cli.md; depends on T019)
-- [x] T021 [US1] Run the tests of User Story 1 and every test of specs 1 to 004 of the workspace tier, and confirm that each passes with no acceptance test changed; confirm the same in `checks` and report its identifier (SC-003)
+- [ ] T018 [US1] Implement `split_with_title` and `RULES` in `src/wixqa_rag/splitting.py` (research.md, section 1; data-model.md, "The splitting rule"; contracts/cli.md, "Python names"); `split`, `RULE` and `MAX_CHARS` unchanged
+- [ ] T019 [US1] Take the rule as the keyword `rule` of `index.build` and `index.build_with_stand_ins` in `src/wixqa_rag/index.py`: the passages come from `splitting.RULES[rule]`; the record's `splitting` and the line `splitting rule:` name the rule; the comparison of settings is unchanged (depends on T018)
+- [ ] T020 [US1] Add `--splitting RULE` to `index build` in `src/wixqa_rag/cli.py`, with the choices of `splitting.RULES` and the default `line-pack-v1`, passed to both build functions; an unknown value is a wrong argument (contracts/cli.md; depends on T019)
+- [ ] T021 [US1] Run the tests of User Story 1 and every test of specs 1 to 004 of the workspace tier, and confirm that each passes with no acceptance test changed; confirm the same in `checks` and report its identifier (SC-003)
 
 **Checkpoint (green)**: User Story 1 is done; a build without `--splitting` is unchanged
 
@@ -142,7 +142,7 @@ Rules learned from specs 3 and 004:
 
 ### Implementation for User Story 3
 
-- [x] T026 [US3] Create `evals/configs/exp-title.json`: the bytes of `evals/configs/baseline-001.json` with `"name": "exp-title"` and `"index": "wixqa-002"` (contracts/records.md); `diff` of the two files shows two lines. Confirm that `specs/005-exp-title-in-passage/runs.json` has the one entry of contracts/records.md
+- [ ] T026 [US3] Create `evals/configs/exp-title.json`: the bytes of `evals/configs/baseline-001.json` with `"name": "exp-title"` and `"index": "wixqa-002"` (contracts/records.md); `diff` of the two files shows two lines. Confirm that `specs/005-exp-title-in-passage/runs.json` has the one entry of contracts/records.md
 - [ ] T027 [US3] Run T023 and confirm that it passes, and that `python -m wixqa_rag run make --config evals/configs/exp-title.json --set golden-001 --name exp-title --baseline 20261129T223523Z-baseline` without `OPENAI_API_KEY` ends as `run make: not carried out` with the reason that names the key, writing nothing; AC-009 stays red until T039
 
 ---
@@ -163,8 +163,8 @@ Rules learned from specs 3 and 004:
 
 ### Texts
 
-- [x] T029 [P] Update `README.md`: `index build --splitting` among the commands; the status line true to that day (the rule exists; `wixqa-002` and the run are not made)
-- [x] T030 [P] Update `evals/README.md`: `exp-title.json` in the row for `configs/`; in the row for `indexes/`, that an index's build record names its splitting rule and that `wixqa-002` is planned
+- [ ] T029 [P] Update `README.md`: `index build --splitting` among the commands; the status line true to that day (the rule exists; `wixqa-002` and the run are not made)
+- [ ] T030 [P] Update `evals/README.md`: `exp-title.json` in the row for `configs/`; in the row for `indexes/`, that an index's build record names its splitting rule and that `wixqa-002` is planned
 - [ ] T031 [P] (spec agent) Add one note under `index build` in `specs/001-corpus-and-audit/contracts/cli.md` that points to `specs/005-exp-title-in-passage/contracts/cli.md` for the option `--splitting`; no rule of spec 1 changes
 - [ ] T032 Run part A of `specs/005-exp-title-in-passage/quickstart.md` in a workspace with a PostgreSQL, step by step; correct in quickstart.md what does not match the commands as built, and replace its sentence on what has run with the identifier of the `checks` run of T021
 

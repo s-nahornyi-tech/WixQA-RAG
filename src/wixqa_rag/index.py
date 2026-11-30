@@ -118,11 +118,10 @@ def _stop(reason: str, outcome: str) -> int:
     return cli.verdict(NAME, outcome)
 
 
-def build(index: str, data_dir: Path | None, embedder, rule: str = splitting.RULE) -> int:
+def build(index: str, data_dir: Path | None, embedder) -> int:
     """Build the index `index` from the corpus of a data directory; `data_dir` is None for
     the default data directory. `embedder` has the attributes and the method `embed` of
-    `embedding.Embedder`; `embed` is called only when passages have to be embedded. `rule`
-    names the splitting rule, a key of `splitting.RULES`.
+    `embedding.Embedder`; `embed` is called only when passages have to be embedded.
 
     Prints the lines of contracts/cli.md and returns the exit code.
     """
@@ -160,7 +159,7 @@ def build(index: str, data_dir: Path | None, embedder, rule: str = splitting.RUL
             "model_requested": embedder.model,
             "dimensions": embedder.dimensions,
         },
-        "splitting": {"rule": rule, "max_chars": splitting.MAX_CHARS},
+        "splitting": {"rule": splitting.RULE, "max_chars": splitting.MAX_CHARS},
     }
 
     # Step 3: the store.
@@ -214,7 +213,7 @@ def build(index: str, data_dir: Path | None, embedder, rule: str = splitting.RUL
         passages = []
         without_passages = []
         for article_id, contents in articles:
-            texts = splitting.RULES[rule](contents, splitting.MAX_CHARS)
+            texts = splitting.split(contents)
             if not texts:
                 without_passages.append(article_id)
             passages.extend((article_id, number, text) for number, text in enumerate(texts))
@@ -290,7 +289,7 @@ def build(index: str, data_dir: Path | None, embedder, rule: str = splitting.RUL
     cli.result("dataset", manifest.name)
     cli.result("revision", manifest.revision or "none")
     cli.result("embedding model", embedder.model)
-    cli.result("splitting rule", f"{rule} (max_chars={splitting.MAX_CHARS})")
+    cli.result("splitting rule", f"{splitting.RULE} (max_chars={splitting.MAX_CHARS})")
     cli.result("articles", len(articles))
     cli.result("passages", len(passages))
     cli.result("articles without passages", len(without_passages))
@@ -302,9 +301,7 @@ def build(index: str, data_dir: Path | None, embedder, rule: str = splitting.RUL
     return cli.verdict(NAME, "done")
 
 
-def build_with_stand_ins(
-    index: str, data_dir: Path | None, stand_in: Path, rule: str = splitting.RULE
-) -> int:
+def build_with_stand_ins(index: str, data_dir: Path | None, stand_in: Path) -> int:
     """The build of `index build --stand-in`: the passages are embedded by the stand-in that
     a directory prescribes, no provider key is read, and nothing is spent (spec 3, FR-025).
 
@@ -323,4 +320,4 @@ def build_with_stand_ins(
             f"the stand-in directory {Path(stand_in).as_posix()} cannot be read: {error}",
             "not carried out",
         )
-    return build(index, data_dir, stand_ins.index_embedder, rule=rule)
+    return build(index, data_dir, stand_ins.index_embedder)
