@@ -4,7 +4,7 @@
 
 **Created**: 2026-11-30
 
-**Status**: Planned
+**Status**: Decided by the owner on 2026-11-30
 
 Run 5 of the owner's plan of 2026-11-30 (`PROJECT.md`, "Decided"; row 5a of "Spec order"), asked for by the owner on 2026-11-30: one run that brings the four changes of experiments 1 to 4 together and is compared with the baseline run. Under the constitution (Principle VI) it is a *combination run*, not an experiment run: its config differs from the baseline in four parameters, each measured alone by a complete experiment run against the same baseline run on `golden-001`. Sections 1 to 6 are approved with the spec, before the run, and are not changed after it except by an amendment that the owner approves. Sections 7 and 8 are written after the run.
 
@@ -179,22 +179,102 @@ The decision is the owner's. The rule gives a verdict; the owner records the dec
 | Experiment, hybrid | `20261130T093313Z-exp-hybrid` | `exp-hybrid` | Recorded, complete, passes its check as an experiment run on the baseline run (`retrieval.method`, `null` -> `"hybrid-rrf-v1"`) |
 | Experiment, reranker | `20261130T080441Z-exp-rerank-n50` | `exp-rerank-n50` | Recorded, complete, passes its check as an experiment run on the baseline run (`reranking.enabled`, `false` -> `"ce-minilm-l6-n50"`) |
 | Repeat of the baseline | `20261130T003933Z-baseline-repeat` | `baseline-001` | Recorded; the measured difference between two runs of one config; not an experiment run |
-| Combination | not made yet | `exp-combination` | Not made |
+| Combination | `20261130T162118Z-exp-combination` | `exp-combination` | Recorded, complete (200 of 200 questions asked), passes its check as a combination run on `20261129T223523Z-baseline` (`combination: 4 parameters`); GitHub Actions workflow run 46460788168 on commit 5f0828c, recorded in commit fa8f7b7; spent 0.07516042 of its budget of 1.00 |
 
-The statuses of the recorded runs are those of the registry on `main` at commit `4103189`, whose check passes (6 runs, 0 failed).
+The statuses of the recorded runs are those of the registry on `main` at commit `4103189`, whose check passes (6 runs, 0 failed). On the branch with the record (head fa8f7b7) the check of the registry passes with the combination run among them (7 runs, 0 failed).
 
-- Combination run: not made yet
+- Combination run: `20261130T162118Z-exp-combination`
 - Compared with: `20261129T223523Z-baseline`
 
-Every attempt, also one that failed or stopped at its budget, is listed here with its identifier and its outcome.
+Every attempt, also one that failed or stopped at its budget, is listed here with its identifier and its outcome. The run was made in one attempt; no attempt failed or stopped at its budget. It was started by the label `run:exp-combination` on commit 5f0828c, after `checks` (workflow run 46457275193) and `acceptance:full` (workflow run 46458974643) had ended green on that commit. The job log of the run printed `model files: matched`, `audit outcome: passed`, `keyword side: hybrid-rrf-v1, 11656 passages, configuration english`, `combination: 4 parameters`, the four lines `changed parameter: index, "wixqa-001" -> "wixqa-002", measured by 20261130T085525Z-exp-title`, `changed parameter: reranking.enabled, false -> "ce-minilm-l6-n50", measured by 20261130T080441Z-exp-rerank-n50`, `changed parameter: retrieval.method, null -> "hybrid-rrf-v1", measured by 20261130T093313Z-exp-hybrid` and `changed parameter: retrieval.top_k, 5 -> 10, measured by 20261130T004700Z-exp-k10`, then `reranking: ce-minilm-l6-n50, 50 candidates, first 10 to generation`, `bound of a question: 0.00889776`, `spent_usd: 0.07516042`, `record check: passed` and `run make: done`, and the step ended with exit code 0. The recording job added exactly the three files of `evals/runs/20261130T162118Z-exp-combination/` in one commit. `run.json` names the pipeline config `exp-combination`, the commit 5f0828c, `uncommitted_changes` `false`, `config.experiment` `null` and `config.combination` with the baseline run and the four changes and measuring runs of section 2; it records no call at the bound of a question and none above it.
 
 ## 7. Result
 
-Not made yet. Written after the run, as the experiment template says, with: the comparison with the baseline run over all, single-article and multi-article questions; both runs side by side on both lists; the sign test; the verdict of section 5, stated to be about the four changes taken together; the comparison with the k = 10 run, for information only; and the measured difference between two runs of one config. Every number is copied from the records or from the output of a command named next to it.
+Every number below is copied from the output of these commands, typed on the branch with the record (head fa8f7b7): `python -m wixqa_rag run check` (`runs: 7`, `failed runs: 0`, `runs on held-out sets: 0`, `run check: passed`), `run check --run 20261130T162118Z-exp-combination` (`question set: golden-001 (golden)`, `questions: 200`, `baseline: 20261129T223523Z-baseline`, `combination: 4 parameters`, `run check: passed`, no line `incomplete run:`), `run compare --first 20261129T223523Z-baseline --second 20261130T162118Z-exp-combination`, `run compare --first 20261130T004700Z-exp-k10 --second 20261130T162118Z-exp-combination`, and `run report --run <id>` and `run report --run <id> --per-question` for the baseline run, the combination run and the k = 10 run. Numbers are written as `run report` prints them.
+
+`run compare` compares the generation lists only. What it does not print was counted from the records, exactly, by reading the `--per-question` output and `results.jsonl` of the runs: a question has `all_found` = 1 on a list when every gold article of the question is among the article ids of that list. The count of gold articles of each question is the same in all three runs, and the gained and lost on the generation list counted this way are the identifiers that `run compare` printed. Counted this way: gained and lost among the single-article and the multi-article questions, the comparison on the retrieved lists, the questions whose status differs, the answers cut off, the places among the candidates of the passages sent to generation, and the tokens.
+
+The section holds, in this order: 1. the measured difference between two runs of one config; 2. the result of the combination run against the baseline run; 3. the comparison with the k = 10 run, for information only.
+
+### 7.1 The measured difference between two runs of one config
+
+From spec 004, section 7.1: the repeat run `20261130T003933Z-baseline-repeat` is the config `baseline-001`, unchanged, on `golden-001`. `run compare --first 20261129T223523Z-baseline --second 20261130T003933Z-baseline-repeat`, typed again on this branch, prints `compared: 200`, `left out: 0`, `gained: 0`, `lost: 0` and `run compare: done`. Spec 004 records that the generation list, the retrieved list and the context of each question are equal in both runs, that 20 of the 200 questions changed status (9 from `answered` to `no_answer`, 11 the other way), that the cost of answering was 0.00025950 US dollar higher and the median latency 0.235 seconds higher. The rule of section 5 is not changed by it.
+
+### 7.2 The combination run against the baseline run
+
+**Comparison on the generation list**, the outcome the rule rests on (`python -m wixqa_rag run compare --first 20261129T223523Z-baseline --second 20261130T162118Z-exp-combination`):
+
+| | All questions | Single-article | Multi-article |
+|---|---|---|---|
+| Compared | 200 | 159 | 41 |
+| Left out | 0 | 0 | 0 |
+| Gained | 30: `wixqa_expertwritten-012`, `wixqa_expertwritten-028`, `wixqa_expertwritten-037`, `wixqa_expertwritten-038`, `wixqa_expertwritten-077`, `wixqa_expertwritten-117`, `wixqa_expertwritten-131`, `wixqa_expertwritten-132`, `wixqa_expertwritten-135`, `wixqa_expertwritten-163`, `wixqa_expertwritten-176`, `wixqa_expertwritten-183`, `wixqa_simulated-019`, `wixqa_simulated-028`, `wixqa_simulated-037`, `wixqa_simulated-045`, `wixqa_simulated-070`, `wixqa_simulated-075`, `wixqa_simulated-078`, `wixqa_simulated-086`, `wixqa_simulated-093`, `wixqa_simulated-095`, `wixqa_simulated-141`, `wixqa_simulated-145`, `wixqa_simulated-154`, `wixqa_simulated-163`, `wixqa_simulated-171`, `wixqa_simulated-174`, `wixqa_simulated-180`, `wixqa_simulated-184` | 25 | 5: `wixqa_expertwritten-012`, `wixqa_expertwritten-028`, `wixqa_simulated-019`, `wixqa_simulated-045`, `wixqa_simulated-154` |
+| Lost | 11: `wixqa_expertwritten-013`, `wixqa_expertwritten-026`, `wixqa_expertwritten-059`, `wixqa_expertwritten-078`, `wixqa_expertwritten-136`, `wixqa_expertwritten-191`, `wixqa_simulated-040`, `wixqa_simulated-053`, `wixqa_simulated-081`, `wixqa_simulated-104`, `wixqa_simulated-143` | 8 | 3: `wixqa_expertwritten-013`, `wixqa_expertwritten-059`, `wixqa_simulated-040` |
+
+**Comparison on the retrieved list** (counted from the records; not decided on). The baseline's retrieved list is its five passages, the combination run's the 50 candidates, the first 50 of the fused list:
+
+| | All questions | Single-article | Multi-article |
+|---|---|---|---|
+| Compared | 200 | 159 | 41 |
+| Gained | 63 | 44 | 19 |
+| Lost | 0 | 0 | 0 |
+
+So 63 of the 82 questions that the baseline missed have every gold article among the 50 candidates (44 single-article, 19 multi-article), and 19 do not. Every one of the 11 lost questions still has every gold article among its 50 candidates: the reranker placed one below the tenth place. Over all 200 questions, 44 have every gold article among the 50 candidates but not among the ten passages sent to generation.
+
+**Both runs side by side** (from `run report`; the column of the k = 10 run is information only and is not part of the rule):
+
+| Number | Baseline | Combination | k = 10 run `20261130T004700Z-exp-k10`, information only |
+|---|---|---|---|
+| `all_found` on the generation list, all / single / multi | 118 of 200 (0.5900) / 105 of 159 (0.6604) / 13 of 41 (0.3171) | 137 of 200 (0.6850) / 122 of 159 (0.7673) / 15 of 41 (0.3659) | 141 of 200 (0.7050) / 125 of 159 (0.7862) / 16 of 41 (0.3902) |
+| Mean `share_found` on the generation list, all / single / multi | 0.6317 / 0.6604 / 0.5203 | 0.7433 / 0.7673 / 0.6504 | 0.7525 / 0.7862 / 0.6220 |
+| `all_found` on the retrieved list, all / single / multi | 118 of 200 (0.5900) / 105 of 159 (0.6604) / 13 of 41 (0.3171) | 181 of 200 (0.9050) / 149 of 159 (0.9371) / 32 of 41 (0.7805) | 141 of 200 (0.7050) / 125 of 159 (0.7862) / 16 of 41 (0.3902) |
+| Mean `share_found` on the retrieved list, all / single / multi | 0.6317 / 0.6604 / 0.5203 | 0.9233 / 0.9371 / 0.8699 | 0.7525 / 0.7862 / 0.6220 |
+| Status counts, all questions | answered 167, no_answer 33, error 0, timeout 0, call_limit 0 | answered 173, no_answer 27, error 0, timeout 0, call_limit 0 | answered 178, no_answer 22, error 0, timeout 0, call_limit 0 |
+| Answers cut off | 0 | 0 | 0 |
+| Cost of answering, total and per question (US dollars) | 0.03684222; 0.00018421 | 0.07516042; 0.00037580 | 0.06530682; 0.00032653 |
+| What the run spent, of its budget (US dollars) | 0.03684222 of 1.00 | 0.07516042 of 1.00 | 0.06530682 of 1.00 |
+| Latency, median and 95th percentile (seconds) | 1.445; 2.047 | 4.066; 9.509 | 1.590; 2.262 |
+
+Among the single-article questions the status counts are answered 138, no_answer 21 in the baseline run and answered 138, no_answer 21 in the combination run; among the multi-article questions answered 29, no_answer 12 and answered 35, no_answer 6. The cost of answering is 0.02900122 (single-article) and 0.00784100 (multi-article) US dollar in the baseline run, 0.05908322 and 0.01607720 in the combination run. The latency, median and 95th percentile, is 1.421 and 2.100 seconds (single-article) and 1.486 and 1.990 (multi-article) in the baseline run, 3.940 and 10.356, and 4.269 and 8.180 in the combination run. No question ended as `error`, `timeout`, `call_limit` or `not_asked` in any of the three runs.
+
+**What the reranker did with the candidates** (counted from `reranked` in the record). Of the 2,000 passages sent to generation (10 for each of 200 questions), 1,066 were among the first ten of the fused list, 445 at places 11 to 20 and 489 at places 21 to 50. Every fused list held between 68 and 100 passages, so the passages after the 50th of each were neither scored nor passed on (section 2, step 4). The count of gold articles found on the generation list rose for 39 questions (25 single-article, 14 multi-article) and fell for 13 (8 single-article, 5 multi-article) against the baseline run.
+
+**Cost, tokens and latency.** The cost of answering is 2.04 times that of the baseline run (0.07516042 ÷ 0.03684222), 0.03831820 US dollar more, within the estimate of 0.065 to 0.11 of section 2 and below its middle of about 0.0773. The embedding tokens are the same, 3,596; the input tokens of `gpt-6-luna` rose from 286,543 to 662,740 (against about 679,000 in the middle estimate) and its output tokens from 16,232 to 17,629; the contexts hold 3,068,158 bytes against 1,273,524. The largest generation request had 4,366 input tokens, far below the upper limit of 24,641 of section 2. The bound of a question that the run records is 0.00889776 US dollar, as section 2 computed; no call was counted at its bound. The median latency is 4.066 seconds, 2.81 times that of the baseline run and above the estimate of about 3.7 seconds of section 2; the 95th percentile is 9.509 seconds, 4.65 times that of the baseline run; no question timed out. `results.jsonl` takes 9,805,104 bytes, within the estimate of 8 to 10 MB.
+
+**Questions whose status differs** (from `--per-question` of both runs): 28 of the 200, 11 from `answered` to `no_answer` and 17 from `no_answer` to `answered`. Of the 30 gained questions, 24 are `answered` in the combination run and 6 `no_answer`; of the 11 lost, 8 `answered` and 3 `no_answer`.
+
+**The sign test.** *n* = gained + lost = 30 + 11 = 41. *p* = min(1, 2 × Σ C(41, *i*) ÷ 2^41, *i* = 0 to 11) = 2 × 4,754,293,704 ÷ 2,199,023,255,552 = 594,286,713 ÷ 137,438,953,472 ≈ 0.0043, below 0.05.
+
+**Verdict of the rule of section 5:** met, so the rule gives "adopted", because both conditions hold: over all questions gained (30) is greater than lost (11), and the sign test gives *p* ≈ 0.0043, below 0.05; among the multi-article questions lost (3) is not greater than gained (5). The verdict is about the four changes taken together and about none of them alone (constitution, Principle VI): it attributes no gained or lost question to any one change, and the decisions of specs 004 to 007 stand as recorded. The set reaches this at about twice the cost of answering of the baseline run and at 2.81 times its median latency (section 5, "Cost and latency"). The decision is the owner's (section 8).
+
+**Read next to the verdict.** Between two runs of one config no list changed (7.1), so on this evidence the 30 gained and the 11 lost questions come from the four changes together, not from a difference between two runs. The hypothesis of section 1 held over all questions and among the multi-article questions. Section 1 also said that the rule can be met even if the other three changes take away part of what k = 10 gave; 7.3 shows how the set stands against the k = 10 run. The rise of `answered` from 167 to 173 is not decided on: between two runs of one config 20 statuses already changed (7.1), and no judge has scored any answer.
+
+### 7.3 The comparison with the k = 10 run, information only
+
+The k = 10 experiment run `20261130T004700Z-exp-k10` and the combination run differ in three parameters, so this comparison is neither an experiment nor a combination: it is information only and decides nothing, and it changes no decision of spec 004 or of any other experiment (constitution, Principle VI; spec, FR-024). The comparison is (`python -m wixqa_rag run compare --first 20261130T004700Z-exp-k10 --second 20261130T162118Z-exp-combination`):
+
+| | All questions | Single-article | Multi-article |
+|---|---|---|---|
+| Compared | 200 | 159 | 41 |
+| Left out | 0 | 0 | 0 |
+| Gained | 14: `wixqa_expertwritten-012`, `wixqa_expertwritten-028`, `wixqa_expertwritten-038`, `wixqa_expertwritten-077`, `wixqa_expertwritten-117`, `wixqa_expertwritten-131`, `wixqa_expertwritten-176`, `wixqa_expertwritten-183`, `wixqa_simulated-019`, `wixqa_simulated-037`, `wixqa_simulated-070`, `wixqa_simulated-075`, `wixqa_simulated-154`, `wixqa_simulated-163` | 10 | 4: `wixqa_expertwritten-012`, `wixqa_expertwritten-028`, `wixqa_simulated-019`, `wixqa_simulated-154` |
+| Lost | 18: `wixqa_expertwritten-013`, `wixqa_expertwritten-026`, `wixqa_expertwritten-044`, `wixqa_expertwritten-059`, `wixqa_expertwritten-072`, `wixqa_expertwritten-078`, `wixqa_expertwritten-136`, `wixqa_expertwritten-169`, `wixqa_expertwritten-191`, `wixqa_simulated-022`, `wixqa_simulated-040`, `wixqa_simulated-053`, `wixqa_simulated-081`, `wixqa_simulated-104`, `wixqa_simulated-112`, `wixqa_simulated-113`, `wixqa_simulated-143`, `wixqa_simulated-156` | 13 | 5: `wixqa_expertwritten-013`, `wixqa_expertwritten-059`, `wixqa_expertwritten-072`, `wixqa_expertwritten-169`, `wixqa_simulated-040` |
+
+On the retrieved list (counted from the records), where the k = 10 run's list is its ten passages and the combination run's the 50 candidates: gained 40 (24 single-article, 16 multi-article), lost 0.
+
+How the two comparisons fit (counted from `--per-question` of the three runs): of the 23 questions that the k = 10 run gained against the baseline run, the combination run also gained 16 and did not gain 7; it gained 14 further questions that the k = 10 run did not; and the 11 questions that it lost against the baseline run were all kept by the k = 10 run, which lost none. So against the k = 10 run it gained 14 and lost 7 + 11 = 18. The sign test, computed the same way only to show the size: *n* = 14 + 18 = 32, *p* = 2 × 1,281,220,733 ÷ 4,294,967,296 = 1,281,220,733 ÷ 2,147,483,648 ≈ 0.5966. So, on these 200 questions, the difference between the combination run and the k = 10 run (137 against 141 with every gold article in the generation list) cannot be told from chance, in either direction. The combination run cost 1.15 times as much as the k = 10 run (0.07516042 against 0.06530682 US dollar) and its median latency is 2.56 times as long (4.066 against 1.590 seconds). With 200 questions, 41 of them multi-article, a difference of a few questions between two runs cannot be told from chance by this test; a check on more questions would need a spec of its own.
 
 ## 8. Decision
 
-Not decided yet. The decision will name the combination run, the baseline run, the four experiment runs and the repeat run of spec 004.
+**Not adopted**, by the owner on 2026-11-30, although the rule of section 5 is met. The decision is about the four changes taken together (`index` `"wixqa-001"` -> `"wixqa-002"`, `reranking.enabled` `false` -> `"ce-minilm-l6-n50"`, `retrieval.method` `null` -> `"hybrid-rrf-v1"`, `retrieval.top_k` 5 -> 10) and about none of them alone (constitution, Principle VI).
+
+The rule's verdict: the combination run `20261130T162118Z-exp-combination` (GitHub Actions workflow run 46460788168), compared with the baseline run `20261129T223523Z-baseline`, gained 30 and lost 11 (sign test *n* = 41, *p* ≈ 0.0043; among the multi-article questions gained 5, lost 3), so both conditions of the rule hold. It is read next to the repeat run `20261130T003933Z-baseline-repeat` of spec 004 (gained 0, lost 0).
+
+The owner's reason for not adopting the set: the comparison with the k = 10 experiment run `20261130T004700Z-exp-k10`, read next to the verdict as section 5 foresees, shows that the three other changes add nothing that can be told from chance (137 against 141 questions with every gold article in the generation list; gained 14, lost 18, *p* ≈ 0.5966), while the set is about 2.5 times slower (median latency 4.066 against 1.590 seconds) and about 15% dearer (cost of answering 0.07516042 against 0.06530682 US dollar for the 200 questions). That comparison justifies no decision about any one change, and none is taken from it: it is the reason the owner gives for the decision about the set as a whole. The owner was told before deciding that with 200 questions, 41 of them multi-article, small differences cannot be told apart, and that a check on more questions would be a spec of its own.
+
+What stands: the decisions of the four experiments as recorded, each on its own experiment run against the same baseline run: k = 10 adopted (`20261130T004700Z-exp-k10`), the title (`20261130T085525Z-exp-title`), the hybrid method (`20261130T093313Z-exp-hybrid`) and the reranker (`20261130T080441Z-exp-rerank-n50`) not adopted. The baseline stays `20261129T223523Z-baseline`. Answer quality was not measured; the record keeps every context and answer for the judge of spec 4.
+
+Justified by run `20261130T162118Z-exp-combination`, compared with run `20261129T223523Z-baseline` (constitution, Principle X).
 
 ## Amendments
 

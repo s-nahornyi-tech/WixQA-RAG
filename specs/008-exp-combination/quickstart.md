@@ -2,7 +2,7 @@
 
 **Feature**: `008-exp-combination` | **Date**: 2026-11-30 | **Plan**: [plan.md](plan.md)
 
-Nothing of this guide has been typed yet: no code of this feature exists, and the combination run has not been made. The lines below are those that the contracts fix ([contracts/cli.md](contracts/cli.md)); identifiers are written as `<base>`, `<k4>` and so on.
+What has run. The code of this feature exists. The steps of part A are those of the acceptance checks AC-001 to AC-006 and AC-008, whose tests passed in `checks` (workflow run 46457275193) and in `acceptance:full` (workflow run 46458974643) on commit `5f0828c`; part A has not been typed step by step as a guide. Part B has run: the combination run [`20261130T162118Z-exp-combination`](../../evals/runs/20261130T162118Z-exp-combination/) was made by workflow run 46460788168 on commit `5f0828c`, started on 2026-11-30, and recorded by commit `fa8f7b7`; its result and the owner's decision of 2026-11-30 are in sections 7 and 8 of [experiment.md](experiment.md). The lines below are those that the contracts fix ([contracts/cli.md](contracts/cli.md)); identifiers are written as `<base>`, `<k4>` and so on.
 
 ## Part A: without a key, nothing spent
 
