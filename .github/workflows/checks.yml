@@ -47,9 +47,13 @@ jobs:
       DATABASE_URL: postgresql://postgres@localhost:5432/wixqa
 
     steps:
+      # The whole history, not only the last commit: a test marked "experiment" compares the
+      # files of an index with an earlier commit that names them (AC-008 of
+      # specs/005-exp-title-in-passage/spec.md compares evals/indexes/wixqa-001 with 67e2066).
       - name: Check out the code
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          fetch-depth: 0
           persist-credentials: false
 
       # The uv version comes from the range in pyproject.toml ([tool.uv] required-version).

@@ -174,10 +174,14 @@ jobs:
 
       # The head of the branch, not the merge commit that GitHub makes for a pull request. For
       # "Run workflow" the value is empty, and the action takes the head of the chosen branch.
+      # The whole history, not only the last commit: a test marked "experiment" compares the
+      # files of an index with an earlier commit that names them (AC-008 of
+      # specs/005-exp-title-in-passage/spec.md compares evals/indexes/wixqa-001 with 67e2066).
       - name: Check out the head of the branch
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ github.event.pull_request.head.sha }}
+          fetch-depth: 0
           persist-credentials: false
 
       - name: Publish the scope and the commit
