@@ -116,7 +116,14 @@ CONFIGS_OF_SPEC_3 = (
 CONFIGS_OF_SPEC_5 = ("titled-a", "titled-b")
 # The configs that spec 006 adds (specs/006-exp-hybrid-search/spec.md, "Acceptance Checks",
 # the table of configs); tests/unit/test_hybrid_example_data.py tests their content.
-CONFIGS_OF_SPEC_6 = ("harness-hybrid", "harness-method-dense", "harness-method-unknown")
+CONFIGS_OF_SPEC_6 = (
+    "harness-hybrid",
+    "harness-method-dense",
+    "harness-method-unknown",
+    # A method with a reranking recipe, refused at step 4 until a spec defines the two
+    # together; tests/unit/test_pipelineconfig_method_with_reranking.py tests its content.
+    "harness-hybrid-rerank",
+)
 
 
 # The configs that spec 7 adds to the same directory (specs/007-exp-reranker/spec.md,
