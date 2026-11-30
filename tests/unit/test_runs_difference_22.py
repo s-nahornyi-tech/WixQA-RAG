@@ -309,7 +309,7 @@ def test_fewer_than_two_parameters_are_reported(registry):
         lambda combination: combination.update(changes=combination["changes"][1:])
     )
     found = registry.differences()
-    including(found, "the combination names 1 parameters; a combination run changes at least two")
+    including(found, "the combination names 1 parameter; a combination run changes at least two")
     including(
         found,
         f"the config differs from the baseline {registry.base} in reranking.enabled, a "

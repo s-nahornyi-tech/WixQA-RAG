@@ -127,10 +127,11 @@ def no_measuring_run(baseline: str, path: str, first, second) -> str:
     )
 
 
-def more_than_one(baseline: str, path: str, ids: list[str]) -> str:
+def more_than_one(baseline: str, path: str, first, second, ids: list[str]) -> str:
     return (
         f"more than one experiment run on the baseline {baseline} measured {path} with these "
-        f"values: {', '.join(sorted(ids))}"
+        f"values: {json.dumps(first)} -> {json.dumps(second)}; the runs are "
+        f"{', '.join(sorted(ids))}"
     )
 
 
@@ -397,7 +398,7 @@ def test_two_measuring_runs_of_one_parameter_give_its_line_with_the_sorted_ident
     _, _, reasons = against(pool, config, base, registry)
     assert reasons == [
         row_g(base, ["reranking.enabled", "retrieval.top_k"]),
-        more_than_one(base, "retrieval.top_k", [pool.id("k4"), pool.id("k4b")]),
+        more_than_one(base, "retrieval.top_k", 3, 4, [pool.id("k4"), pool.id("k4b")]),
     ]
 
 
@@ -412,7 +413,7 @@ def test_the_lines_of_the_parameters_stand_in_the_order_of_their_dotted_paths(po
     assert reasons == [
         row_g(base, ["generation.max_output_tokens", "reranking.enabled", "retrieval.top_k"]),
         no_measuring_run(base, "generation.max_output_tokens", 300, 250),
-        more_than_one(base, "retrieval.top_k", [pool.id("k4"), pool.id("k4b")]),
+        more_than_one(base, "retrieval.top_k", 3, 4, [pool.id("k4"), pool.id("k4b")]),
     ]
 
 

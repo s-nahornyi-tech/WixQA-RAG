@@ -197,7 +197,7 @@ def test_ac_005_the_refusals_are_the_lines_of_the_contract(
     assert from_the_reasons(blocks["twice"]) == [
         f"reason: {row_g(base, 4, FOUR)}",
         f"reason: more than one experiment run on the baseline {base} measured "
-        f"retrieval.top_k with these values: {k4}, {k4b}",
+        f"retrieval.top_k with these values: 3 -> 4; the runs are {k4}, {k4b}",
         "run make: refused",
     ]
     for name in ("early", "unmeasured", "twice"):
