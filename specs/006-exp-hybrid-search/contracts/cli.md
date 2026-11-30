@@ -43,7 +43,7 @@ python -m wixqa_rag retrieval depth --set V --index I --name NAME [--budget-usd 
 | `--set V` | The question set; for the study `golden-001` |
 | `--index I` | The index; for the study `wixqa-001` |
 | `--name NAME` | The name in the identifier, of the form of a name of a run |
-| `--budget-usd X` | The budget; default 1.00 |
+| `--budget-usd X` | The budget; default 1.00, and not above 1.00 (step 1a) |
 | `--stand-in DIR` | The stand-in embedder of spec 3; no key needed |
 | `--data-dir`, `--sets-dir` | As for `run make` |
 | `--out-dir DIR` | The directory of results; default `evals/diagnostics` |
@@ -51,15 +51,24 @@ python -m wixqa_rag retrieval depth --set V --index I --name NAME [--budget-usd 
 Steps, in this order; each reason line is followed by the verdict and the exit code 2, and nothing is written:
 
 1. The name and the budget have their form.
+1a. The limits of the spec (FR-026, FR-028; constitution, Principle III); verdict `depth check: refused`. The first that does not hold prints its one line, in this order:
+    - The budget is not above 1.00 (FR-026: the budget of a run), whatever the directory of results: `reason: the budget <X> is above the limit 1.00`.
+    - `--stand-in` is not given together with the directory of results `evals/diagnostics`: `reason: a depth check with stand-ins is not written to evals/diagnostics`.
+    - `--data-dir` is not given together with `evals/diagnostics`: `reason: a depth check on other data than the pinned dataset is not written to evals/diagnostics`.
+
+    `<X>` is the budget as it was typed. When `--stand-in` and `--data-dir` are both given together with `evals/diagnostics`, the one line is that of the stand-ins. `evals/diagnostics` is the directory of results of the study when `--out-dir` is absent or names that directory by any path that, read from the root of the repository with symbolic links followed, leads to it, by the rule of spec 3's step 2 for `evals/runs` (spec 3, data-model.md, "The steps before a run"); step 3 uses the same rule. A directory inside `evals/diagnostics` is another directory of results.
 2. The settings are present (`DATABASE_URL`; the key unless `--stand-in`).
 3. The commit can be read; with the default `--out-dir`, the checkout does not differ from it.
 4. The directory of results holds no result with this identifier.
 5. The data directory passes the dataset check, the question set its check.
+5a. With the directory of results `evals/diagnostics`, the question set has the role golden (FR-028: no held-out set is used for the choice of *N*); otherwise `reason: a depth check on the held-out set <V> is not written to evals/diagnostics`, verdict `depth check: refused`. The store is not yet reached and nothing is spent.
 6. The audit gate of the index with the question set (lines `index:`, `audit outcome:`).
 7. The embedding model of the build record of the index is the embedder's model.
 8. The keyword side (step 10h): line `keyword side: hybrid-rrf-v1, <n> passages, configuration english`.
 9. The bound of a question, 4 × the embedding bound, is covered by the budget.
 10. The questions, in the order of the set: before each, what was spent plus the bound of a question is within the budget; otherwise the check stops, exit code 3, `depth check: stopped`, nothing written.
+
+Steps 1a and 5a were added on 2026-11-30 after the code review of `f9cd878`: a result in `evals/diagnostics` is the one the owner chooses *N* from (FR-027), so it comes only from the real providers, the pinned dataset and a golden set, as a record in `evals/runs` does from the first two (spec 3, step 2), and with the budget limit of a run (FR-026).
 
 Output of AC-010 (identifiers are illustrations):
 

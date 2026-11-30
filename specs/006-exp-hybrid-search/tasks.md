@@ -141,6 +141,27 @@ Rules learned from specs 3 and 004:
 
 **Checkpoint (green)**: The depth check works on the example
 
+### Amendment after the code review of `f9cd878` (before the paid depth check)
+
+**Purpose**: Three findings of the review, fixed in data-model.md, "`summary.json`", and contracts/cli.md, "`retrieval depth`", steps 1a and 5a, on 2026-11-30: (S1) the share of `gold_without_stem` is taken of the gold articles, not of the questions; (S2) a result for `evals/diagnostics` comes only from the real providers, the pinned dataset and a golden set (FR-028; constitution, Principle III); (S3) the budget of the depth check is not above 1.00 (FR-026). The result of T045 is written once and recomputed by AC-012, so these tasks end before T043
+
+#### Tests for the amendment (testing agent) ⚠️
+
+- [ ] T057 [P] [US2] In `tests/unit/test_depth_summary.py` (S1): `gold_without_stem_share` equals `gold_without_stem` divided by the `gold_articles` of the breakdown, as the exact fraction written once as a float, in the three breakdowns; on entries written by hand where the gold articles without a stem outnumber the listed questions (a multi-article question none of whose articles holds a stem), the share is the expected value and not above 1; it is `null` when the breakdown has no gold article; the summary has no field `questions_share`, `left_out_share` or `gold_articles_share`; the shares of the question counts and of `gold_in_fused_first_5` stay as they are tested. Replace the reading in the module docstring that leaves the share of `gold_without_stem` unchecked
+- [ ] T058 [P] [US2] Unit tests in a new `tests/unit/test_depth_limits.py` for steps 1a and 5a of contracts/cli.md, "`retrieval depth`" (S2, S3), through `depth.command` or the command line: each case prints exactly its one `reason:` line of contracts/cli.md and then `depth check: refused`, returns the exit code 2, and writes nothing in the directory of results. Step 1a: `--budget-usd 1.5` and `--budget-usd 1.01` give `reason: the budget 1.5 is above the limit 1.00` and `reason: the budget 1.01 is above the limit 1.00`, both with the default `--out-dir` and with `--out-dir data/diagnostics`, and `--budget-usd 1.00` passes the step; `--stand-in tests/data/stand-in` with `--out-dir` absent, with `--out-dir evals/diagnostics`, with the absolute path of that directory and with `evals/../evals/diagnostics` gives `reason: a depth check with stand-ins is not written to evals/diagnostics`; `--data-dir tests/data/harness` without `--stand-in` and with `--out-dir` absent gives `reason: a depth check on other data than the pinned dataset is not written to evals/diagnostics`; both options together give the line of the stand-ins only; a budget of 1.5 together with `--stand-in` gives the line of the budget only; `--stand-in` with `--out-dir data/diagnostics` and with `--out-dir evals/diagnostics/sub` is not refused by step 1a. Step 5a (marker `real_data`, since it is reached only with the pinned dataset and a checkout that does not differ from its commit, as in `acceptance`, scope `full`): with `--sets-dir tests/data/sets --set harness-hxc` and `--out-dir` absent, `reason: a depth check on the held-out set harness-hxc is not written to evals/diagnostics`, and the store is not reached and no provider is called; the provider setting that step 2 needs is set to a value that is not a key
+- [ ] T059 Run T057 and T058 and confirm that each new test fails against `f9cd878` for the reason of its finding (the share above 1, no refusal, a budget above 1.00 accepted), and that every other test of `tests/unit/test_depth_summary.py` and AC-010 still passes; report the counts
+
+**Checkpoint (red)**
+
+#### Implementation of the amendment (coding agent)
+
+- [ ] T060 [US2] In `src/wixqa_rag/depth.py`, `_summary_of_breakdown`: `gold_without_stem_share` divided by the number of gold articles of the listed questions of the breakdown; the comment names data-model.md, "`summary.json`", as amended; nothing else of the summary changes (S1)
+- [ ] T061 [US2] In `src/wixqa_rag/depth.py`, `command`: step 1a after step 1, with the three conditions, their order and their reason lines of contracts/cli.md, the limit 1.00 as `run make` has it, and `evals/diagnostics` decided by the rule that contracts/cli.md, step 1a, states, which step 3 also uses; step 5a after step 5, with its reason line; both with the verdict `depth check: refused` and exit code 2 (S2, S3). `--help` of `--budget-usd` in `src/wixqa_rag/cli.py` names the limit
+- [ ] T062 Run the tests of T057 and T058, AC-010 and every test of the workspace tier, and confirm that each passes with no acceptance test changed; confirm in `checks` (and the `real_data` test of T058 in `acceptance`, scope `full`, at T043) and report the identifiers
+- [ ] T063 (spec agent; the owner approves) Present the amendment of AC-003 in "Clarifications" of `spec.md` (`audit: passed`, the verdict line of `index audit` in spec 1's contract) to the owner, in plain words with a translation; record the owner's approval and its day in that line before T043. The test of T017 already asserts `audit: passed` (commit `fec2448`)
+
+**Checkpoint (green)**: The summary and the limits of the depth check follow the amended documents; the code review agent checks the diff of T057 to T062 before T043
+
 ---
 
 ## Phase 5: User Story 3 - The experiment run (Priority: P3)
@@ -215,7 +236,8 @@ Rules learned from specs 3 and 004:
 - **Phase 3 (US1)**: after Phase 2; its green run of AC-001 to AC-003 is T048
 - **Phase 4 (US2)**: after Phase 2; can run with Phase 3, except that T031 uses the keyword step that T025 puts in `making.py` only if the two share a helper (then T031 after T025)
 - **Phases 5 and 6**: their tests can be written with Phase 3; T037 after T036
-- **Phase 7**: texts after Phases 3 to 5; review A after the texts; T043 and T044 after review A; T045; T046; T047; T048; review B; T049; T050; T051 to T053; T054 after T052; T055 and T056 after T054
+- **Amendment after the code review of `f9cd878`**: T057 and T058 in parallel, then T059, T060 and T061, T062; T063 at any time; all of them before T043, so before the paid depth check T045
+- **Phase 7**: texts after Phases 3 to 5; review A after the texts and after T062 and T063; T043 and T044 after review A; T045; T046; T047; T048; review B; T049; T050; T051 to T053; T054 after T052; T055 and T056 after T054
 
 ### User Story Dependencies
 
@@ -247,6 +269,7 @@ Task: "Acceptance test for check AC-004 in tests/acceptance/test_s6_ac_004_metho
 2. Foundation, red then green (T006 to T014): fusion and the keyword side.
 3. User Story 1, red then partly green (T015 to T026): the setting, the hybrid search, the record; dense runs unchanged.
 4. User Story 2, red then green (T027 to T033): the depth check.
+4a. The amendment after the code review of `f9cd878`, red then green (T057 to T063): the share of `gold_without_stem`, the limits of the depth check, the line of AC-003.
 5. The config and the tests of the result (T034 to T039); texts and review A (T040 to T042).
 6. The paid depth check, the owner's *N*, the value in the code, review B (T043 to T049).
 7. The paid experiment run, the result, the decision and the description (T050 to T056).
