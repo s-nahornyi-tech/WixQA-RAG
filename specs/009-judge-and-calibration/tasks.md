@@ -1,0 +1,292 @@
+---
+
+description: "Task list of spec 009: the judge and its calibration on known answers"
+---
+
+# Tasks: Judge and calibration
+
+**Input**: Design documents from `/specs/009-judge-and-calibration/`
+
+**Prerequisites**: plan.md, spec.md, research.md, data-model.md, contracts/ (cli.md, records.md, workflow.md), quickstart.md, runs.json; the amendment of the constitution to 2.0.0 and the changes P1 to P11 of `PROJECT.md` in this branch; `main` at `4103189`
+
+**Tests**: REQUIRED for every feature of this project (constitution, "Development Workflow"). In every user story the tests come first: the testing agent writes one acceptance test for each check in the "Acceptance Checks" of spec.md, and the tests MUST fail before any implementation task of that story starts. The coding agent MUST NOT change an acceptance test; a test that is wrong goes back to the testing agent.
+
+**Organization**: Tasks are grouped by user story, with three departures from the order of the stories. (1) User Story 2 (the calibration set) is built before User Story 1 (the judging), because every check of User Story 1 starts with the build of AC-001 (plan.md, "Points the spec leaves open", 1). (2) The tests of User Story 4 that read recorded files (AC-015 to AC-018) are written in their phase and stay red until those files exist; their green run is T071. (3) The paid steps, the free build of `calibration-001` and the owner's threshold stand last, in "Acceptance and evidence", after the review. AC-015 and AC-016 have no test of their own: each is the command of a workflow step, made once; tests read their records (T048, T049).
+
+**Roles**: Every task names its role. Tasks under a "Tests" heading belong to the testing agent, tasks under a "CI/CD" heading to the DevOps agent, and the other tasks to the coding agent, unless a task names the spec agent, the orchestrator or the owner. The code review agent checks the diff against spec.md, the constitution 2.0.0 and contracts/ at the review checkpoint; that check is not a task in this list. A finding of the review is closed before the work goes on, and each fix has its test first. The tick boxes of this list are kept by the orchestrator.
+
+## Format: `[ID] [P?] [Story] (role) Description`
+
+- **[P]**: Can run in parallel (different files, no dependencies)
+- **[Story]**: Which user story this task belongs to (US1 to US4)
+- **(paid)**: The task spends money at a provider. **(free)**: the task runs on GitHub Actions and calls no provider
+- Exact file paths are in the descriptions
+
+## Path Conventions
+
+Single project: the package in `src/wixqa_rag/`, tests in `tests/`, workflows in `.github/workflows/`, judge configs in `evals/judges/`, calibration sets and the threshold in `evals/calibration/`, judgings in `evals/runs/<run id>/judgings/`. The acceptance tests of this feature are named `tests/acceptance/test_s9_ac_NNN_<words>.py`. "contracts/" and "data-model.md" without a path mean the documents of this feature.
+
+## How the tests are run
+
+| Tier | What it runs | Where | How it starts |
+|---|---|---|---|
+| workspace | The tests without a marker | The agent's workspace | `uv run pytest -m "not provider and not real_data and not paid and not reranker and not judging"` |
+| `checks` | Also `store`; never `reranker`; never `judging` from T004 until T071 | GitHub Actions | By itself, for every push |
+| `acceptance`, scopes `example` and `full` | Also `provider`, and `real_data` for `full`; never `paid`, `reranker`, or `judging` from T004 until T071 | GitHub Actions | The labels `acceptance:example` and `acceptance:full` |
+| `acceptance:paid` | The tests marked `paid`: AC-014 and spec 3's | GitHub Actions, with the key | By hand |
+| `run:calibration-001`, `run:judge-001` | AC-015, AC-016 | GitHub Actions; the key for `run:judge-001` only | By hand |
+
+Rules learned from specs 3 to 008:
+
+- **Before a label is added**: wait until the head of the pull request on GitHub is the commit that was pushed, compare the two hashes, and only then add the label; when the job has started, confirm that its commit is that head.
+- **While a job that can record is in progress, nothing is pushed to the branch.** From the label of the free build or the paid judging until its recording job has ended, no push; afterwards the branch is pulled before anything else is pushed.
+- **The artifact of a job cannot be downloaded in the agents' workspaces.** Results are read from the recorded files on the branch and from the log of the job.
+- **The description of the pull request is written before the owner merges.** It is checked against the head of the pull request, and the owner is asked to merge only after that.
+- **Dates in texts** are read from the record they cite: its start time in UTC, or the owner's local date where the text says so.
+
+---
+
+## Phase 1: Setup (Shared Infrastructure)
+
+**Purpose**: The amendment, the plan and the task list are on the branch; `judging` is left out of the selections
+
+- [ ] T001 (orchestrator) Pull `009-judge-and-calibration`; confirm that its base is `main` at `4103189` and its head `59da851` before the spec agent's files; commit the amendment (`.specify/memory/constitution.md` at 2.0.0, without its Sync Impact Report comment if the orchestrator follows the constitution skill's rule that the report is removed before the commit; the report's content goes into the commit message) and `PROJECT.md` (P1 to P11) in one commit, and the spec agent's documents (`specs/009-judge-and-calibration/plan.md`, `research.md`, `data-model.md`, `contracts/cli.md`, `contracts/records.md`, `contracts/workflow.md`, `quickstart.md`, `runs.json`, `tasks.md`) in a second; push; confirm that `git diff origin/main --stat` touches nothing outside `.specify/memory/constitution.md`, `PROJECT.md` and `specs/009-judge-and-calibration/`; report the commits
+- [ ] T002 (spec agent) After T001: set the status line of issue #27 to what exists (the approved spec, the amendment to 2.0.0 applied, the plan, the task list) and what does not (tests, code, the calibration set, the judging, the threshold); update the description of pull request #28 to the same, ending with `Spec: specs/009-judge-and-calibration`, `Closes #27` and `Run: none`
+- [ ] T003 (orchestrator) Find whether pull request #25 (spec 008) is merged. If it is, rebase this branch onto `main` before T004 and report the new base; if it is not, go on from `4103189` and rebase at T060
+
+### CI/CD (DevOps agent)
+
+- [ ] T004 [P] (DevOps agent) Add the marker `judging: needs the recorded calibration set calibration-001, the judging of the baseline run, or the owner's calibration threshold` to `pyproject.toml`; add `and not judging` to the selection of tests in `.github/workflows/checks.yml` and in the scopes `example` and `full` of `.github/workflows/acceptance.yml` (contracts/workflow.md, "The marker `judging`"); nothing else changes; report the lines changed
+- [ ] T005 (DevOps agent) Push; when the head on GitHub equals the local head, confirm that `checks` is green on it; report its identifier
+
+**Checkpoint**: The documents are on the branch; `checks` is green and leaves out `judging`
+
+---
+
+## Phase 2: Foundational (Blocking Prerequisites)
+
+**Purpose**: The example data of every check of User Stories 1 to 3, and a test that it agrees with data-model.md
+
+### Tests for the foundation (testing agent) ⚠️
+
+- [ ] T006 [P] (testing agent) Create, as data-model.md, "Example data for the checks", gives them (UTF-8, LF, canonical form where a JSON document): `tests/data/calibration-sets/harness-s7.json` (296 lines, SHA-256 `0ceb0c845551a059b54065e3558787fc5898fcbcd267c5245a9cdfa6dc670687`), `tests/data/calibration-sets-invalid/example.json`, `tests/data/judges/harness.json`, `tests/data/judges/harness-same-model.json`, `tests/data/stand-in/judge.json` (24 prescriptions, the replies' `reason` texts written by hand), `tests/data/calibration/threshold-050.json`, `tests/data/calibration/threshold-080.json`. Add `stand-in/judge.json` to the inventory of `tests/unit/test_skeleton_example_data.py` (a tuple `STAND_IN_FILES_OF_SPEC_9` with its comment; the count of files plus 1)
+- [ ] T007 [P] (testing agent) Create `tests/data/judgings-invalid/20261101T100000Z-example-a/`: the three files of `tests/data/runs/20261101T100000Z-example-a/` byte for byte, and the four judgings of data-model.md, "`tests/data/judgings-invalid/`", each the complete example judging in the form of contracts/records.md with exactly one defect, and its `judging.json` and `summary.json` as J14 and J15 give them for its own entries
+- [ ] T008 [P] (testing agent) Unit tests in `tests/unit/test_judge_example_data.py`, which use no code of the package: `harness-s7.json` has the top-level values and the 16 items of the table of data-model.md and its SHA-256; recomputing by `hashlib` the hashes of the texts that data-model.md names (the gold answers, the contexts of the run entries, the two `statement_added` answers and the item contexts made with the layout `passages-question-v1` written out in the test) gives the recorded values; the invalid copy differs from it in exactly the two fields; the stand-in has 24 prescriptions with distinct keys, the verdicts of the spec's table and of its two exceptions, and the token counts of data-model.md; the two judge configs differ in `name`, `model` and `prices[0].model` only; the four judgings of `judgings-invalid` each differ from the sound judging in the one place of the table
+- [ ] T009 (testing agent) Run the workspace tier and confirm that T008 and the inventory test pass and that no other test changed its outcome; report the counts
+
+**Checkpoint**: The example data exists and agrees with data-model.md
+
+---
+
+## Phase 3: User Story 2 - The calibration set is built from the golden set by a fixed rule (Priority: P2), built first
+
+**Goal**: `calibration build` and `calibration check` on the example: the record of `harness-s7.json`, twice the same; the check passes on it and names the two defects of the invalid copy; held-out sets and existing names refused
+
+**Independent Test**: AC-001 to AC-003 with no key
+
+### Tests for User Story 2 (testing agent) ⚠️
+
+- [ ] T010 [P] [US2] (testing agent) Acceptance test for check AC-001 in `tests/acceptance/test_s9_ac_001_calibration_build_twice.py`: the command as written; every line of the spec, and the record byte for byte equal to `tests/data/calibration-sets/harness-s7.json`
+- [ ] T011 [P] [US2] (testing agent) Acceptance test for check AC-002 in `tests/acceptance/test_s9_ac_002_calibration_check.py`
+- [ ] T012 [P] [US2] (testing agent) Acceptance test for check AC-003 in `tests/acceptance/test_s9_ac_003_calibration_build_refused.py`: both refusals, the reason naming the held-out set and the existing set, and nothing written (the files under `data/calibration/` before and after)
+- [ ] T013 [P] [US2] (testing agent) Unit tests in `tests/unit/test_calibration_rules.py` for the names of contracts/records.md, "Python names", on texts written in the test: `choice_key` against `sha256sum` of the text of data-model.md; step lines, extents, lists, optional steps, removal of a middle, a last and a first step with renumbering of the same list only, with blank lines between steps and with continuation lines; numbers, and that step markers, Markdown links and web addresses are excluded; the doubling (12, 0, 2.5, 1,024, 007); sentences and list markers; words in lower case; places within a line and at line ends; which kinds apply; the drawing with skips and their reasons, and a part with too few questions; the even counts on hand-made cases where a greedy choice would be less even, and Hall's condition on all seven sets of kinds; the turns of the two kinds of *grounded*, also when one does not apply; the contexts in the layout of spec 3
+- [ ] T014 [P] [US2] (testing agent) Unit tests in `tests/unit/test_calibration_record.py`: the canonical form and key order of contracts/records.md; the counts; a set whose rule does not draw from two parts, an odd or too small Q, a name of the wrong form, each refused with nothing written; the check names each changed top-level field and each changed item field with both values, one line per item; a record, a question set or a dataset copy that cannot be read ends as `not carried out`; `calibration.py` imports neither `store` nor `providers`
+- [ ] T015 [US2] (testing agent) Run the tests of T010 to T014 and confirm that each fails because the code is missing, in the workspace and in `checks`; report the line on which each acceptance test fails and the identifier of the `checks` run
+
+**Checkpoint (red)**: Every test of User Story 2 exists and fails
+
+### Implementation for User Story 2
+
+- [ ] T016 [US2] (coding agent) In `src/wixqa_rag/settings.py`, the places of research.md, section 10 (`CALIBRATION_DIR`, `JUDGES_DIR`, `THRESHOLD_FILE`, `REJECTED_JUDGINGS_DIR`, `STAND_IN_REQUESTS_DIR`); in `src/wixqa_rag/cli.py`, the group `calibration` with `build` and `check`, their options and verdict lines (contracts/cli.md)
+- [ ] T017 [US2] (coding agent) In `src/wixqa_rag/calibration.py`, the rule `known-labels-v1` (data-model.md, "The rule `known-labels-v1`"; research.md, section 9): `choice_key`, `steps`, `numbers`, `sentences`, `places`, `applicable_kinds`, `correct_kinds`, `grounded_kinds`, `make_items`, the contexts through `pipeline.compose_context` (depends on T016)
+- [ ] T018 [US2] (coding agent) In `src/wixqa_rag/calibration.py`, `build`, `read` and `check`: the refusals, the drawing and skips, the record in the canonical form written once, the result lines including `gold articles:` and `item texts:`, the check by making every item again (data-model.md, "The calibration set record") (depends on T017)
+- [ ] T019 [US2] (coding agent) Run the tests of T010 to T014 and every test of the workspace tier, and confirm that each passes with no acceptance test changed; confirm the same in `checks` and report its identifier (SC-003)
+
+**Checkpoint (green)**: User Story 2 is done: the example calibration set is built, checked and refused as the spec says
+
+---
+
+## Phase 4: User Story 1 - The judge gives its verdicts on every answer of a run and on every calibration item (Priority: P1) 🎯 MVP
+
+**Goal**: `judge make` and `judge check` with the stand-in judge on the example run: 16 items and 4 answered questions judged, nothing changed in the run or the calibration set, the requests blind to items, the budget kept, every refusal of AC-009
+
+**Independent Test**: AC-004 to AC-009 with no key
+
+### Tests for User Story 1 (testing agent) ⚠️
+
+- [ ] T020 [P] [US1] (testing agent) Acceptance test for check AC-004 in `tests/acceptance/test_s9_ac_004_judge_make_example.py`: the command as written; the lines; `sha256sum -c`; one judging in `judgings/`; the verdicts of the table in the question entries, none for the other four
+- [ ] T021 [P] [US1] (testing agent) Acceptance test for check AC-005 in `tests/acceptance/test_s9_ac_005_judge_requests_blind.py`: reads `data/stand-in-requests/<judging id>.jsonl`; each *correct* request holds its gold answer and no context, each *grounded* request its context and no gold answer; no request holds an item identifier, a kind name, `known-good`, `known-bad`, `known label` or `calibration` (any case)
+- [ ] T022 [P] [US1] (testing agent) Acceptance test for check AC-006 in `tests/acceptance/test_s9_ac_006_judge_check_and_run_check.py`: the output of `run report` compared line by line with its output before the judging
+- [ ] T023 [P] [US1] (testing agent) Acceptance test for check AC-007 in `tests/acceptance/test_s9_ac_007_judge_check_defects.py`: exit code 1, `judge check: failed`, exactly four `difference:` lines, each naming its judging and `hxa-002`, `hxb-003`, `hxa-001` and `hxa-003/correct/known-bad`
+- [ ] T024 [P] [US1] (testing agent) Acceptance test for check AC-008 in `tests/acceptance/test_s9_ac_008_judge_make_budget.py`, with B = 0.015 (data-model.md, "The budget B of AC-008"): exit code 3, the lines of the spec, `spent_usd: 0.00896000`; then `judge report` of that judging withholds both figures with `the judging is incomplete` and prints no rate (no line that starts with `correct, ` or `grounded, `)
+- [ ] T025 [P] [US1] (testing agent) Acceptance test for check AC-009 in `tests/acceptance/test_s9_ac_009_judge_make_refused.py`: the six commands, each with exit code 2, `judge make: refused` and the reason of contracts/cli.md; the calibration set of the fifth case built from `harness-one-more` into `data/calibration-other/`; nothing written under any runs directory, `data/stand-in-requests/` or `data/rejected-judgings/`
+- [ ] T026 [P] [US1] (testing agent) Unit tests in `tests/unit/test_judgeconfig.py`: `read` accepts `tests/data/judges/harness.json` and `evals/judges/judge-001.json` and refuses each broken rule of data-model.md, "Judge config", naming the field; `judge-001.json` has the values of contracts/records.md, and neither rubric text holds `calibration`, `gold` or `known` in any case; `message` gives the layout `judge-v1` for both criteria; `SCHEMA_TEXT` is the 175 bytes of research.md, section 4; `input_limit` and `request_bound` give the bounds of data-model.md, "What the example judging gives", for the 16 items and 8 requests of the example; an input limit above 272,000 is reported; `read_reply` accepts exactly the replies of research.md, section 4, and refuses a missing or extra key, an empty reason, another verdict, a text that is not JSON
+- [ ] T027 [P] [US1] (testing agent) Unit tests in `tests/unit/test_providers_judge.py` for `providers.OpenAIJudge` with a client written in the test (no network): exactly the arguments of contracts/records.md, "The request to the provider"; a completed reply gives `JudgeReply` with its text, tokens, model, tier and usage; a reply cut off at the output limit, one stopped by the content filter, one without text, each a failure for good; the classes of `providers.classify` for the provider's errors; the key read at the first call only
+- [ ] T028 [P] [US1] (testing agent) Unit tests in `tests/unit/test_standin_judge.py`: the stand-in finds its reply by criterion and the two hashes; a request without a prescription fails for good; `fails` for good and temporarily; each request received is written to `data/stand-in-requests/<judging id>.jsonl` with its instructions and message; the stand-in never reads `OPENAI_API_KEY`
+- [ ] T029 [P] [US1] (testing agent) Unit tests in `tests/unit/test_judging_make.py`, on registries and calibration sets made in a temporary directory: the order of the 13 steps of data-model.md, each refusal before any call and with nothing written; the order of judging (items, then questions in the set's order); the statuses of FR-015 and data-model.md for failures for good, unreadable replies, temporary failures with retries up to `max_calls`, the time of a request, a question whose first request fails (the second not sent); the budget before each item and answered question, `not_judged` after the stop and `not_answered` kept; spent with calls counted at their bound; calls above their bound and replies off price counted; the record written next to its place, checked, moved, or kept in `data/rejected-judgings/` when its check fails; a failure about the whole judging writes no record; with `OPENAI_API_KEY` set to a known text, no line of the output and no file written holds it (SC-007)
+- [ ] T030 [P] [US1] (testing agent) Unit tests in `tests/unit/test_judging_check.py`: one record for each difference J1 to J15 of data-model.md, each reported with the judging and the item or question; a sound judging passes; `run check` of spec 2 passes for a run directory with judgings
+- [ ] T031 [US1] (testing agent) Run the tests of T020 to T030 and confirm that each fails because the code is missing, in the workspace and in `checks`; report the line on which each acceptance test fails and the identifier of the `checks` run
+
+**Checkpoint (red)**: Every test of User Story 1 exists and fails
+
+### Implementation for User Story 1
+
+- [ ] T032 [US1] (coding agent) `src/wixqa_rag/judgeconfig.py`: `read`, `message`, `SCHEMA_TEXT`, `input_limit`, `request_bound`, `read_reply` (data-model.md, "Judge config" and "The layout `judge-v1`"; research.md, sections 4 to 6), exact with fractions as `bounds.py`
+- [ ] T033 [US1] (coding agent) In `src/wixqa_rag/providers.py`, `Judge`, `JudgeReply` and `OpenAIJudge` (contracts/records.md, "The request to the provider"; research.md, sections 1 to 4 and 8); in `src/wixqa_rag/standin.py`, the stand-in judge of `judge.json` and its log of requests (research.md, section 11) (depends on T032)
+- [ ] T034 [US1] (coding agent) `src/wixqa_rag/judging.py`, `make`: the 13 steps, the bounds printed, the loop with the budget, retries and the time of a request, the statuses, the record of contracts/records.md written next to its place, checked and moved; the result lines of contracts/cli.md (depends on T032, T033, T035 for the check of its own record)
+- [ ] T035 [US1] (coding agent) `src/wixqa_rag/judging.py`, `read` and `check`: J1 to J15 (depends on T032)
+- [ ] T036 [US1] (coding agent) In `src/wixqa_rag/cli.py`, the group `judge` with `make` and `check` (contracts/cli.md); create `evals/judges/judge-001.json` with the values and texts of contracts/records.md, byte for byte as the canonical form gives them (depends on T034, T035)
+- [ ] T037 [US1] (coding agent) Run the tests of T020 to T030 and every test of the workspace tier, and confirm that each passes with no acceptance test changed; confirm the same in `checks` and report its identifier (SC-001, SC-005, SC-006, SC-007)
+
+**Checkpoint (green)**: User Stories 2 and 1 are done: the MVP, a judging of the example run recorded, checked and refused as the spec says
+
+---
+
+## Phase 5: User Story 3 - TPR and TNR on every judging, and the judge's figures only after calibration passes (Priority: P3)
+
+**Goal**: `judge report` gives the rates in the three breakdowns and per kind, the note, the threshold, each figure or its withholding line, and the items on which the judge erred
+
+**Independent Test**: AC-010 to AC-013 on the judging of AC-004
+
+### Tests for User Story 3 (testing agent) ⚠️
+
+- [ ] T038 [P] [US3] (testing agent) Acceptance test for check AC-010 in `tests/acceptance/test_s9_ac_010_judge_report_no_threshold.py`: every line of the spec, and the lines of the breakdowns and kinds with the values of data-model.md, "The report of the complete judging"
+- [ ] T039 [P] [US3] (testing agent) Acceptance test for check AC-011 in `tests/acceptance/test_s9_ac_011_judge_report_threshold_050.py`, with the three breakdowns of each figure of data-model.md
+- [ ] T040 [P] [US3] (testing agent) Acceptance test for check AC-012 in `tests/acceptance/test_s9_ac_012_judge_report_threshold_080.py`
+- [ ] T041 [P] [US3] (testing agent) Acceptance test for check AC-013 in `tests/acceptance/test_s9_ac_013_judge_report_per_item.py`: exactly the two items, each with its kind, question, known label, verdict and the reason written in `tests/data/stand-in/judge.json`
+- [ ] T042 [P] [US3] (testing agent) Unit tests in `tests/unit/test_judge_report.py` for `judgereport`: rates as exact fractions, four places rounded half to even, `undefined (0 of 0)`; the breakdowns and kinds; the figures with *N* the questions of the set for `correct` and the answered questions for `grounded`; the order of the withholding conditions and their words (incomplete, no threshold, an undefined rate, TPR below, TNR below), per criterion; a rate exactly at the threshold reaches it; `threshold.json` read by default and refused when it breaks its form; `--threshold none`; a judging that fails its check refused; the note on every report, an incomplete judging's included; `run report` unchanged
+- [ ] T043 [US3] (testing agent) Run the tests of T038 to T042 and confirm that each fails because the code is missing; report the line on which each acceptance test fails and the identifier of the `checks` run
+
+**Checkpoint (red)**: Every test of User Story 3 exists and fails
+
+### Implementation for User Story 3
+
+- [ ] T044 [US3] (coding agent) `src/wixqa_rag/judgereport.py`: `rates`, `figures`, `withheld`, `report`, `NOTE` (data-model.md, "Calibration and the report"; contracts/cli.md, "`judge report`")
+- [ ] T045 [US3] (coding agent) In `src/wixqa_rag/cli.py`, `judge report` with `--threshold` and `--per-item` (depends on T044)
+- [ ] T046 [US3] (coding agent) Run the tests of T038 to T042 and every test of the workspace tier, and confirm that each passes with no acceptance test changed; confirm the same in `checks` and report its identifier (SC-002, SC-004)
+
+**Checkpoint (green)**: User Stories 1 to 3 are done on the example data
+
+---
+
+## Phase 6: User Story 4 - The first calibration: the baseline run is judged with `calibration-001`, and the owner sets the threshold (Priority: P4)
+
+**Goal**: The tests that read the free build, the judging and the threshold exist; the workflow can start the build and the judging from `runs.json`
+
+**Independent Test**: The tests of AC-014 and AC-017, AC-018 and of the records of AC-015 and AC-016 exist and fail; `read-run-request.sh` reads both entries of `runs.json`
+
+### Tests for User Story 4 (testing agent) ⚠️
+
+- [ ] T047 [P] [US4] (testing agent) Acceptance test for check AC-014 in `tests/acceptance/test_s9_ac_014_judge_make_real_provider.py` (marker `paid`): the command as written, with the provider; the lines of the spec and `replies off price: 0`; what it left stays under `data/`
+- [ ] T048 [P] [US4] (testing agent) Test of the record of AC-015 in `tests/acceptance/test_s9_ac_015_calibration_001_record.py` (markers `real_data` and `judging`): `evals/calibration/calibration-001.json` exists with 400 items, 100 known-good and 100 known-bad for each criterion, 50 questions of each part, the seed 20261130; `python -m wixqa_rag calibration check --name calibration-001` passes; `PROJECT.md` names it in exactly one line `- Calibration set:`
+- [ ] T049 [P] [US4] (testing agent) Test of the record of AC-016 in `tests/acceptance/test_s9_ac_016_baseline_judging_record.py` (markers `real_data` and `judging`): the run that `PROJECT.md` names has exactly one judging; `python -m wixqa_rag judge check --run "$r"` passes; the judging is complete, names `calibration-001` and `judge-001`, has 400 items judged, and `spent_usd` is at most 2.00 and at most its `budget_usd`
+- [ ] T050 [P] [US4] (testing agent) Acceptance test for check AC-017 in `tests/acceptance/test_s9_ac_017_baseline_judging_report.py` (markers `real_data` and `judging`): the command as written
+- [ ] T051 [P] [US4] (testing agent) Acceptance test for check AC-018 in `tests/acceptance/test_s9_ac_018_threshold_recorded.py` (markers `real_data` and `judging`): the command as written; `calibration threshold:` with the two values of `evals/calibration/threshold.json`; for each criterion either its three figure lines or one withholding line that names a rate below the threshold; the note
+- [ ] T052 [P] [US4] (testing agent) Unit tests in `tests/unit/test_read_run_request_kinds.py` for `.github/scripts/read-run-request.sh`, in the manner of `tests/unit/test_read_run_request.py`: the entries of kind `calibration` and `judging` give the outputs of contracts/workflow.md; each missing or extra field, a value of the wrong form, a judge config that does not exist, and a `PROJECT.md` without exactly one line `- Calibration set:` for a judging fail with an error naming the label; the kinds `run` and `depth` and `run:baseline` give what they gave
+- [ ] T053 [US4] (testing agent) Run the tests of T047 to T052 and confirm that each fails: T047 with `OPENAI_API_KEY` unset, at the reason that names the key; T048 to T051 because the records do not exist; T052 because the script does not know the kinds; report the lines
+
+**Checkpoint (red)**: Every test of User Story 4 exists and fails
+
+### CI/CD (DevOps agent)
+
+- [ ] T054 [US4] (DevOps agent) In `.github/scripts/read-run-request.sh`, the kinds `calibration` and `judging` of contracts/workflow.md, "The request file and `read-run-request.sh`", and the comment at its head
+- [ ] T055 [US4] (DevOps agent) In `.github/workflows/acceptance.yml`: in the job "make a run", the steps of the kinds `calibration` and `judging` (contracts/workflow.md, "The jobs"), the key only in the step of `judge make`, the search for the key before anything is saved; the jobs "record the calibration set" and "record the judging"; the comment at the head of the file for the two labels and for `acceptance:paid` (two paid tests); every other label byte for byte as before
+- [ ] T056 [US4] (DevOps agent) Run T052 and confirm that it passes, with `tests/unit/test_read_run_request.py` unchanged and passing; confirm that `LABEL=run:calibration-001 BRANCH=009-judge-and-calibration bash .github/scripts/read-run-request.sh` and `LABEL=run:judge-001 …` print the outputs of contracts/workflow.md (the second fails until T065 adds the line `- Calibration set:` to `PROJECT.md`, naming that line); push and confirm that `checks` is green; report the identifiers
+
+**Checkpoint**: The workflow can start the free build; the paid judging waits for the review, the build and the owner
+
+---
+
+## Phase 7: Polish & Cross-Cutting Concerns
+
+### Texts
+
+- [ ] T057 [P] (coding agent) Update `README.md`: the judge and the calibration set among what exists, in the words of the constitution 2.0.0 (no hand labels; the line "an automatic judge whose verdicts are checked against human labels" and the row for `evals/` changed); the status line true to that day (the code exists; no calibration set, judging or threshold is recorded); wherever a rate is mentioned, the note of FR-012 in its own words with its two points
+- [ ] T058 [P] (coding agent) Update `evals/README.md`: rows for `judges/` and `calibration/`; in the row for `runs/`, the folder `judgings/` of a run; remove the row `labels/` and the folder `evals/labels/` with its `.gitkeep` (research.md, section 10); confirm with `grep` that no file names `evals/labels`
+- [ ] T059 (coding agent) Type Part A of `specs/009-judge-and-calibration/quickstart.md` step by step in a workspace; correct in quickstart.md what does not match the commands as built, and replace its first sentence with what was typed, on which commit
+- [ ] T060 (orchestrator) If #25 was merged after T003: rebase onto `main`, resolve the conflicts (`README.md`, `evals/README.md`, `tests/unit/test_skeleton_example_data.py`, the workflows), run the workspace tier, push, and confirm that `checks` is green; report the new base
+
+**Checkpoint (review)**: The code review agent has checked the whole diff against spec.md, the constitution 2.0.0 and contracts/, in particular that `run make`, `run check`, `run report` and `run compare` do and write what they did; that no request shows an item, a kind or a known label; that the judging never writes under a run's three files; that the key reaches only `judge make`; and that the amendment and `PROJECT.md` are exactly C1 to C11 and P1 to P11 of the spec. Every finding is closed, each fix with its test first; `checks` is green on the head. No paid step starts before this point
+
+### Acceptance and evidence (REQUIRED - last)
+
+- [ ] T061 (free) (coding agent) Confirm that `checks` is green on the head and the head on GitHub equals the local head; add the label `acceptance:example`, then `acceptance:full`, on that head; confirm that each is green and added no commit; report the identifiers
+- [ ] T062 (coding agent) Run every check AC-001 to AC-013 of spec.md exactly as written, in a workspace, and report each with its outcome; none is reported as passed that was not run
+- [ ] T063 (paid) (coding agent) AC-014: add the label `acceptance:paid` on the reviewed head (at most 0.10 US dollar for AC-014 and 0.01 for spec 3's paid test; go-ahead of the owner for paid runs within budget); report every line of AC-014 from the job log, `spent_usd` of both tests, and the replies' model name and `replies off price`. If the provider refuses a setting, stop and tell the owner through the orchestrator
+- [ ] T064 (free) (coding agent) AC-015: confirm that nothing is left to push and that the heads agree; add the label `run:calibration-001`; push nothing until the recording job has ended; report every line of AC-015 from the log, among them `gold articles:` and `item texts:`, and the skipped questions; confirm that the recording job added exactly `evals/calibration/calibration-001.json` in one commit; pull
+- [ ] T065 (spec agent) Add to "Decided" of `PROJECT.md` the line `` - Calibration set: `calibration-001`, built on <day> from `golden-001`, 100 questions, seed 20261130. `` (spec, P8), the day read from the recording commit; the orchestrator commits it; then T056's second command passes
+- [ ] T066 (spec agent) Before the paid judging: from the lines of T064, `evals/judges/judge-001.json` and the baseline run, compute the bound of the judging and the largest bound of one answer and one item, and recompute the estimate of research.md, section 7, with the real gold-article lengths; record both in research.md, section 7, marked as computed on that day; ask a person to read the Standard tab of the pricing page (research.md, "Not checked", 1). Put before the owner, in plain words with a translation kept outside the repository: the bound (above 2.00 by construction), the estimate, what a stop at the budget would mean, and the recommendation. The paid judging waits for the owner's word
+- [ ] T067 (paid) (coding agent) AC-016, after T066 and the owner's word: confirm that nothing is left to push, the heads agree, `checks` is green, and T061 ended green; add the label `run:judge-001`; push nothing until the recording job has ended; report the judging identifier, the exit code, every line of AC-016 and of the two reports from the log, and `spent_usd`; confirm that the recording job added exactly the four files of the judging in one commit; pull. If the judging stopped at its budget or failed: stop, tell the owner through the orchestrator, and make no further attempt without the owner's word
+- [ ] T068 (coding agent) AC-017: report every line of `judge report --threshold none` and of `--per-item` from the log of T067; if a workspace with the pinned dataset copy is at hand, type AC-017 as written and report its outcome; report nothing as passed that was not run
+- [ ] T069 (the owner; prepared by the spec agent) Present to the owner TPR and TNR of each criterion in the three breakdowns and per kind, the note and its two points, every item on which the judge erred with its reason, and the options for the threshold with the one the spec agent recommends, in plain words with a translation kept outside the repository; the owner sets the threshold (FR-024)
+- [ ] T070 (spec agent) Record the owner's threshold: `evals/calibration/threshold.json` (contracts/records.md), with the day and the judging; the amendment of the constitution that replaces `TODO(CALIBRATION_THRESHOLD)` by the owner's values or by the place of the file, with its version (PATCH or MINOR as the owner's text requires), the "Last Amended" date and its Sync Impact Report; the line of the threshold in "Decided" of `PROJECT.md`; the owner approves the amendment before it is committed
+- [ ] T071 (DevOps agent) Remove `and not judging` from `.github/workflows/checks.yml` and the scopes of `.github/workflows/acceptance.yml` where T004 added it, in a commit of its own, after T064, T065, T067 and T070 are on the branch; add `acceptance:full` on that head and confirm that the tests of T048 to T051 pass there; confirm that `git diff origin/main -- .github/` shows only the changes of T054 and T055; report the identifiers
+- [ ] T072 (coding agent) Update the texts to what the repository now holds: the status line of `README.md` and the rows of `evals/README.md`, with `calibration-001`, the judging of the baseline run, its rates and the threshold, and the note of FR-012 next to every rate; the first sentence of `quickstart.md` with what ran, by which workflow runs. Every day is read from the record it cites
+- [ ] T073 (spec agent) Set the status line of issue #27 to what exists and what was decided, with the judging identifier and the threshold
+- [ ] T074 (coding agent) Write the description of pull request #28 to what was built and found: the amendment to 2.0.0, the calibration set and its rule, the judge and its settings, the judging of the baseline run with its identifier, spend, TPR and TNR with the note and its two points, the owner's threshold and which figures it lets through, and what was not measured (the judge's error on real answers; any comparison of runs on verdicts); it ends with `Spec: specs/009-judge-and-calibration`, `Closes #27` and `Run: none`. Confirm that the head of the pull request on GitHub is the local head and that the description names that head's state; mark the pull request ready; only then tell the owner to merge by squash with the title `feat(judge): the judge and its calibration on known answers` and the description as the commit message
+
+> **NOTE: This feature changes nothing that the pipeline retrieves or answers, so its pull request states `Run: none`. The judging of the baseline run is named in the description.**
+
+---
+
+## Dependencies & Execution Order
+
+### Phase Dependencies
+
+- **Setup (Phase 1)**: T001 first; T002 and T003 after T001; T004 after T003; T005 after T004
+- **Foundational (Phase 2)**: after Setup; blocks Phases 3 to 5
+- **Phase 3 (US2)**: after Phase 2; T015 before T016; T019 after T016 to T018
+- **Phase 4 (US1)**: its tests (T020 to T030) can be written with Phase 3; T031 after T019 (the acceptance tests need the build); T032 after T031; T037 after T032 to T036
+- **Phase 5 (US3)**: its tests can be written with Phase 4; T043 before T044; T046 after T037, T044, T045
+- **Phase 6 (US4)**: its tests can be written with Phase 5; T053 before T054; T056 after T054, T055
+- **Phase 7**: texts after T046 and T056; T060 before the review; then T061 to T074 in this order, T069 and T070 waiting for the owner
+
+### User Story Dependencies
+
+- **US2 (P2)**: the example data of Phase 2
+- **US1 (P1)**: US2's build for its acceptance tests; its unit tests need nothing else
+- **US3 (P3)**: US1's judging
+- **US4 (P4)**: US1 to US3, the workflow, the review, and the owner
+
+### Parallel Opportunities
+
+- T002 with T003; T006 to T008; T010 to T014; T020 to T030; T038 to T042; T047 to T052; T054 with T055 (different files; T056 after both); T057 with T058
+- Nothing in "Acceptance and evidence" runs in parallel: each job ends before the next step
+
+---
+
+## Parallel Example: User Story 1
+
+```bash
+Task: "Acceptance test for check AC-004 in tests/acceptance/test_s9_ac_004_judge_make_example.py"
+Task: "Acceptance test for check AC-005 in tests/acceptance/test_s9_ac_005_judge_requests_blind.py"
+Task: "Unit tests in tests/unit/test_judgeconfig.py"
+Task: "Unit tests in tests/unit/test_judging_check.py"
+```
+
+---
+
+## Implementation Strategy
+
+1. The documents and the amendment on the branch; the deselection of `judging` (T001 to T005).
+2. The example data (T006 to T009).
+3. User Story 2, red, then green (T010 to T019).
+4. User Story 1, red, then green (T020 to T037): the MVP, a judging of the example run.
+5. User Story 3, red, then green (T038 to T046).
+6. User Story 4's tests and the workflow (T047 to T056).
+7. Texts, rebase if needed, review (T057 to T060, checkpoint).
+8. The paid check, the free build, the owner's word on the bound, the paid judging, the threshold, the texts and the description (T061 to T074).
+
+## Task counts by role
+
+| Role | Tasks | Count |
+|---|---|---|
+| Testing agent | T006 to T015, T020 to T031, T038 to T043, T047 to T053 | 35 |
+| Coding agent | T016 to T019, T032 to T037, T044 to T046, T057 to T059, T061 to T064, T067, T068, T072, T074 | 24 |
+| DevOps agent | T004, T005, T054 to T056, T071 | 6 |
+| Spec agent | T002, T065, T066, T070, T073 | 5 |
+| Orchestrator | T001, T003, T060 | 3 |
+| Owner | T069 (prepared by the spec agent) | 1 |
+| **All** | T001 to T074 | **74** |
+
+Paid: T063 (at most 0.10 + 0.01 US dollar) and T067 (at most 2.00). Free on GitHub Actions: T061, T064. The code review is the checkpoint before T061, not a task.

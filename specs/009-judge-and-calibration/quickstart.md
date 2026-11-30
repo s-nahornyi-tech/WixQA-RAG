@@ -1,0 +1,29 @@
+# Quickstart: Judge and calibration
+
+**Feature**: `009-judge-and-calibration` | **Date**: 2026-11-30 | **Plan**: [plan.md](plan.md)
+
+Nothing of this guide has been typed yet: the commands do not exist. Its outcomes are those the spec and [contracts/cli.md](contracts/cli.md) fix for the example data. Task T059 types Part A step by step and corrects this guide where it differs from the commands as built.
+
+## Part A: without a key, nothing spent
+
+In a checkout with the project's environment and `OPENAI_API_KEY` unset; no PostgreSQL is needed. Start with `data/` holding no `calibration/`, `runs-judge/`, `stand-in-requests/` or `rejected-judgings/`.
+
+1. **Build the example calibration set** (AC-001): `python -m wixqa_rag calibration build --question-set harness --size 4 --seed 7 --name example --out-dir data/calibration --data-dir tests/data/harness --sets-dir tests/data/sets`. The output has `questions drawn: 4`, `hxa: 2`, `hxb: 2`, `items: 16` and ends with `calibration build: done`; `cmp data/calibration/example.json tests/data/calibration-sets/harness-s7.json` finds no difference.
+2. **Check it** (AC-002): `python -m wixqa_rag calibration check --name example --calibration-dir data/calibration --data-dir tests/data/harness --sets-dir tests/data/sets` ends with `calibration check: passed`; with `--calibration-dir tests/data/calibration-sets-invalid` it prints two `difference:` lines and ends with `calibration check: failed`, exit code 1.
+3. **Judge the example run with the stand-in judge** (AC-004): `cp -r tests/data/runs data/runs-judge`, then `python -m wixqa_rag judge make --run 20261101T100000Z-example-a --calibration-set example --calibration-dir data/calibration --judge-config tests/data/judges/harness.json --name harness --stand-in tests/data/stand-in --data-dir tests/data/harness --sets-dir tests/data/sets --runs-dir data/runs-judge`. The output has `items judged: 16`, `questions judged: 4`, `not_answered: 4`, `judging complete: yes`, `spent_usd: 0.01184000`, `record check: passed`, `judge make: done`. The requests the stand-in received are in `data/stand-in-requests/<judging id>.jsonl`.
+4. **Check the judging and the run** (AC-006): `python -m wixqa_rag judge check --run 20261101T100000Z-example-a --calibration-dir data/calibration --runs-dir data/runs-judge --sets-dir tests/data/sets --data-dir tests/data/harness` ends with `judge check: passed`; `python -m wixqa_rag run check --runs-dir data/runs-judge --sets-dir tests/data/sets` still prints `runs: 4`, `failed runs: 0`.
+5. **Report it** (AC-010 to AC-013): `python -m wixqa_rag judge report --run 20261101T100000Z-example-a --judging "$(ls data/runs-judge/20261101T100000Z-example-a/judgings)" --calibration-dir data/calibration --runs-dir data/runs-judge --sets-dir tests/data/sets --data-dir tests/data/harness --threshold none`: *correct* TPR 4 of 4, TNR 3 of 4; *grounded* TPR 3 of 4, TNR 4 of 4; the calibration note; both figures withheld because no threshold is set. With `--threshold tests/data/calibration/threshold-050.json`: `correct, all questions: 3 of 8 (0.3750)` and `grounded, all questions: 3 of 4 (0.7500)`. With `threshold-080.json`: both withheld, each naming the rate below 0.8. With `--per-item`: the two items on which the stand-in disagrees with the known label.
+6. **The budget** (AC-008): `judge make` as in step 3 with `--name budget --budget-usd 0.015` ends with `judge make: stopped`, exit code 3, `questions judged: 2`, `not_judged: 2`, `spent_usd: 0.00896000`; its report withholds every figure because the judging is incomplete.
+7. **The tests**: `python -m pytest -m "not provider and not real_data and not paid and not reranker and not judging"` passes (the tests marked `store` need a PostgreSQL; none of this feature does).
+
+## Part B: on GitHub, in order
+
+Each label is set only when the head of the pull request on GitHub equals the local head (compare the hashes). No push is made from the moment a label is set until its job has ended; then the branch is pulled.
+
+1. **`acceptance:example`, then `acceptance:full`** (free) on the reviewed head.
+2. **`acceptance:paid`** (paid, at most 0.10 + 0.01 US dollar; AC-014). The log has `items judged: 16`, `questions judged: 4`, `judging complete: yes`, `record check: passed`, `judge make: done`, and `replies off price: 0`.
+3. **`run:calibration-001`** (free; AC-015). The log has `questions drawn: 100`, `wixqa_expertwritten: 50`, `wixqa_simulated: 50`, `items: 400`, the two lines of the known labels, `calibration build: done`, `calibration check: passed`, and the lines `gold articles:` and `item texts:`. The recording job adds `evals/calibration/calibration-001.json`. The spec agent adds the line `- Calibration set:` to `PROJECT.md`.
+4. **Before the paid judging**: the spec agent puts the bound of the judging, the gold-article lengths of step 3, and the estimate of research.md, section 7, before the owner; a person reads the Standard tab of the provider's pricing page (research.md, "Not checked", 1).
+5. **`run:judge-001`** (paid, at most 2.00 US dollars; AC-016). The log has `items judged: 400`, `judging complete: yes`, `spent_usd:` not above 2.00, `judge make: done`, `judge check: passed`, and the two reports. The recording job adds the four files of the judging.
+6. **Read the result** (AC-017): `python -m wixqa_rag judge report --run 20261129T223523Z-baseline --judging "$(ls evals/runs/20261129T223523Z-baseline/judgings)" --threshold none`, and the same with `--per-item`, in a checkout with the pinned dataset copy. The owner reads the rates, the note and every error of the judge, and sets the threshold.
+7. **After the owner's threshold** (AC-018): `evals/calibration/threshold.json` and the amended constitution are on the branch; `judge report` without `--threshold` prints `calibration threshold:` with the owner's values and each figure or its withholding line.
