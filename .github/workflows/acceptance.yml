@@ -1438,6 +1438,20 @@ jobs:
           PULL_REQUEST: ${{ github.event.pull_request.number }}
           LABEL: ${{ github.event.label.name }}
         run: |
+          # The label goes into the address of an API call, so only the labels of this workflow
+          # reach it: the three fixed labels "acceptance:*", and "run:" followed by a name of a
+          # run, as .github/scripts/read-run-request.sh accepts it (lower-case letters, digits and
+          # single hyphens, at most 40 characters). Any other label calls no API.
+          case "${LABEL}" in
+            acceptance:example | acceptance:full | acceptance:paid) ;;
+            *)
+              name="${LABEL#run:}"
+              if [[ "${LABEL}" != run:* ]] || [[ ! "${name}" =~ ^[a-z0-9]+(-[a-z0-9]+)*$ ]] || [ "${#name}" -gt 40 ]; then
+                echo "::error title=acceptance::The label ${LABEL} is not a label of this workflow, so it is not removed by this job. Remove it by hand."
+                exit 1
+              fi
+              ;;
+          esac
           # In the address of the label, the colon is written as %3A.
           address="repos/${GITHUB_REPOSITORY}/issues/${PULL_REQUEST}/labels/${LABEL/:/%3A}"
           if problem="$(gh api --method DELETE "${address}" 2>&1 > /dev/null)"; then
