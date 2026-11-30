@@ -39,13 +39,16 @@ CHOSEN = re.compile(
 
 
 def section(text: str, number: int) -> list[str]:
+    """The lines of section `number`: every line after the one heading that starts with
+    `## <number>.` and before the next heading of the same level (a line that starts with
+    `## `), or the end of the document. As in spec 004's `section_7`, sections 1 to 7 end at
+    the heading `## <number + 1>.`, which is the next one; section 8 ends at `## Amendments`,
+    which the experiment template puts after it."""
     lines = text.split("\n")
     starts = [at for at, line in enumerate(lines) if line.startswith(f"## {number}.")]
-    ends = [at for at, line in enumerate(lines) if line.startswith(f"## {number + 1}.")]
-    assert len(starts) == 1 and len(ends) == 1 and starts[0] < ends[0], (
-        f"the document has one heading `## {number}.` and, after it, one `## {number + 1}.`"
-    )
-    return lines[starts[0] + 1 : ends[0]]
+    assert len(starts) == 1, f"the document has one heading `## {number}.`"
+    ends = [at for at, line in enumerate(lines) if at > starts[0] and line.startswith("## ")]
+    return lines[starts[0] + 1 : ends[0] if ends else len(lines)]
 
 
 def named_line(text: str, start: str) -> str:
