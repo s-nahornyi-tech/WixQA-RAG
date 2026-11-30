@@ -33,7 +33,7 @@
 # recorded in the repository. No other scope runs a test marked "paid".
 #
 # Label "run:<name>", after the owner's go-ahead for that run: the job "make a run" reads the
-# request of the label, restores the index wixqa-001 from its snapshot, fetches the dataset, and
+# request of the label, restores every index that has a snapshot record, fetches the dataset, and
 # types one command once, "run make" on the question set golden-001. For "run:baseline" the request
 # is fixed: the config baseline-001, named "baseline", as in spec 3. For any other name it is the
 # entry of that name in specs/<branch>/runs.json: its config and, when the entry says so, the
@@ -207,17 +207,18 @@ jobs:
       # whole scope. Neither scope runs a test marked "paid"; the tests marked "baseline" read
       # the recorded baseline run and run here (specs/003-end-to-end-skeleton/research.md,
       # section 16). The tests marked "experiment" read the recorded runs of an experiment and its
-      # experiment document, which are on the branch, and run here as well
-      # (specs/004-exp-more-passages/research.md, section 6). In this job the provider key
-      # reaches the three steps that run pytest, and the step that looks for the key in the files
-      # of the paid test before they are saved. The reports are written outside the repository.
+      # experiment document; neither scope runs them until both are on the branch, and the
+      # exclusion is then removed in a commit of its own (specs/004-exp-more-passages/research.md,
+      # section 6; specs/005-exp-title-in-passage/research.md, section 8). In this job the
+      # provider key reaches the three steps that run pytest, and the step that looks for the key
+      # in the files of the paid test before they are saved. The reports are written outside the repository.
       - name: Tests that need no published dataset
         id: tests_example
         if: ${{ steps.scope.outputs.scope != 'paid' }}
         env:
           OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
         run: >-
-          uv run pytest -m "not real_data and not paid"
+          uv run pytest -m "not real_data and not paid and not experiment"
           --junit-xml="${RUNNER_TEMP}/junit-example.xml"
 
       - name: Publish the results of these tests as annotations
@@ -236,7 +237,7 @@ jobs:
         run: bash .github/scripts/check-worktree.sh
 
       # The scope "full" adds the tests marked real_data, so that both steps together run every
-      # test but those marked "paid". They run on their own so that the verdict lines of their commands can be told from
+      # test but those marked "paid" or "experiment". They run on their own so that the verdict lines of their commands can be told from
       # those of the tests on example data. They start only when every step above succeeded:
       # an index built in a run with a failed test would not be published, and the provider
       # would have been paid for nothing. The output that pytest captures for each test goes
@@ -261,7 +262,7 @@ jobs:
           bash .github/scripts/watch-store.sh 60 &
           watcher="$!"
           status=0
-          uv run pytest -m "real_data and not paid" -o junit_logging=all \
+          uv run pytest -m "real_data and not paid and not experiment" -o junit_logging=all \
             --junit-xml="${RUNNER_TEMP}/junit-real-data.xml" || status="$?"
           kill "${watcher}" 2> /dev/null || true
           wait "${watcher}" 2> /dev/null || true

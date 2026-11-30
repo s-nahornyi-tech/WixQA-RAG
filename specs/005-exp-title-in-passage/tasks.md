@@ -57,9 +57,9 @@ Rules learned from specs 3 and 004:
 
 ### CI/CD (DevOps agent)
 
-- [ ] T002 Add `and not experiment` again to the selection of tests in `.github/workflows/checks.yml` and in the scopes `example` and `full` of `.github/workflows/acceptance.yml` (contracts/workflow.md, "The selection of tests"; research.md, section 8)
-- [ ] T003 Before T002 is pushed, run `uv run pytest -m experiment` in a workspace on the rebased branch and confirm that spec 004's tests marked `experiment` pass; report the counts. They are left out of the selections from T002 until T040
-- [ ] T004 Open the pull request from `005-exp-title-in-passage` to `main` as a draft, titled `exp(retrieval): the article title at the start of each passage` or of the same form, with a description that says what exists on that day and ends with `Spec: specs/005-exp-title-in-passage`, `Closes #<issue of spec 005>` and `Run: none yet`; confirm that `checks` runs and is green, and report its identifier
+- [x] T002 Add `and not experiment` again to the selection of tests in `.github/workflows/checks.yml` and in the scopes `example` and `full` of `.github/workflows/acceptance.yml` (contracts/workflow.md, "The selection of tests"; research.md, section 8)
+- [x] T003 Before T002 is pushed, run `uv run pytest -m experiment` in a workspace on the rebased branch and confirm that spec 004's tests marked `experiment` pass; report the counts. They are left out of the selections from T002 until T040
+- [x] T004 Open the pull request from `005-exp-title-in-passage` to `main` as a draft, titled `exp(retrieval): the article title at the start of each passage` or of the same form, with a description that says what exists on that day and ends with `Spec: specs/005-exp-title-in-passage`, `Closes #<issue of spec 005>` and `Run: none yet`; confirm that `checks` runs and is green, and report its identifier
 
 **Checkpoint**: The branch starts from `main` with spec 004; `checks` is green
 
