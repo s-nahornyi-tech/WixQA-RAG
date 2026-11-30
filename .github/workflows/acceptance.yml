@@ -215,10 +215,9 @@ jobs:
       # whole scope. Neither scope runs a test marked "paid"; the tests marked "baseline" read
       # the recorded baseline run and run here (specs/003-end-to-end-skeleton/research.md,
       # section 16). The tests marked "experiment" read the recorded runs of an experiment and its
-      # experiment document (specs/004-exp-more-passages/research.md, section 6). On the branch
-      # of specs/006-exp-hybrid-search they are left out until its records and section 7 of its
-      # experiment document are on the branch; then "and not experiment" is removed in a commit
-      # of its own (specs/006-exp-hybrid-search/research.md, section 10). In this job the provider
+      # experiment document, which are on the branch, and run here as well
+      # (specs/004-exp-more-passages/research.md, section 6;
+      # specs/006-exp-hybrid-search/research.md, section 10). In this job the provider
       # key reaches the three steps that run pytest, and the step that looks for the key in the
       # files of the paid test before they are saved. The reports are written outside the
       # repository.
@@ -228,7 +227,7 @@ jobs:
         env:
           OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
         run: >-
-          uv run pytest -m "not real_data and not paid and not experiment"
+          uv run pytest -m "not real_data and not paid"
           --junit-xml="${RUNNER_TEMP}/junit-example.xml"
 
       - name: Publish the results of these tests as annotations
@@ -247,8 +246,7 @@ jobs:
         run: bash .github/scripts/check-worktree.sh
 
       # The scope "full" adds the tests marked real_data, so that both steps together run every
-      # test but those marked "paid" (and, on the branch of specs/006-exp-hybrid-search for now,
-      # those marked "experiment"). They run on their own so that the verdict lines of their commands can be told from
+      # test but those marked "paid". They run on their own so that the verdict lines of their commands can be told from
       # those of the tests on example data. They start only when every step above succeeded:
       # an index built in a run with a failed test would not be published, and the provider
       # would have been paid for nothing. The output that pytest captures for each test goes
@@ -273,7 +271,7 @@ jobs:
           bash .github/scripts/watch-store.sh 60 &
           watcher="$!"
           status=0
-          uv run pytest -m "real_data and not paid and not experiment" -o junit_logging=all \
+          uv run pytest -m "real_data and not paid" -o junit_logging=all \
             --junit-xml="${RUNNER_TEMP}/junit-real-data.xml" || status="$?"
           kill "${watcher}" 2> /dev/null || true
           wait "${watcher}" 2> /dev/null || true
