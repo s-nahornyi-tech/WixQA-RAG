@@ -44,7 +44,7 @@ The values of `passages_without_stems`, `candidates_per_list` and `postgresql` a
 
 ## An entry of `results.jsonl` of a hybrid run
 
-The entry of `hxb-002` in the example (values of rank and score are illustrations, except where the spec fixes them):
+The entry of `hxb-002` in the example. The keyword rank values are illustrations; each `fused_score` is `float` of the exact score (for `hx-006`, 1/66 + 1/61 = 127/4026):
 
 ```json
 {
@@ -54,7 +54,7 @@ The entry of `hxb-002` in the example (values of rank and score are illustration
   "generation_list": ["hx-002", "hx-006", "hx-003"],
   "retrieved": [
     {"article_id": "hx-002", "passage_no": 0, "similarity": 0.5345224838248488, "dense_place": 2, "keyword_place": 2, "fused_score": 0.03225806451612903},
-    {"article_id": "hx-006", "passage_no": 0, "similarity": 0.0, "dense_place": 6, "keyword_place": 1, "fused_score": 0.03154495777446872},
+    {"article_id": "hx-006", "passage_no": 0, "similarity": 0.0, "dense_place": 6, "keyword_place": 1, "fused_score": 0.03154495777446597},
     {"article_id": "hx-003", "passage_no": 0, "similarity": 0.8017837257372732, "dense_place": 1, "keyword_place": null, "fused_score": 0.01639344262295082}
   ],
   "candidates": {
@@ -108,7 +108,9 @@ The other fields of the entry are spec 3's. The field order within `retrieved[]`
 | `hybrid.fuse(dense, keyword)` | function | Steps 3 and 4 of FR-002; lists of `(article_id, passage_no)`; returns the fused list with places and exact scores |
 | `hybrid.article_place(items, article_id)` | function | The smallest place of a passage of the article in a list of items, or `None` |
 | `store.make_keyword_side`, `store.keyword_search`, `store.drop_keyword_side` | functions | data-model.md, "The keyword side" |
-| `pipeline.Settings.search` | callable | Becomes `search(question, vector, top_k, time_left)` returning a `Retrieval`: `passages` and `candidates` (`None` for dense). For dense the passages are those of today and the entry is written as today |
+| `pipeline.Settings.search` | callable | Unchanged: `search(vector, top_k, time_left)` returning `Passage` values (spec 3). A run of the method `dense` sets only this one |
+| `pipeline.Settings.retrieve` | callable or `None` | New, with the default `None`: `retrieve(question, vector, top_k, time_left)` returning a `Retrieval` of `passages` and `candidates`. A run of the method `hybrid-rrf-v1` sets it, and the pipeline then calls it in place of `search`; when it is `None`, the pipeline calls `search` and writes the entry as today |
 | `pipeline.Passage` | value | Gains `dense_place`, `keyword_place`, `fused_score`, all `None` for dense; an entry writes them only when they are not `None` |
 | `depth.command(...)` | function | The command `retrieval depth` |
+| `depth.entry_of(question_id, gold, dense, keyword, has_stem)` | function | The line of `places.jsonl` of one listed question: `gold` its gold article ids in order; `dense` and `keyword` its two lists to 200 places as `(article_id, passage_no)`; `has_stem` a mapping from each gold article id to `true` or `false`. It computes every place, the fused places for 20, 50 and 100 included, with `hybrid.fuse` and `hybrid.article_place` |
 | `depth.summary_of(entries)` | function | The summary of data-model.md from the entries |

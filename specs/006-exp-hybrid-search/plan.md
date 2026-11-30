@@ -12,6 +12,7 @@ The technical approach:
 
 - **One optional config key**, `retrieval.method`, whose one written value is `hybrid-rrf-v1`; absent means dense search as today. `"dense"`, `null` and every other value are refused, so the leaf is never `null` and `baseline_value: null` in the experiment block means "absent" (research.md, section 6).
 - **The keyword side is a temporary table** of the run's own database session, made from the `passages` table of the audited index with `to_tsvector('english', text)`, checked against that table and against the audit, and dropped after the run. The schema of `wixqa-001`, its snapshot and its records do not change (research.md, sections 1 and 9).
+- **The search in the pipeline**: spec 3's `Settings.search(vector, top_k, time_left)` stays as it is for dense search, so spec 3's tests and their doubles keep checking the dense path unchanged; a hybrid run sets a new, optional `Settings.retrieve(question, vector, top_k, time_left)` (contracts/records.md, "Python names").
 - **The keyword list** is one SQL query: the distinct stems of the question joined by OR, matched with `@@`, ranked by `ts_rank(stems, query, 1)`, ties by article id and passage number (research.md, section 2). **The dense list** is spec 3's search with *N* in place of k.
 - **Fusion** is a pure function with exact fractions in a new module `hybrid.py` (research.md, section 4). *N* is a constant of that module, unset until the owner's choice is recorded in the spec; until then a hybrid config is refused (research.md, section 5).
 - **The depth check** is a new command, `retrieval depth`, built from the same functions; its result goes to `evals/diagnostics/<id>/`, apart from the run registry (research.md, section 7).
@@ -109,7 +110,7 @@ src/wixqa_rag/
 ├── depth.py                       # New: retrieval depth, summary_of
 ├── store.py                       # Adds make_keyword_side, keyword_search, drop_keyword_side
 ├── pipelineconfig.py              # Accepts retrieval.method (the one written value)
-├── pipeline.py                    # search(question, vector, top_k, time_left) -> Retrieval; places in retrieved; candidates
+├── pipeline.py                    # Settings.retrieve (optional) -> Retrieval; places in retrieved; candidates; search unchanged
 ├── making.py                      # Step 10h; the hybrid search; keyword_side in run.json; drop at the end
 └── cli.py                         # Adds the command group retrieval, with depth
 evals/configs/exp-hybrid.json      # New
@@ -166,7 +167,7 @@ One pull request from `006-exp-hybrid-search`, opened as a draft when the implem
 | FR-005 | Step 10h and its check | AC-001, AC-003; unit tests |
 | FR-006 | The workflow's restore unchanged | AC-007, AC-008 |
 | FR-007 | `keyword_side` in `run.json` | AC-001, AC-008 |
-| FR-008, FR-009 | `pipeline`: `Retrieval`, the places, `candidates` | AC-001, AC-002 |
+| FR-008, FR-009 | `pipeline`: `Settings.retrieve`, `Retrieval`, the places, `candidates` | AC-001, AC-002 |
 | FR-010 | `pipeline`: no search after a failed embedding; a failed search ends as today | AC-001 (`hxa-005`) |
 | FR-011 | Without the key, the dense path of today; no new field written | AC-001, AC-003, AC-005 |
 | FR-012, FR-013 | `runs.json`; label `run:exp-hybrid` | AC-007, AC-008 |

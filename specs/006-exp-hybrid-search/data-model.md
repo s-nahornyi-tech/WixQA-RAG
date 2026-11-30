@@ -131,7 +131,7 @@ For each breakdown `all`, `single`, `multi` (constitution, Principle VIII), over
 | `by_candidates` | For each of `"20"`, `"50"`, `"100"`: `all_in_dense`, `all_in_keyword`, `all_in_either` (each gold article within the first *N* places of at least one list), `all_in_both` (of both), `gold_in_fused_first_5` and `gold_articles` (the count of gold articles with a fused place of at most 5, of all gold articles), `all_in_fused_first_5` (questions) |
 | `gold_without_stem` | Gold articles that no passage of their own holds a stem of the question for |
 
-Each count is a whole number; a share is written next to it as a number of 4 decimals, and the denominator is the `questions` of the breakdown. `depth.summary_of(entries)` computes the summary from the entries; the check writes the summary it computes and compares it with a second computation from the written `places.jsonl` before it moves the files into place.
+Each count is a whole number. Next to each count `<name>` stands `<name>_share`: the count divided by the `questions` of the breakdown, or, for `gold_in_fused_first_5`, by `gold_articles`; computed exactly as a fraction and written once as a floating-point number, as spec 2 writes its shares; `null` when the denominator is 0. `depth.entry_of` makes the line of one question (contracts/records.md, "Python names"). `depth.summary_of(entries)` computes the summary from the entries; the check writes the summary it computes and compares it with a second computation from the written `places.jsonl` before it moves the files into place.
 
 ## The request file `runs.json`, kind `depth`
 
