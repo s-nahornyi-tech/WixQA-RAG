@@ -57,6 +57,8 @@ Makes one run of the pipeline on the question set `V` and writes its record (FR-
 
 An unknown option, a missing required option and a value that is missing are wrong arguments in the sense of spec 1's rule 7. A name of the wrong form and a budget that is not a number above 0 are step 1.
 
+**Added on 2026-11-30 by spec 004** (`specs/004-exp-more-passages`, FR-002 to FR-006): the option `--baseline ID`, which makes the run an experiment run on the run `ID`, with a step 10a between steps 10 and 11 and two result lines after `audit outcome:`. Without the option nothing in this contract changes. The option is fixed in spec 004's [contracts/cli.md](../../004-exp-more-passages/contracts/cli.md).
+
 The command works in the order of the eleven steps of [../data-model.md](../data-model.md), "The steps before a run", and ends at the first that does not hold. Then:
 
 12. The bounds are computed and printed.

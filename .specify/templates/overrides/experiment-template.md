@@ -113,7 +113,7 @@ So, for a number of lost questions, the smallest number gained that passes:
 
 For more lost questions, *p* is computed by the formula. The decision records gained, lost, *n* and *p* over all questions, and gained and lost among the multi-article questions. The test is applied over all questions only, not separately to the multi-article questions.
 
-**Chance.** The golden set is one draw of questions, and a small difference between gained and lost can come from which questions happen to be in it: 3 gained and 0 lost give *p* = 0.25. The test bounds that risk only for this draw. No run has measured how much the lists of two runs of the same config differ, and the test does not cover that.
+**Chance.** The golden set is one draw of questions, and a small difference between gained and lost can come from which questions happen to be in it: 3 gained and 0 lost give *p* = 0.25. The test bounds that risk only for this draw. How much two runs of the same config differ was measured once, by the repeat run `20261130T003933Z-baseline-repeat` of `baseline-001` (specs/004-exp-more-passages/experiment.md, section 7): its lists were equal to those of the baseline run for all 200 questions, gained 0 and lost 0, and 20 of the 200 questions had another status. The test does not cover that difference.
 
 **Cost and latency.** [What the rule says about them, e.g. "They are reported next to the result and are not part of the rule. A change that is adopted by the rule at a higher cost is named as such in the decision."]
 
