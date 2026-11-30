@@ -4,7 +4,7 @@
 
 **Created**: 2026-11-30
 
-**Status**: Run recorded
+**Status**: Decided by the owner on 2026-11-30
 
 Experiment 2 of the owner's plan of 2026-11-30 (`PROJECT.md`, "Decided"; row 5a of "Spec order"). Sections 1 to 6 are approved with the spec, before the run, and are not changed after it except by an amendment that the owner approves. Sections 7 and 8 are written after the run.
 
@@ -126,7 +126,7 @@ The index `wixqa-002`: built by GitHub Actions workflow run 46383326327 (`accept
 - Compared with: `20261129T223523Z-baseline`
 - Repeat run (spec 004): `20261130T003933Z-baseline-repeat`
 
-Every attempt, also a build or a run that failed or stopped at its budget, is listed here with its identifier and its outcome. The build and the run were each made in one attempt; neither failed or stopped at its budget. Before them, the workflow run 46377672270 (label `acceptance:full`, commit 612e8c2, a head with the tests of this feature and none of its code) typed the build command, which was refused by its argument parser (`index build: not carried out`, exit code 2) as planned: nothing was embedded and nothing was spent (research.md, section 10).
+Every attempt, also a build or a run that failed or stopped at its budget, is listed here with its identifier and its outcome. The build and the run were each made in one attempt; neither failed or stopped at its budget. Before them, the workflow run 46375961090 (label `acceptance:full`, commit 99a357c, the same tests and no code) ended at its failing example tests, so its real-data step, the corpus check and the build command did not run: nothing was embedded and nothing was spent. Then the workflow run 46377672270 (label `acceptance:full`, commit 612e8c2, a head with the tests of this feature and none of its code) typed the build command, which was refused by its argument parser (`index build: not carried out`, exit code 2) as planned: nothing was embedded and nothing was spent (research.md, section 10).
 
 ## 7. Result
 
@@ -225,7 +225,9 @@ As spec 004's document records it: on the lists, no difference; on the statuses,
 
 The decision names the experiment run, the baseline run and the repeat run of spec 004.
 
-Not decided yet.
+**Not adopted**, by the owner on 2026-11-30, as the rule of section 5 gives. The splitting rule `title-line-pack-v1` (`index`, `"wixqa-001"` -> `"wixqa-002"`) is not adopted on the evidence of the experiment run `20261130T085525Z-exp-title` (GitHub Actions workflow run 46385713461), compared with the baseline run `20261129T223523Z-baseline` (gained 6, lost 9, sign test *n* = 15, *p* ≈ 0.6072; among the multi-article questions gained 0, lost 6), read next to the repeat run `20261130T003933Z-baseline-repeat` of spec 004 (gained 0, lost 0). The build of `wixqa-002` cost 0.06011286 US dollar, paid once; the cost of answering was 0.03856132 US dollar for the 200 questions, against 0.03684222 in the baseline run, and the median latency 1.643 seconds, against 1.445. Answer quality was not measured, nor the difference between the vectors of the opening passages of `wixqa-001` and `wixqa-002`. The baseline stays `20261129T223523Z-baseline`, and `baseline-001` keeps `wixqa-001`. The index `wixqa-002` stays recorded, with its dump in the release `index-wixqa-002`; this decision does not remove it.
+
+**An observation for later work**, not part of the decision and not a measured cause. The generation lists of the experiment run hold fewer distinct articles than those of the baseline run: 70 lists of 5 distinct articles against 123, and 18 lists of 2 against 3 (section 7.2). Six of the nine losses are questions with two gold articles, and no question with two or three gold articles was gained: the six lost multi-article questions all have two gold articles (37 of the 41 multi-article questions of `golden-001` have two, 4 have three), and in each the experiment run kept one of the two and lost the other. Counted from `results.jsonl` of both runs, the list of three of these six holds fewer distinct articles in the experiment run (5 to 3, 4 to 2, 5 to 3), two hold as many, and one holds more (4 to 5); so fewer distinct articles goes with some of the losses and not with all of them. Whether the shared title makes the passages of one article crowd out those of another was not measured by this experiment: no other rule, k or position of the title was run, and the similarity of the passages was not examined against the gold articles. A later experiment, with a spec of its own, can start from this observation.
 
 ## Amendments
 

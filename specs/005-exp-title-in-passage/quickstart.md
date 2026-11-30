@@ -2,7 +2,7 @@
 
 **Feature**: `005-exp-title-in-passage` | **Date**: 2026-11-30 | **Plan**: [plan.md](plan.md)
 
-Nothing below has been run yet: the option `--splitting` does not exist, and spec 004, whose option `--baseline` and workflow this uses, is not merged. The steps are written against the contracts of this feature and of spec 004.
+Part B has run. Its step 1 is workflow run 46377672270, started on 2026-11-30, on the commit `612e8c2`, which held the tests of this feature and none of its code (research.md, section 10). Its step 2 built `wixqa-002`: workflow run 46383326327, started on 2026-11-30, recorded by commit `67665ba`. Its step 4 made the run `20261130T085525Z-exp-title`: workflow run 46385713461, started on 2026-11-30, recorded by commit `4f60a7e`. Steps 5 to 7 are written in sections 6 and 7 of `experiment.md`, and the owner's decision of 2026-11-30, not adopted, in section 8. Step 8 waits for the commit that runs the tests marked `experiment` again (tasks.md, T040).
 
 ## Part A: without a key, nothing spent
 
