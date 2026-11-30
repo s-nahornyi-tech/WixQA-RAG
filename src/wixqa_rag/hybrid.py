@@ -17,9 +17,9 @@ METHOD = "hybrid-rrf-v1"
 TEXT_SEARCH_CONFIGURATION = "english"
 # The constant of the paper, fixed in its pilot; not chosen on WixQA (FR-002, step 3).
 CONSTANT = 60
-# The number of candidates per list, N. It is chosen by the owner from the depth check and
-# recorded in FR-002, step 1, of the spec (FR-027); until then it is not set, and a config of
-# the method `hybrid-rrf-v1` is not sound (research.md, section 5).
+# The number of candidates per list, N = 50, chosen by the owner on 2026-11-30 from the depth
+# check 20261130T090238Z-depth and recorded in FR-002, step 1, of the spec (FR-027). While it
+# was None, a config of the method `hybrid-rrf-v1` was not sound (research.md, section 5).
 CANDIDATES_PER_LIST: int | None = 50
 
 
