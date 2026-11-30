@@ -4,7 +4,7 @@
 
 **Created**: 2026-11-30
 
-**Status**: Run recorded
+**Status**: Decided by the owner on 2026-11-30
 
 Experiment 4 of the owner's plan of 2026-11-30 (`PROJECT.md`, "Decided"; row 5a of "Spec order"). Sections 1 to 6 are approved with the spec, before the run, and are not changed after it except by an amendment that the owner approves. Sections 7 and 8 are written after the run.
 
@@ -238,7 +238,9 @@ Among the single-article questions the status counts are answered 138, no_answer
 
 The decision names the experiment run and the baseline run.
 
-Not decided yet.
+**Not adopted**, by the owner on 2026-11-30, as the rule of section 5 gives. The recipe `ce-minilm-l6-n50` (`reranking.enabled`, `false` -> `"ce-minilm-l6-n50"`) is not adopted on the evidence of the experiment run `20261130T080441Z-exp-rerank-n50` (GitHub Actions workflow run 46378554147), compared with the baseline run `20261129T223523Z-baseline` (gained 18, lost 26, sign test *n* = 44, *p* ≈ 0.2912; among the multi-article questions gained 3, lost 5), read next to the repeat run `20261130T003933Z-baseline-repeat` of spec 004 (gained 0, lost 0). The cost of answering was 0.04083912 US dollar for the 200 questions, against 0.03684222 in the baseline run, and the median latency 2.951 seconds, against 1.445. Answer quality was not measured. The baseline stays `20261129T223523Z-baseline`.
+
+**An observation for later work**, not part of the decision: on the retrieved list of 50 candidates, every gold article is present for 186 of the 200 questions (153 of 159 single-article, 33 of 41 multi-article), against 118 among the first five; 68 of the 82 questions that the baseline missed have every gold article among the 50 candidates (section 7.2). So the 50 candidates hold most of the gold articles that the first five miss, and this recipe brought fewer of them into the five (18 questions gained) than it pushed out (26 lost). Why it did so is not measured by this experiment: no other model, N or input was run, and the scores of the reranker were not examined against the gold articles. A later experiment, with a recipe of its own, can start from this observation.
 
 ## Amendments
 

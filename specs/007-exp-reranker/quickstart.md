@@ -2,7 +2,7 @@
 
 **Feature**: `007-exp-reranker` | **Date**: 2026-11-30 | **Plan**: [plan.md](plan.md)
 
-Nothing below has been run yet: no reranker, no recipe file and no command `rerank` exist. The steps are written against the contracts of this feature and of spec 004, which has to be merged first.
+Part B was made on GitHub on 2026-11-30: `rerank:digests` by workflow run 46366349832 on commit `282f6ec`; `rerank:check` by workflow run 46372635520 on commit `7141bb6` and again by workflow run 46376762288 on commit `fc7236c`; the experiment run `20261130T080441Z-exp-rerank-n50` by workflow run 46378554147 on commit `fc7236c`, recorded in `evals/runs/` by commit `d2336d7`. Its result is in section 7 of [experiment.md](experiment.md) and the owner's decision in section 8. No record says that Part A was typed step by step as written here.
 
 ## Part A: without a key, nothing spent
 
