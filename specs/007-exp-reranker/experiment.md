@@ -20,38 +20,37 @@ The hypothesis is wrong if gained is not greater than lost: then the reranker or
 
 | Parameter (dotted path in `config` of `run.json`) | Value in the baseline run | Value in this experiment | Origin of the new value |
 |---|---|---|---|
-| `reranking.enabled` | `false` | the name of the recipe that the owner chooses below; recommended `"ce-minilm-l6-n50"` | The reranker: the owner's choice, chosen as a starting point, no run. N = 50: chosen as a starting point, no run |
+| `reranking.enabled` | `false` | `"ce-minilm-l6-n50"` | The reranker: the owner's answer of 2026-11-30 (spec, Clarifications), chosen as a starting point, no run. N = 50: chosen as a starting point, no run |
 
 The pipeline config of the experiment is `evals/configs/exp-rerank-n50.json`. It differs from `evals/configs/baseline-001.json` in this parameter and in its name, and in nothing else: k stays 5. The run check confirms it (constitution, Principle VI).
 
 Why this leaf and no other: the record of the baseline run already holds `reranking.enabled` with the value `false`, and it cannot be edited. Spec 2 counts every leaf that only one of two configs has as a difference (spec 2, research.md, section 9). So a new leaf, such as `retrieval.rerank`, beside `reranking.enabled: false` would either be a second changed parameter or leave the record saying "no reranker" for a run that has one. The value of the one leaf is therefore the name of a recipe, and this document fixes what each name stands for. A different model, revision, N or shortening is a new name and a new experiment.
 
-### The options for the reranker
+The record of the experiment run therefore shows `config.experiment` with `parameter` `reranking.enabled`, `baseline_value` `false` and `value` `"ce-minilm-l6-n50"`. Spec 2 writes `baseline_value` as `null` only for a parameter that the baseline does not have (spec 2, contracts/records.md); here the baseline has it.
 
-The decision is the owner's (spec, FR-003). Each option is written as the recipe it would be. Common to all: N = 50 candidates from the search of the baseline; the first five of the reranked order go to generation, each passage whole, in the layout of the baseline; equal scores keep the order of the search; the reranker sees the question and the passage text as the index stores it.
+### The recipe `ce-minilm-l6-n50`
 
-**Figures used below.** From the repository: the index `wixqa-001` holds 11,656 passages, 2,946,269 tokens in all, so 252.8 tokens per passage on average as the embedding provider counts them (`evals/indexes/wixqa-001/build.json`); the questions of `golden-001` have about 18 tokens on average (3,596 embedding tokens for 200 questions, baseline run); a passage with its url and the fixed words of the layout is at most 2,381 bytes (spec 004, experiment.md, section 2). The baseline run spent 0.03684222 US dollar, and its median latency is 1.445 seconds. Every time and cost below is an **estimate, not a measurement**, unless a source is named.
+Chosen by the owner on 2026-11-30 (spec, FR-003):
 
-| | **A1. Local cross-encoder, small** (recommended) | **A2. Local cross-encoder, base** | **A3. Local cross-encoder, large** | **B. `gpt-6-luna` as reranker** | **C. Hosted rerank service (Cohere)** |
-|---|---|---|---|---|---|
-| Recipe name | `ce-minilm-l6-n50` | `ce-bge-base-n50` | `ce-bge-m3-n50` | `luna-list-n50` | `cohere-v5-fast-n50` |
-| Reranker | `cross-encoder/ms-marco-MiniLM-L6-v2`, revision `233902d25c440f23af6f7d6e94d2946bac0bee0a`; 22.7 million parameters; Apache 2.0; English, trained on MS MARCO | `BAAI/bge-reranker-base`, revision `2cfc18c9415c912f9d8155881c133215df768a70`; 278 million; MIT | `BAAI/bge-reranker-v2-m3`, revision `953dc6f6f85a1b2dbfca4c34a2796e7dde08d41e`; 568 million; Apache 2.0; multilingual | `gpt-6-luna`, the model of `models.generation`; one call per question that receives the 50 candidates and returns their order (listwise); 50 calls per question (pointwise) would exceed the limit of 4 calls | `rerank-v5.0-fast` of Cohere; one call per question with the 50 candidates |
-| Shortening | The pair cut at 512 tokens of the model's tokenizer, the passage shortened, the question kept | The same, 512 | The same, 512 | None: whole passages; the request holds at most about 120,000 tokens, within the 1,050,000 of the model | None: the service splits a document longer than its limit itself |
-| Compute, or cost per run (200 questions × 50 candidates = 10,000 pairs) | No cost for reranking: the run costs about what the baseline cost, about 0.037 US dollar. About 0.3 TFLOP of compute per question | No cost; the run about 0.037. About 2.4 TFLOP per question | No cost; the run about 0.037. About 8.5 TFLOP per question | About 13,300 input tokens per call, 2.7 million for the run: about 0.27 US dollar, plus up to 0.02 for the reply, plus the baseline's 0.037: about 0.30 to 0.33 per run, 8 to 9 times the baseline | About 2.7 million tokens to rerank. If billed per token: about 0.054 (Fast) or 0.135 (Pro) US dollar. If billed per search: 200 searches, about 0.40 to 0.50. Plus the baseline's 0.037 |
-| Latency added per question | About 2 to 6 seconds on the 4 CPUs of the runner; 7 to 20 minutes more for the run | About 16 to 48 seconds; 55 to 160 minutes more; close to the limit of 60 seconds at the slow end | About 57 to 170 seconds: above the limit of 60 seconds, so most questions would end as `timeout`. Not usable with N = 50 and the limit unchanged | One request of about 13,300 tokens: a few seconds; not measured | One call over the network: well under the limit; not measured |
-| Bound of a question; call limit | Unchanged, 0.00527526 US dollar; not a model call (spec, FR-011) | The same | The same | A model call (FR-012). One reranking call has a bound of about 0.0125 (120,000 tokens at 0.10 per million, plus the reply); the bound of a question becomes about 0.0375 (three such calls after the embedding). Only two attempts at generation are left within the 4 calls | A model call to a new provider (FR-012); its bound depends on the unit of its price |
-| Reproducibility | Strong: the files at a pinned revision with their digests; the same scores for the same input on the same runtime; a copy can be kept as a release asset, as the index dump is | Strong, as A1 | Strong, as A1 | Weak: `gpt-6-luna` is the only snapshot that the provider lists, so it is a name, not a frozen version; no temperature is sent; the order of 50 candidates may differ between two runs of the same config, and the repeat run of spec 004 does not measure that for a ranking | Medium: a named model version, but served by the provider, who may change or retire it; `rerank-v4.0-*` is already "previous generation" |
-| What it adds to the project | A new dependency (a runtime for the model and its tokenizer) and a model download on the runner, about 91 MB; no key, no new provider; runs on the GitHub runner | The same, a download of about 1.1 GB | The same, about 2.3 GB | Nothing new: the key, the provider and the price list of the baseline. A reranking prompt and the reading of its reply | A new provider, a new key, a repository secret that the owner adds, and a new dependency or client. An amendment of spec 2: the price of the reranker adds an entry to the price list of the config, which spec 2 counts as a second changed parameter, and a price per search does not fit a price list per million tokens. An amendment of spec 3: its definition of a model call names two providers only |
+| Part | Value |
+|---|---|
+| Reranker | `cross-encoder/ms-marco-MiniLM-L6-v2` of Hugging Face, revision `233902d25c440f23af6f7d6e94d2946bac0bee0a`; 22.7 million parameters; Apache 2.0; English, trained on MS MARCO |
+| Where it runs | On the CPU of the GitHub runner that makes the run (4 CPUs, 16 GB of memory for this public repository); no provider, no key |
+| Files | The weights and tokenizer files of that revision that the chosen runtime reads. The revision holds the weights twice: `onnx/model.onnx`, 91,011,230 bytes, and `model.safetensors`, 90,870,598 bytes, as the Hugging Face API reports them. The plan names the files and records the SHA-256 digest of each from a download before any run |
+| Runtime | Chosen by the plan (spec, FR-014), and pinned in the lock file. The two candidates, with the size of their wheel for Python 3.14 on Linux x86-64: `onnxruntime` 1.32.0, 27,780,528 bytes, which reads `onnx/model.onnx`; `torch` 2.15.0, 539,172,352 bytes as the default wheel on PyPI, which reads `model.safetensors` |
+| N | 50 candidates from the search of the baseline |
+| Input | The question, then the passage text as the index stores it, without url or title; the pair cut at 512 tokens of the model's tokenizer by shortening the passage only |
+| Score | The single number the model gives for the pair, higher meaning more relevant |
+| Equal scores | The earlier candidate of the retrieved list first |
+| To generation | The first k = 5 of the reranked order, each passage whole, in the layout of the baseline |
 
-**How the times were estimated.** The work of a cross-encoder on one pair is about 2 × its parameters outside the embedding table × the tokens of the pair, and a pair here has about 280 tokens (18 for the question, 253 for the passage, a few special ones). That gives the TFLOP figures of the table. The rate of the 4 CPUs of the runner is taken as 50 to 150 GFLOP per second for these models, which is an assumption, not a measurement. The check of FR-019 measures the time on the runner at no cost before the paid run.
+**Cost and time** (estimates, not measurements):
 
-**Recommendation: A1, `ce-minilm-l6-n50`.**
+- Cost: the reranker costs nothing per run. The embedding and generation calls are those of the baseline, so the run is expected to cost about what the baseline cost, 0.03684222 US dollar, and the bound of a question stays 0.00527526.
+- Time: a pair has about 280 tokens: 18 for the question on average (3,596 embedding tokens for 200 questions in the baseline run), 253 for the passage (2,946,269 tokens for 11,656 passages, `evals/indexes/wixqa-001/build.json`) and a few special ones. The work of the model on one pair is about 2 × its 10.6 million parameters outside the embedding table × 280, about 6 GFLOP, so about 0.3 TFLOP for the 50 pairs of one question. At an assumed 50 to 150 GFLOP per second on the 4 CPUs of the runner, that is about 2 to 6 seconds per question and 7 to 20 more minutes for the run, within the limit of 60 seconds per question. The check of FR-019 measures it on the runner at no cost before the paid run.
+- Download: about 91 MB of weights per run, plus the runtime.
 
-- It is the only local option that fits the time limit of 60 seconds with a wide margin at N = 50; A2 may fit and may not, and A3 does not.
-- It costs nothing per run beyond the baseline, adds no key and no provider, and changes neither the bound of a question nor the call limit, so the run differs from the baseline in the reranker alone.
-- It is fixed by a revision and digests, so the run can be repeated, which B cannot promise.
-- C needs an amendment of spec 2 before its run could even count as an experiment run.
-- Its cost: a new dependency and a download of about 91 MB on each run, and 7 to 20 more minutes per run. Its weakness: it is a small English model trained on web search questions, not on support articles; whether that is enough for WixQA is what the run measures. If it is not adopted, A2 is the next experiment of row 5b, with its own name.
+**The other options were considered and set aside** (sources below): a larger local model (`BAAI/bge-reranker-base`, 278 million parameters, about 16 to 48 seconds per question by the same estimate, close to the 60-second limit; `BAAI/bge-reranker-v2-m3`, 568 million, about 57 to 170 seconds, above it); B, `gpt-6-luna` as a reranker, about 0.30 to 0.33 US dollar per run, a ranking that may differ between runs, and one call of the 4 taken from generation; C, a hosted service (Cohere `rerank-v5.0-fast`), about 0.05 to 0.50 US dollar per run depending on a price unit that could not be confirmed, a new provider and key, and amendments of specs 2 and 3. A1 was chosen because it is free, pinned to a revision and fits the 60-second limit with a wide margin; a stronger reranker can be a later experiment of row 5b, with its own recipe.
 
 ### Everything else that the change touches, without being a parameter of its own
 
@@ -59,8 +58,8 @@ The decision is the owner's (spec, FR-003). Each option is written as the recipe
 - **The record grows.** Each entry holds 50 candidates with their similarities and scores instead of 5, about 230 bytes per candidate, since an article id has 64 characters. The contexts, which are most of `results.jsonl` (1,888,188 bytes in the baseline), stay as long, since five passages still go to generation. The record of the experiment run is expected at about 4 MB. This is an estimate.
 - **The search returns 50 passages instead of 5.** It still compares the question with all 11,656 passages; only more rows are returned.
 - **The time of a question** grows by the time of the reranker, within the limit of 60 seconds (FR-010).
-- **For option A**: the files of the reranker are fetched and checked before the first question; the time this takes is not part of any question's latency.
-- **For option B**: the bound of a question grows to about 0.0375 US dollar; the budget of 1.00 still covers the run, whose estimate is about 0.33.
+- **The files of the reranker** are fetched and checked before the first question; the time this takes is not part of any question's latency.
+- **The bound of a question** stays 0.00527526 US dollar, and the limit of 4 model calls keeps its meaning, because the reranker calls no provider.
 
 Nothing else changes: k stays 5, the limit on output tokens 1,000, the time limit 60 seconds, the limit on model calls 4, the concurrency 1, and the instructions and the layout those of `baseline-001`.
 
@@ -68,7 +67,7 @@ Nothing else changes: k stays 5, the limit on output tokens 1,000, the time limi
 
 | Fact | Source |
 |---|---|
-| Revisions, parameter counts and licences of the three local models | Hugging Face model API: `https://huggingface.co/api/models/cross-encoder/ms-marco-MiniLM-L6-v2`, `.../BAAI/bge-reranker-base`, `.../BAAI/bge-reranker-v2-m3` |
+| Revisions, parameter counts and licences of the three local models; the file sizes of `onnx/model.onnx` and `model.safetensors` at the pinned revision (`https://huggingface.co/api/models/cross-encoder/ms-marco-MiniLM-L6-v2/revision/233902d25c440f23af6f7d6e94d2946bac0bee0a?blobs=true`) | Hugging Face model API: `https://huggingface.co/api/models/cross-encoder/ms-marco-MiniLM-L6-v2`, `.../BAAI/bge-reranker-base`, `.../BAAI/bge-reranker-v2-m3` |
 | The MiniLM model offers ONNX files besides the PyTorch weights; its card reports speed only on a GPU | `https://huggingface.co/cross-encoder/ms-marco-MiniLM-L6-v2` |
 | The usage example of `bge-reranker-v2-m3` cuts pairs at 512 tokens | `https://huggingface.co/BAAI/bge-reranker-v2-m3` |
 | The runner of a public repository has 4 CPUs and 16 GB of memory (a private one 2 CPUs and 8 GB); this repository is public | `https://docs.github.com/en/actions/reference/runners/github-hosted-runners`; the repository settings, read through the GitHub API |
@@ -80,10 +79,11 @@ Nothing else changes: k stays 5, the limit on output tokens 1,000, the time limi
 
 **Not checked**, with what will confirm it:
 
-- The time of each local model on the runner: the check of FR-019 for the chosen model, at no cost.
-- Cohere's current price and its unit: Cohere's own price list could not be read; the plan checks it again if the owner chooses C.
-- The time of a reranking request of `gpt-6-luna` and how often its order differs between two runs: only a run would show it.
-- Whether the scores of a local model differ between two runners of different processors: not measured by this feature.
+- The time of the model on the runner: the check of FR-019, at no cost, before the paid run.
+- The SHA-256 digests of the model files: the plan takes them from a download; the Hugging Face API reports digests, which the plan compares with its own.
+- The size of a CPU-only build of `torch`, which is smaller than the default wheel: the plan, if it considers that runtime.
+- Cohere's current price and its unit, for the note on option C: Cohere's own price list could not be read.
+- Whether the scores of the model differ between two runners of different processors: not measured by this feature.
 
 ## 3. Baseline
 
@@ -114,7 +114,7 @@ The run spent 0.03684222 of its budget of 1.00, with no call counted at its boun
 
 - **The outcome the decision rests on:** the pairwise comparison of the baseline run (first) with the experiment run (second) on `all_found` of the generation list: gained and lost, each with the identifiers of its questions, and the questions left out. Gained and lost are also counted among the single-article and the multi-article questions, from those identifiers.
 - **Reported next to it, not decided on:** mean `share_found` and `all_found` on both lists in the three breakdowns; for the experiment run the retrieved list holds 50 candidates, and its `all_found` is the most that a reranker with N = 50 could reach on the generation list; the status counts, among them `no_answer` and `timeout`; the number of answers cut off; the cost of answering, total and per question, and what each run spent; the latency, median and 95th percentile. Both runs have concurrency 1, so their latencies are compared.
-- **Read next to the verdict:** the measured difference between two runs of one config, from the repeat run of spec 004, when it is recorded. For a local reranker the scores are fixed, so that difference comes from the question vectors and the answers alone.
+- **Read next to the verdict:** the measured difference between two runs of one config, from the repeat run of spec 004, when it is recorded. The scores of the reranker are fixed by its files and its runtime, so that difference comes from the question vectors and the answers alone.
 - **Not measured:** answer quality. No judge exists before spec 4, so whether the answers with the reranker are better or worse is not known from this experiment. Both records keep every context and every answer, so the judge of spec 4 can score them later. Not measured either: how the reranker would do with another N, another k, or another model; each is another recipe and another experiment.
 
 ## 5. Decision rule
@@ -146,7 +146,7 @@ For more lost questions, *p* is computed by the formula. The decision records ga
 
 **Chance.** The golden set is one draw of questions, and a small difference between gained and lost can come from which questions happen to be in it: 3 gained and 0 lost give *p* = 0.25. The test bounds that risk only for this draw. How much the lists of two runs of the same config differ is measured by the repeat run of spec 004, not by this test.
 
-**Cost and latency** are reported next to the result and are not part of the rule. With the recommended option the cost stays about that of the baseline and the latency grows by the reranker's time; with option B the cost is about 8 to 9 times the baseline's. A change that the rule adopts at a higher cost or a longer latency is named as such in the decision.
+**Cost and latency** are reported next to the result and are not part of the rule. The cost is expected to stay about that of the baseline, and the latency to grow by the reranker's time. A change that the rule adopts at a higher cost or a longer latency is named as such in the decision.
 
 **What an adoption means.** Each experiment of row 5a is compared with the baseline run, and an adopted change does not become the starting point of the next experiment (`PROJECT.md`, "Decided", 2026-11-30). An adoption here records that this recipe finds more gold articles in five passages than the dense search alone, at the measured cost and latency. The run that combines the four experiments has a spec of its own.
 
@@ -162,7 +162,7 @@ The decision is the owner's. The rule gives a verdict; the owner records the dec
 - Experiment run: not made yet
 - Compared with: `20261129T223523Z-baseline`
 
-Every attempt, also one that failed or stopped at its budget, is listed here with its identifier and its outcome. The check of FR-019 (option A only) is not a run; its outcome, the two times and whether the scores were equal, is listed here once it is made, with the workflow run that made it.
+Every attempt, also one that failed or stopped at its budget, is listed here with its identifier and its outcome. The check of FR-019 is not a run; its outcome, the two times and whether the scores were equal, is listed here once it is made, with the workflow run that made it.
 
 ## 7. Result
 

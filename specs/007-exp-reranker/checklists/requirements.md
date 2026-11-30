@@ -13,7 +13,7 @@
 
 ## Requirement Completeness
 
-- [ ] No [NEEDS CLARIFICATION] markers remain
+- [x] No [NEEDS CLARIFICATION] markers remain
 - [x] Requirements are testable and unambiguous
 - [x] Success criteria are measurable
 - [x] Success criteria are technology-agnostic (no implementation details)
@@ -31,11 +31,11 @@
 
 ## Notes
 
-- Validation run on 2026-11-30. One [NEEDS CLARIFICATION] marker remains, by design: FR-003, the choice of the reranker, which is the owner's. The options, with cost, latency, reproducibility and what each adds, are in section 2 of `experiment.md`; the recommendation is A1, `ce-minilm-l6-n50`. The spec is not ready for `/speckit-plan` until the owner answers and approves it.
-- Option-dependent checks: AC-007 applies to a local reranker only. If the owner chooses B or C, the spec is updated with that answer: AC-007 is removed, and checks of the reranking call (its tokens, its cost, its place in the limit of 4 calls, an unreadable reply) are added on the example data before the approval. Option C also needs an amendment of spec 2 (the price list counts as a parameter; a price per search does not fit it) and of spec 3 (FR-008 names two providers).
-- "No implementation details": the sections above "Acceptance Checks" name GitHub Actions, a pull request and a repository secret (FR-015, FR-016); these are the owner's decision of 2026-11-24 on where paid commands run, as in specs 3 and 004. The model names appear in the clarification and in `experiment.md`, because the choice of a model is the decision the owner is asked to make.
+- Validation run on 2026-11-30, and again after the owner's answer of the same day. The one [NEEDS CLARIFICATION] marker, the choice of the reranker (FR-003), was answered by the owner (answer "A": option A1, `cross-encoder/ms-marco-MiniLM-L6-v2` at revision `233902d25c440f23af6f7d6e94d2946bac0bee0a`, N = 50, k = 5, recipe `ce-minilm-l6-n50`) and replaced. What applied only to options B and C was removed from the spec (FR-012, FR-013, FR-016, an edge case, a scenario clause and an assumption); `experiment.md` keeps one note of why they were set aside. No marker remains; the spec stays Draft and is ready for `/speckit-plan` once the owner approves it.
+- Left to the plan: the runtime that executes the model (FR-014) and the SHA-256 digests of the model files, taken from a download before any run (FR-003). AC-007, the timing check on the runner at no cost, stays.
+- "No implementation details": the sections above "Acceptance Checks" name GitHub Actions and a pull request (FR-015), and the key of the existing provider through the conditions of spec 004; these are the owner's decision of 2026-11-24 on where paid commands run, as in specs 3 and 004. The model and its revision appear in FR-003 and the clarification, because the reranker is the one change of the experiment and the constitution requires the most specific identifier of each model.
 - "Written for non-technical stakeholders": *candidate*, *reranker*, *reranking recipe*, *retrieved list* and *generation list* are defined at the head of the user scenarios; the last two are the constitution's.
-- "Requirements are testable": FR-013, FR-014 and the estimate obligations are checked at the plan's constitution check, not by a command; FR-015 to FR-017 by AC-008 and AC-009 after the paid run; FR-019 by AC-007; FR-022 and FR-023 by AC-010 and by the owner's decision in `experiment.md`.
-- The one parameter is the existing leaf `reranking.enabled` (value `false` in the baseline run), not a new leaf, because spec 2 counts a leaf that only one config has as a difference and the record of the baseline cannot be edited (spec, Assumptions).
+- "Requirements are testable": FR-014 and the estimate obligations are checked at the plan's constitution check, not by a command; FR-015 to FR-017 by AC-008 and AC-009 after the paid run; FR-019 by AC-007; FR-022 and FR-023 by AC-010 and by the owner's decision in `experiment.md`.
+- The one parameter is the existing leaf `reranking.enabled` (value `false` in the baseline run, so `baseline_value` is `false`, not the `null` that spec 2 writes for a parameter the baseline lacks), not a new leaf, because spec 2 counts a leaf that only one config has as a difference and the record of the baseline cannot be edited (spec, Assumptions).
 - The record format of specs 2 and 3 already allows a retrieved list longer than the generation list (spec 2, data-model.md: no rule ties their lengths; rule 2 only requires a retrieved list wherever there is a generation list), and the summary already computes both lists. The additions of this feature are fields of an entry (scores, positions) and one rule of the check (FR-009).
 - No numeric quality target: the decision rule is relative to the baseline run `20261129T223523Z-baseline`. N = 50 and the reranker are recorded as chosen as a starting point, no run.
