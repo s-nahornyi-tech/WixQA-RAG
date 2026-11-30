@@ -8,12 +8,14 @@ rolled back.
 import math
 import re
 from collections.abc import Iterable, Sequence
+from dataclasses import dataclass
 
 import psycopg
 from psycopg import sql
 from psycopg.types.json import Jsonb
 
 from wixqa_rag import settings
+from wixqa_rag.hybrid import TEXT_SEARCH_CONFIGURATION as _TEXT_SEARCH_CONFIGURATION
 
 # Lower-case letters, digits and single hyphens; at most 40 characters.
 _IDENTIFIER = re.compile(r"[a-z0-9]+(-[a-z0-9]+)*")
@@ -226,6 +228,183 @@ def longest_passage_bytes(connection: psycopg.Connection, index: str) -> int:
         )
     ).fetchone()
     return int(row[0])
+
+
+# The keyword side of the recipe `hybrid-rrf-v1` (specs/006-exp-hybrid-search: data-model.md,
+# "The keyword side"; research.md, sections 1, 2 and 9). A temporary table of the session: no
+# statement other than `SELECT` touches the schema of the index.
+
+
+@dataclass(frozen=True)
+class KeywordSide:
+    """What the keyword side of a session holds, checked against the `passages` table of its
+    index: its passages, its distinct article ids, the passages of the index it lacks, the
+    passages it holds that the index lacks, its passages without a stem, and the server's
+    `server_version`."""
+
+    passages: int
+    articles: int
+    missing: int
+    extra: int
+    without_stems: int
+    postgresql: str
+
+
+def make_keyword_side(connection: psycopg.Connection, index: str) -> KeywordSide:
+    """Make the temporary table `pg_temp.keyword_side` of the session from the passage texts
+    of an index, reduced to stems by the configuration `english`, in a transaction of its own
+    that is committed; then check it against the `passages` table. A keyword side made
+    before in the session is replaced. Raises `Unreachable` as every function of the store."""
+    passages = sql.Identifier(schema_name(index), "passages")
+    try:
+        with connection.transaction():
+            connection.execute("DROP TABLE IF EXISTS pg_temp.keyword_side")
+            connection.execute(
+                sql.SQL(
+                    "CREATE TEMPORARY TABLE keyword_side ON COMMIT PRESERVE ROWS AS"
+                    " SELECT article_id, passage_no,"
+                    " to_tsvector({}::regconfig, text) AS stems"
+                    " FROM {}"
+                ).format(sql.Literal(_TEXT_SEARCH_CONFIGURATION), passages)
+            )
+        with connection.transaction():
+            row = connection.execute(
+                sql.SQL(
+                    "SELECT"
+                    " (SELECT count(*) FROM pg_temp.keyword_side),"
+                    " (SELECT count(DISTINCT article_id) FROM pg_temp.keyword_side),"
+                    " (SELECT count(*) FROM (SELECT article_id, passage_no FROM {passages}"
+                    "  EXCEPT SELECT article_id, passage_no FROM pg_temp.keyword_side) AS m),"
+                    " (SELECT count(*) FROM (SELECT article_id, passage_no"
+                    "  FROM pg_temp.keyword_side"
+                    "  EXCEPT SELECT article_id, passage_no FROM {passages}) AS e),"
+                    " (SELECT count(*) FROM pg_temp.keyword_side WHERE stems = ''::tsvector),"
+                    " current_setting('server_version')"
+                ).format(passages=passages)
+            ).fetchone()
+    except psycopg.errors.QueryCanceled:
+        raise Unreachable(STATEMENT_SECONDS) from None
+    except psycopg.OperationalError:
+        raise Unreachable() from None
+    return KeywordSide(
+        passages=int(row[0]),
+        articles=int(row[1]),
+        missing=int(row[2]),
+        extra=int(row[3]),
+        without_stems=int(row[4]),
+        postgresql=str(row[5]),
+    )
+
+
+def _question_query() -> sql.Composed:
+    """The common table `q` of a keyword query: the distinct stems of the question
+    `%(question)s` by the configuration `english`, each written as a quoted `tsquery` lexeme
+    with embedded quotes and backslashes doubled, joined by OR; `NULL` for a question without
+    a stem (research.md, section 2)."""
+    return sql.SQL(
+        "WITH q AS ("
+        " SELECT string_agg("
+        "  '''' || replace(replace(lexeme, '\\', '\\\\'), '''', '''''') || '''',"
+        "  ' | ' ORDER BY lexeme)::tsquery AS query"
+        " FROM unnest(tsvector_to_array(to_tsvector({}::regconfig, %(question)s))) AS lexeme)"
+    ).format(sql.Literal(_TEXT_SEARCH_CONFIGURATION))
+
+
+def keyword_search(
+    connection: psycopg.Connection,
+    index: str,
+    question: str,
+    vector: Sequence[float],
+    n: int,
+    time_left: float,
+) -> list[tuple[str, int, str, float, float]]:
+    """The keyword list of a question (spec 006, FR-002, step 2): the passages of the keyword
+    side that hold at least one stem of the question, ranked by `ts_rank` with the
+    normalization 1, highest first, equal ranks by article id and then passage number, at
+    most `n` of them. Rows of article id, passage number, text, keyword rank value and the
+    similarity to the vector of the question, as `search` gives it. A question without a
+    stem has an empty list.
+
+    The statement runs under the rules of `search`: a transaction of its own, or a savepoint
+    inside one, with `time_left` seconds as its statement limit. Raises `Unreachable` when
+    the limit passed."""
+    table = sql.Identifier(schema_name(index), "passages")
+    sent = "[" + ",".join(repr(float(x)) for x in vector) + "]"
+    milliseconds = max(1, math.ceil(time_left * 1000))
+    try:
+        with connection.transaction():
+            connection.execute(
+                "SELECT set_config('statement_timeout', %s, true)", (str(milliseconds),)
+            )
+            rows = connection.execute(
+                sql.SQL(
+                    "{question_query}"
+                    " SELECT k.article_id, k.passage_no, p.text,"
+                    " ts_rank(k.stems, q.query, 1) AS keyword_rank_value,"
+                    " 1 - (p.embedding <=> %(vector)s::vector) AS similarity"
+                    " FROM pg_temp.keyword_side AS k"
+                    " JOIN {table} AS p USING (article_id, passage_no)"
+                    " CROSS JOIN q"
+                    " WHERE q.query IS NOT NULL AND k.stems @@ q.query"
+                    " ORDER BY keyword_rank_value DESC, k.article_id, k.passage_no"
+                    " LIMIT %(n)s"
+                ).format(question_query=_question_query(), table=table),
+                {"question": question, "vector": sent, "n": n},
+            ).fetchall()
+    except psycopg.errors.QueryCanceled:
+        raise Unreachable(time_left) from None
+    except Unreachable as error:
+        # The statement was ended at the limit of this search, not of the session.
+        raise Unreachable(time_left if error.seconds is not None else None) from None
+    except psycopg.OperationalError:
+        raise Unreachable() from None
+    return [(row[0], row[1], row[2], float(row[3]), float(row[4])) for row in rows]
+
+
+def drop_keyword_side(connection: psycopg.Connection) -> None:
+    """Drop the keyword side of the session, if there is one."""
+    try:
+        with connection.transaction():
+            connection.execute("DROP TABLE IF EXISTS pg_temp.keyword_side")
+    except psycopg.errors.QueryCanceled:
+        raise Unreachable(STATEMENT_SECONDS) from None
+    except psycopg.OperationalError:
+        raise Unreachable() from None
+
+
+def articles_holding_a_stem(
+    connection: psycopg.Connection,
+    question: str,
+    article_ids: Sequence[str],
+    time_left: float,
+) -> set[str]:
+    """Of the given article ids, those of which some passage of the keyword side holds at
+    least one stem of the question (spec 006, FR-022, "whether any passage of the article
+    shares a stem with the question at all"), whatever its place in the keyword list. Under
+    the statement limit and transaction rules of `keyword_search`."""
+    milliseconds = max(1, math.ceil(time_left * 1000))
+    try:
+        with connection.transaction():
+            connection.execute(
+                "SELECT set_config('statement_timeout', %s, true)", (str(milliseconds),)
+            )
+            rows = connection.execute(
+                sql.SQL(
+                    "{question_query}"
+                    " SELECT DISTINCT k.article_id"
+                    " FROM pg_temp.keyword_side AS k CROSS JOIN q"
+                    " WHERE q.query IS NOT NULL AND k.article_id = ANY(%(articles)s)"
+                    " AND k.stems @@ q.query"
+                ).format(question_query=_question_query()),
+                {"question": question, "articles": list(article_ids)},
+            ).fetchall()
+    except psycopg.errors.QueryCanceled:
+        raise Unreachable(time_left) from None
+    except Unreachable as error:
+        raise Unreachable(time_left if error.seconds is not None else None) from None
+    except psycopg.OperationalError:
+        raise Unreachable() from None
+    return {row[0] for row in rows}
 
 
 def longest_passages(connection: psycopg.Connection, index: str, n: int) -> list[str]:

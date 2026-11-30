@@ -248,6 +248,8 @@ One JSON document. `tests/data/runs/20261101T100000Z-example-a/run.json`:
 | `config.experiment.baseline_value` | any JSON value | The value of that parameter in the baseline's config; `null` when the baseline does not have it |
 | `config.experiment.value` | any JSON value | Its value in this run's config |
 
+*(Added on 2026-11-30 by spec 006, `specs/006-exp-hybrid-search`: `baseline_value` `null` does not by itself tell an absent leaf from a leaf whose value is `null`; the baseline's `config` tells them apart, and the comparison of the two configs counts an absent leaf as a difference. See this feature's data-model.md, "A parameter".)*
+
 The `config.experiment` of `tests/data/runs/20261102T100000Z-example-b/run.json`:
 
 ```json

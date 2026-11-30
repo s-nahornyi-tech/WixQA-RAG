@@ -67,11 +67,19 @@
 # the recipe ce-minilm-l6-n50, types "rerank check" once without the provider key, and runs the
 # tests marked "reranker". It receives no secret and records nothing.
 #
+# Label "run:<name>" whose entry in specs/<branch>/runs.json has "kind": "depth", after the
+# owner's go-ahead: the same job, with the same safeguards, types instead one command once,
+# "retrieval depth --set golden-001 --index wixqa-001 --name <name>"
+# (specs/006-exp-hybrid-search/contracts/workflow.md). Only exit code 0 is recorded: the job
+# "record the depth check" adds the three files of evals/diagnostics/<id>/ to the branch in one
+# commit. Any other exit code, or a step that failed, records nothing.
+#
 # Reasons for each choice: specs/001-corpus-and-audit/research.md, sections 3, 4, 6 and 7,
 # specs/002-evaluation-harness/research.md, sections 13 and 14,
 # specs/003-end-to-end-skeleton/research.md, sections 15 and 16, and
 # specs/004-exp-more-passages/research.md, sections 5 and 6, and
 # specs/005-exp-title-in-passage/tasks.md, T016;
+# specs/006-exp-hybrid-search/research.md, sections 8 and 10;
 # specs/007-exp-reranker/research.md, sections 3, 8, 9 and 10.
 # Every action is pinned to a full commit, and the image to a tag and a digest.
 
@@ -231,7 +239,8 @@ jobs:
       # section 16). The tests marked "experiment" read the recorded runs of an experiment and its
       # experiment document, which are on the branch, and run here as well
       # (specs/004-exp-more-passages/research.md, section 6;
-      # specs/005-exp-title-in-passage/research.md, section 8; specs/007-exp-reranker/plan.md,
+      # specs/005-exp-title-in-passage/research.md, section 8;
+      # specs/006-exp-hybrid-search/research.md, section 10; specs/007-exp-reranker/plan.md,
       # "Points the spec leaves open", 7). The tests marked "reranker" run only for the
       # label "rerank:check", which fetches the model files they need. In this job the
       # provider key reaches the three steps that run pytest, and the step that looks for the key
@@ -911,6 +920,11 @@ jobs:
   #   config and, when the entry says so, "--baseline" with the run that the line
   #   "- Baseline run:" of PROJECT.md names. Its artifact is "run-<name>".
   #
+  # - "run:<name>" whose entry has "kind": "depth": the depth check of
+  #   specs/006-exp-hybrid-search/contracts/workflow.md, "retrieval depth" on golden-001 and
+  #   wixqa-001. Its steps stand at the end of the job; the steps of a run are skipped for it, and
+  #   its steps are skipped for a run. Its artifact is "depth-<name>".
+  #
   # A label whose name has no entry, or of another form, fails before anything is installed, and
   # nothing is spent. Everything after the request is the same for every run. No other event
   # starts this job: not the "Run workflow" button, not a label that does not start with "run:",
@@ -937,6 +951,14 @@ jobs:
       code: ${{ steps.prepared.outputs.code }}
       name: ${{ steps.prepared.outputs.name }}
       artifact: ${{ steps.prepared.outputs.artifact }}
+      # Set only when the depth check ended with exit code 0, its result holds exactly its three
+      # files and every step of this job succeeded; the job "record the depth check" starts only
+      # then. The SHA-256 values are those of depth.json, places.jsonl and summary.json.
+      depth_id: ${{ steps.prepared_depth.outputs.depth_id }}
+      depth_sums: ${{ steps.prepared_depth.outputs.sums }}
+      depth_commit: ${{ steps.prepared_depth.outputs.commit }}
+      depth_name: ${{ steps.prepared_depth.outputs.name }}
+      depth_artifact: ${{ steps.prepared_depth.outputs.artifact }}
 
     services:
       # PostgreSQL 18 with pgvector 0.8.7. It accepts connections without a password, is reachable
@@ -1008,9 +1030,11 @@ jobs:
       # config without the field and for "run:baseline" the output is empty, and every step below
       # is what it was before spec 007. Whether the recipe is known is decided by the package
       # (step 4b of "run make", and "rerank fetch"); this step only refuses a text that is not of
-      # the form of a recipe name, before it reaches a command.
+      # the form of a recipe name, before it reaches a command. A request of the kind "depth" has
+      # no config: the step is skipped, the output is empty, and nothing of spec 007 is installed.
       - name: Read the reranker of the config
         id: reranker
+        if: ${{ steps.request.outputs.kind != 'depth' }}
         env:
           CONFIG: ${{ steps.request.outputs.config }}
         run: |
@@ -1093,6 +1117,7 @@ jobs:
       # searched for the key.
       - name: Make the run (the one command of the request)
         id: run
+        if: ${{ steps.request.outputs.kind != 'depth' }}
         env:
           OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
           PYTHONUNBUFFERED: "1"
@@ -1317,7 +1342,7 @@ jobs:
       # With a record, three files of one new directory evals/runs/<run id>/ may have appeared and
       # nothing else; without one, nothing may have appeared.
       - name: No file added or changed but the new run record
-        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        if: ${{ !cancelled() && steps.install.outcome == 'success' && steps.request.outputs.kind != 'depth' }}
         env:
           RUN_ID: ${{ steps.outcome.outputs.run_id }}
         run: |
@@ -1372,6 +1397,229 @@ jobs:
             echo "sums=${sums}"
             echo "commit=${commit}"
             echo "code=${CODE}"
+            echo "name=${NAME}"
+            echo "artifact=${ARTIFACT}"
+          } >> "${GITHUB_OUTPUT}"
+
+      # The steps of a depth check (specs/006-exp-hybrid-search/contracts/workflow.md). For a run
+      # each of them is skipped. They keep the safeguards of a run: the one command with the key
+      # in its step alone, the search for the key before anything is published or saved, nothing
+      # added but the three files of one new result, and nothing recorded when a step failed.
+      #
+      # The one command, fixed here; the entry of runs.json chooses only its name. Exit code 0: the
+      # result evals/diagnostics/<id>/ was written in the checkout. Any other code: the check
+      # wrote nothing (contracts/cli.md, "retrieval depth"). The step itself succeeds whatever the
+      # code is; the steps below read the code. Its lines go to the log and to a file outside the
+      # checkout, and are published only after the search for the key.
+      - name: Make the depth check (the one command of the request)
+        id: depth
+        if: ${{ steps.request.outputs.kind == 'depth' }}
+        env:
+          OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+          PYTHONUNBUFFERED: "1"
+          NAME: ${{ steps.request.outputs.name }}
+        run: |
+          folder="${RUNNER_TEMP}/depth-record/output"
+          mkdir -p "${folder}"
+          arguments=(retrieval depth --set golden-001 --index wixqa-001 --name "${NAME}")
+          echo "The command typed: python -m wixqa_rag ${arguments[*]}"
+          code=0
+          uv run python -m wixqa_rag "${arguments[@]}" \
+            | tee "${folder}/retrieval-depth.txt" || code="${PIPESTATUS[0]}"
+          echo "code=${code}" >> "${GITHUB_OUTPUT}"
+          echo "The command ended with exit code ${code}."
+
+      # Exit code 0 only: the last line has to be "depth check: done", the output has to name the
+      # check with an identifier that ends with -<name>, and evals/diagnostics/<id>/ has to hold
+      # exactly depth.json, places.jsonl and summary.json. Then the result is copied outside the
+      # checkout and the identifier is set. Anything else: the job fails here, and nothing is
+      # recorded. Nothing that the command printed is published by this step.
+      - name: Read the outcome of the depth check
+        id: depth_outcome
+        if: ${{ !cancelled() && steps.depth.outcome == 'success' }}
+        env:
+          CODE: ${{ steps.depth.outputs.code }}
+          NAME: ${{ steps.request.outputs.name }}
+          ARTIFACT: ${{ steps.request.outputs.artifact }}
+        run: |
+          output="${RUNNER_TEMP}/depth-record/output/retrieval-depth.txt"
+          if [ "${CODE}" != "0" ]; then
+            echo "::error title=depth check ${NAME}: not recorded::The command ended with exit code ${CODE}, not 0. A depth check that did not end with exit code 0 writes no result, and nothing is recorded. What the command printed is on the summary page and in the artifact ${ARTIFACT} of this run."
+            exit 1
+          fi
+          verdict="$(tail -n 1 "${output}")"
+          if [ "${verdict}" != "depth check: done" ]; then
+            echo "::error title=depth check ${NAME}::The command ended with exit code 0, and its last line is not \"depth check: done\". Nothing is recorded."
+            exit 1
+          fi
+          depth_id="$(sed -n -E 's/^depth: (.+)$/\1/p' "${output}" | head -n 1)"
+          if [[ ! "${depth_id}" =~ ^[0-9]{8}T[0-9]{6}Z-${NAME}$ ]]; then
+            echo "::error title=depth check ${NAME}::The output names no identifier that ends with -${NAME}. Nothing is recorded."
+            exit 1
+          fi
+          directory="evals/diagnostics/${depth_id}"
+          if [ ! -d "${directory}" ]; then
+            echo "::error title=depth check ${NAME}::The directory ${directory} does not exist although the command ended with exit code 0. Nothing is recorded."
+            exit 1
+          fi
+          if [ "$(cd "${directory}" && find . -mindepth 1 | LC_ALL=C sort | tr '\n' ' ')" != "./depth.json ./places.jsonl ./summary.json " ]; then
+            echo "::error title=depth check ${NAME}::The directory ${directory} does not hold exactly depth.json, places.jsonl and summary.json. Nothing is recorded."
+            exit 1
+          fi
+          cp -R "${directory}" "${RUNNER_TEMP}/depth-record/record"
+          echo "depth_id=${depth_id}" >> "${GITHUB_OUTPUT}"
+
+      # Whatever the exit code, and also after a failure or a cancellation of a step above, once
+      # the command was started: everything new under evals/ that is not the result copied above
+      # is copied next to the output of the command, outside the checkout. Then every file of the
+      # folder is searched for the provider key, before anything of it is published or saved.
+      # When the key is found, the folder is deleted, and nothing is published, saved or
+      # recorded. The key is given to grep through a file descriptor and is not printed.
+      - name: Collect what the depth check left and search it for the key
+        id: depth_collected
+        if: ${{ always() && steps.depth.outcome != '' && steps.depth.outcome != 'skipped' }}
+        env:
+          DEPTH_ID: ${{ steps.depth_outcome.outputs.depth_id }}
+          OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+        run: |
+          folder="${RUNNER_TEMP}/depth-record"
+          mkdir -p "${folder}/output" "${folder}/left"
+          [ -f "${folder}/output/retrieval-depth.txt" ] || : > "${folder}/output/retrieval-depth.txt"
+          while IFS= read -r path; do
+            [ -n "${path}" ] || continue
+            if [ -n "${DEPTH_ID}" ] && [ -d "${folder}/record" ] \
+              && [[ "${path}" == "evals/diagnostics/${DEPTH_ID}/"* ]]; then
+              continue
+            fi
+            mkdir -p "${folder}/left/$(dirname "${path}")"
+            cp "${path}" "${folder}/left/${path}"
+          done <<< "$(git status --porcelain --untracked-files=all -- evals \
+            | sed -n -E 's#^\?\? (.+)$#\1#p')"
+          if [ -z "${OPENAI_API_KEY}" ]; then
+            echo "::error title=depth check::The provider key is not available to this step, so the files cannot be searched for it. Nothing is published, saved or recorded."
+            exit 1
+          fi
+          if grep --recursive --fixed-strings --quiet \
+            --file=<(printf '%s\n' "${OPENAI_API_KEY}") "${folder}"; then
+            rm -rf "${folder}"
+            echo "::error title=depth check::A file that the depth check left, or a line that the command printed, contains the provider key. The files were deleted, and nothing was published, saved or recorded. Replace the key at the provider and in the repository secret."
+            exit 1
+          fi
+          echo "Searched for the provider key and saved for the artifact:"
+          (cd "${folder}" && find . -type f | LC_ALL=C sort)
+
+      # Only what the step above searched: the output of the command becomes an annotation and a
+      # part of the summary page.
+      - name: Publish the outcome of the depth check
+        if: ${{ always() && steps.depth_collected.outcome == 'success' }}
+        env:
+          CODE: ${{ steps.depth.outputs.code }}
+          DEPTH_ID: ${{ steps.depth_outcome.outputs.depth_id }}
+          NAME: ${{ steps.request.outputs.name }}
+          ARTIFACT: ${{ steps.request.outputs.artifact }}
+        run: |
+          output="${RUNNER_TEMP}/depth-record/output/retrieval-depth.txt"
+          annotate() {
+            local message="$3"
+            message="${message//'%'/%25}"
+            message="${message//$'\r'/%0D}"
+            message="${message//$'\n'/%0A}"
+            echo "::$1 title=$2::${message}"
+          }
+          cat "${output}"
+          {
+            echo "### The depth check ${NAME}: what the command printed (exit code ${CODE:-none})"
+            echo
+            echo '```text'
+            cat "${output}"
+            echo '```'
+            echo
+          } >> "${GITHUB_STEP_SUMMARY}"
+          count="$(wc -l < "${output}")"
+          shown="$(head -n 60 "${output}")"
+          if [ "${count}" -gt 60 ]; then
+            shown+=$'\n'"... and $(( count - 60 )) more lines; every line is on the summary page and in the artifact ${ARTIFACT} of this run"
+          fi
+          if [ -n "${DEPTH_ID}" ]; then
+            annotate notice "depth check ${DEPTH_ID}: done" "${shown}"
+          else
+            printed="$(tail -n 40 "${output}")"
+            annotate error "depth check ${NAME}: what the command printed (exit code ${CODE:-none})" "${printed:-The command printed no result line; what it wrote as an error is in the log of the step that made the depth check.}"
+          fi
+
+      # Saved whenever the command was started and the search found no key, whatever the exit
+      # code, for 30 days. Nothing of it reaches the repository but the result, by the job
+      # "record the depth check".
+      - name: Save what the depth check left and its output as an artifact
+        id: depth_saved
+        if: ${{ always() && steps.depth_collected.outcome == 'success' }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ${{ steps.request.outputs.artifact }}
+          path: ${{ runner.temp }}/depth-record/
+          retention-days: 30
+          if-no-files-found: error
+
+      # With a result, three files of one new directory evals/diagnostics/<id>/ may have appeared
+      # and nothing else; without one, nothing may have appeared.
+      - name: No file added or changed but the new result of the depth check
+        if: ${{ !cancelled() && steps.install.outcome == 'success' && steps.request.outputs.kind == 'depth' }}
+        env:
+          DEPTH_ID: ${{ steps.depth_outcome.outputs.depth_id }}
+        run: |
+          if [ -n "${DEPTH_ID}" ]; then
+            bash .github/scripts/check-worktree.sh --allow-new-depth-record
+          else
+            bash .github/scripts/check-worktree.sh
+          fi
+
+      - name: Say where a depth check that is not recorded is kept
+        if: ${{ failure() && steps.depth_saved.outcome == 'success' }}
+        env:
+          ARTIFACT: ${{ steps.request.outputs.artifact }}
+        run: echo "::warning title=record of the depth check::Nothing is recorded, because a step failed. What the depth check left and the output of the command are in the artifact ${ARTIFACT} of this run, kept for 30 days."
+
+      # The result is handed over only when every step of this job succeeded. It has to hold
+      # exactly its three files, unchanged since the command ended, name its own identifier and
+      # the kind "depth", and state that the code did not differ from its commit, which has to be
+      # the commit of this checkout. Nothing is recorded for main.
+      - name: Hand the depth check over to be recorded
+        id: prepared_depth
+        if: ${{ success() && steps.depth_outcome.outputs.depth_id != '' }}
+        env:
+          DEPTH_ID: ${{ steps.depth_outcome.outputs.depth_id }}
+          NAME: ${{ steps.request.outputs.name }}
+          ARTIFACT: ${{ steps.request.outputs.artifact }}
+          BRANCH: ${{ github.head_ref }}
+        run: |
+          record="${RUNNER_TEMP}/depth-record/record"
+          stop() {
+            echo "::error title=record of the depth check::$1 The depth check ${DEPTH_ID} is not recorded. Its files are in the artifact ${ARTIFACT} of this run, kept for 30 days."
+            exit 1
+          }
+          [ -n "${BRANCH}" ] && [ "${BRANCH}" != "main" ] \
+            || stop "A result is added only to a branch other than main."
+          [ "$(cd "${record}" && find . -mindepth 1 | LC_ALL=C sort | tr '\n' ' ')" = "./depth.json ./places.jsonl ./summary.json " ] \
+            || stop "The directory of the result does not hold exactly depth.json, places.jsonl and summary.json."
+          diff --recursive --brief "evals/diagnostics/${DEPTH_ID}" "${record}" > /dev/null \
+            || stop "The directory of the result changed after the command ended."
+          [ "$(jq --raw-output '.id' "${record}/depth.json")" = "${DEPTH_ID}" ] \
+            || stop "depth.json does not name the depth check ${DEPTH_ID}."
+          [ "$(jq --raw-output '.kind' "${record}/depth.json")" = "depth" ] \
+            || stop "depth.json does not state \"kind\": \"depth\"."
+          [ "$(jq '.uncommitted_changes' "${record}/depth.json")" = "false" ] \
+            || stop "depth.json does not state \"uncommitted_changes\": false."
+          commit="$(git rev-parse HEAD)"
+          [ "$(jq --raw-output '.commit' "${record}/depth.json")" = "${commit}" ] \
+            || stop "depth.json does not name ${commit}, the commit of this checkout."
+          sums=""
+          for file in depth.json places.jsonl summary.json; do
+            sums+="${sums:+ }$(sha256sum "${record}/${file}" | cut --delimiter=' ' --fields=1)"
+          done
+          {
+            echo "depth_id=${DEPTH_ID}"
+            echo "sums=${sums}"
+            echo "commit=${commit}"
             echo "name=${NAME}"
             echo "artifact=${ARTIFACT}"
           } >> "${GITHUB_OUTPUT}"
@@ -1492,6 +1740,112 @@ jobs:
         run: |
           echo "::error title=run ${NAME}::The run ${RUN_ID} was recorded, and it is incomplete: it stopped at its budget before every question was asked (exit code 3). It is not compared with another run and is not the baseline."
           exit 1
+
+  # Runs only when the job "make a run" made a depth check that ended with exit code 0 and handed
+  # its result over. It adds the three files of evals/diagnostics/<id>/ to the branch in one
+  # commit. It may write to the contents of the repository, and it runs no code of the
+  # repository: it copies files and calls git. It never runs for main.
+  record-depth:
+    name: record the depth check
+    needs: make-run
+    if: >-
+      ${{ needs.make-run.result == 'success'
+      && needs.make-run.outputs.depth_id != ''
+      && github.event_name == 'pull_request'
+      && github.head_ref != 'main' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    env:
+      DEPTH_ID: ${{ needs.make-run.outputs.depth_id }}
+      SUMS: ${{ needs.make-run.outputs.depth_sums }}
+      COMMIT: ${{ needs.make-run.outputs.depth_commit }}
+      NAME: ${{ needs.make-run.outputs.depth_name }}
+      ARTIFACT: ${{ needs.make-run.outputs.depth_artifact }}
+      BRANCH: ${{ github.head_ref }}
+
+    steps:
+      - name: Fetch the result
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: ${{ needs.make-run.outputs.depth_artifact }}
+          path: ${{ runner.temp }}/depth-record
+
+      # The artifact has to hold exactly the three files that were handed over, each with the
+      # bytes that were checked, and the result has to name its own identifier.
+      - name: Compare the result with what was handed over
+        run: |
+          record="${RUNNER_TEMP}/depth-record/record"
+          stop() {
+            echo "::error title=record of the depth check::$1 Nothing was recorded."
+            exit 1
+          }
+          [ -n "${BRANCH}" ] && [ "${BRANCH}" != "main" ] || stop "The branch is main."
+          [[ "${NAME}" =~ ^[a-z0-9]+(-[a-z0-9]+)*$ ]] && [ "${#NAME}" -le 40 ] || stop "The name of the depth check handed over is not valid."
+          [[ "${DEPTH_ID}" =~ ^[0-9]{8}T[0-9]{6}Z-${NAME}$ ]] || stop "The identifier handed over is not valid."
+          [[ "${COMMIT}" =~ ^[0-9a-f]{40}$ ]] || stop "The commit handed over is not valid."
+          read -r -a sums <<< "${SUMS}"
+          [ "${#sums[@]}" -eq 3 ] || stop "Three SHA-256 values were not handed over."
+          files=(depth.json places.jsonl summary.json)
+          for position in 0 1 2; do
+            file="${files[${position}]}"
+            [[ "${sums[${position}]}" =~ ^[0-9a-f]{64}$ ]] || stop "A SHA-256 handed over is not valid."
+            [ -f "${record}/${file}" ] || stop "The artifact lacks ${file}."
+            actual="$(sha256sum "${record}/${file}" | cut --delimiter=' ' --fields=1)"
+            [ "${actual}" = "${sums[${position}]}" ] \
+              || stop "${file} of the artifact does not have the SHA-256 of the file that was handed over."
+          done
+          [ "$(find "${record}" -mindepth 1 | wc -l)" -eq 3 ] \
+            || stop "The result in the artifact holds more than its three files."
+          [ "$(jq --raw-output '.id' "${record}/depth.json")" = "${DEPTH_ID}" ] \
+            || stop "depth.json does not name the depth check ${DEPTH_ID}."
+
+      # The head of the branch. The name is given as a branch, so that nothing else can be
+      # checked out under it.
+      - name: Check out the head of the branch
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: refs/heads/${{ github.head_ref }}
+
+      # One commit with the three files, pushed to the branch the check was started for. The head
+      # of the branch has to be the commit that made the check. A result that is already on the
+      # branch is never replaced. When the branch has moved, nothing is pushed; the result stays
+      # in the artifact and is added by hand. The commit is made in the name of the GitHub
+      # Actions bot, and its message names the check and this workflow run and nothing else.
+      - name: Commit the result to the branch
+        run: |
+          record="${RUNNER_TEMP}/depth-record/record"
+          stop() {
+            echo "::error title=record of the depth check::$1 Nothing was recorded. The three files of the depth check ${DEPTH_ID} are in the folder record of the artifact ${ARTIFACT} of this run, kept for 30 days, and have to be added to evals/diagnostics/${DEPTH_ID}/ by hand."
+            exit 1
+          }
+          head="$(git rev-parse HEAD)"
+          [ "${head}" = "${COMMIT}" ] \
+            || stop "The head of ${BRANCH} is ${head}, not ${COMMIT}, the commit that made the depth check: the branch has moved since the check started."
+          [ ! -e "evals/diagnostics/${DEPTH_ID}" ] \
+            || stop "evals/diagnostics/${DEPTH_ID} is already on ${BRANCH}; a recorded result is never replaced."
+
+          mkdir -p "evals/diagnostics/${DEPTH_ID}"
+          files=()
+          for file in depth.json places.jsonl summary.json; do
+            cp "${record}/${file}" "evals/diagnostics/${DEPTH_ID}/${file}"
+            files+=("evals/diagnostics/${DEPTH_ID}/${file}")
+          done
+          git add -- "${files[@]}"
+          staged="$(git status --porcelain --untracked-files=all)"
+          expected="$(printf 'A  %s\n' "${files[@]}" | LC_ALL=C sort)"
+          [ "$(LC_ALL=C sort <<< "${staged}")" = "${expected}" ] \
+            || stop "The commit would hold something else than the three files of the result."
+
+          git -c user.name="github-actions[bot]" \
+            -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
+            commit --message "chore(evals): record the depth check ${DEPTH_ID} (workflow run ${GITHUB_RUN_ID})"
+          if ! git push origin "HEAD:refs/heads/${BRANCH}"; then
+            stop "The commit with the result could not be pushed to ${BRANCH}."
+          fi
+          echo "::notice title=record of the depth check::Commit $(git rev-parse HEAD) on ${BRANCH} adds depth.json, places.jsonl and summary.json of the depth check ${DEPTH_ID}."
+
 
   # Label "rerank:digests", free (specs/007-exp-reranker/contracts/workflow.md, "Labels"; task
   # T004). The agents' workspaces cannot reach Hugging Face, so the digests of the two model files
@@ -1803,7 +2157,7 @@ jobs:
   # pull request.
   remove-label:
     name: remove the label
-    needs: [acceptance, record-index, record-question-sets, make-run, record-run, rerank-digests, rerank-check]
+    needs: [acceptance, record-index, record-question-sets, make-run, record-run, record-depth, rerank-digests, rerank-check]
     if: >-
       ${{ always()
       && github.event_name == 'pull_request'

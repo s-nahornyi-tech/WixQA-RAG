@@ -16,7 +16,10 @@ a config without one passes both without a line or a check.
 
 `command` is the only function of this feature that writes a file, and it writes new files
 only. It reaches the store through `store.connect`, `store.state_of`, `store.search`,
-`store.longest_passage_bytes` and the audit gate, and through nothing else.
+`store.longest_passage_bytes` and the audit gate, and, for a config of the method
+`hybrid-rrf-v1`, through `store.make_keyword_side`, `store.keyword_search` and
+`store.drop_keyword_side` (specs/006-exp-hybrid-search: data-model.md, "The keyword side";
+research.md, section 9), and through nothing else.
 """
 
 import dataclasses
@@ -35,6 +38,7 @@ from wixqa_rag import (
     bounds,
     cli,
     dataset,
+    hybrid,
     index,
     metrics,
     pipeline,
@@ -126,9 +130,10 @@ def question_texts(directory: Path, manifest: dataset.Manifest) -> dict[str, str
     return texts
 
 
-def _not_asked(question: str) -> dict:
-    """The entry of a question that was not asked (contracts/records.md)."""
-    return {
+def _not_asked(question: str, with_candidates: bool = False) -> dict:
+    """The entry of a question that was not asked (contracts/records.md). The entry of a run
+    of the method `hybrid-rrf-v1` also has `candidates`, `null` as `retrieved` is."""
+    entry = {
         "question_id": question,
         "status": metrics.NOT_ASKED,
         "retrieved_list": None,
@@ -147,12 +152,60 @@ def _not_asked(question: str) -> dict:
         "reason": None,
         "generation_usage": None,
     }
+    if not with_candidates:
+        return entry
+    with_null = {}
+    for key, value in entry.items():
+        with_null[key] = value
+        if key == "retrieved":
+            with_null["candidates"] = None
+    return with_null
+
+
+def keyword_side_step(connection, index_name: str, articles_in_index: int):
+    """Step 10h (specs/006-exp-hybrid-search, research.md, section 9): make the keyword side
+    of the session from the passages of the audited index and check it. Returns the
+    `store.KeywordSide`, or None with the reason line when it does not hold exactly the
+    passages of the index: none missing, none extra, and as many article ids as the audit
+    found. Raises `store.Unreachable`."""
+    side = store.make_keyword_side(connection, index_name)
+    if side.missing or side.extra or side.articles != articles_in_index:
+        return None, (
+            f"the keyword side of the index {index_name} does not hold exactly its passages: "
+            f"{side.missing} missing, {side.extra} extra"
+        )
+    return side, None
+
+
+def keyword_side_line(side) -> str:
+    """The value of the result line `keyword side:`."""
+    return (
+        f"{hybrid.METHOD}, {side.passages} passages, "
+        f"configuration {hybrid.TEXT_SEARCH_CONFIGURATION}"
+    )
+
+
+def keyword_side_document(index_name: str, side, candidates_per_list=None) -> dict:
+    """The facts of the keyword side (spec 006, FR-007; data-model.md, "`run.json`"), in the
+    order of the contract; without `candidates_per_list` when it is None."""
+    document = {
+        "method": hybrid.METHOD,
+        "index": index_name,
+        "text_search_configuration": hybrid.TEXT_SEARCH_CONFIGURATION,
+        "passages": side.passages,
+        "passages_without_stems": side.without_stems,
+    }
+    if candidates_per_list is not None:
+        document["candidates_per_list"] = candidates_per_list
+    document["postgresql"] = side.postgresql
+    return document
 
 
 def _not_asked_with(question: str, config) -> dict:
-    """The entry of a question that was not asked, with `reranked` for a run with a recipe
-    (specs/007-exp-reranker, data-model.md, "An entry of `results.jsonl`")."""
-    entry = _not_asked(question)
+    """The entry of a question that was not asked, with `candidates` for a run of the method
+    `hybrid-rrf-v1` and `reranked` for a run with a recipe (specs/007-exp-reranker,
+    data-model.md, "An entry of `results.jsonl`")."""
+    entry = _not_asked(question, with_candidates=config.method == hybrid.METHOD)
     if config.reranking is not None:
         entry["reranked"] = None
     return entry
@@ -175,6 +228,7 @@ def _ask(question_id: str, question: str, of_the_run: pipeline.Settings):
     config = of_the_run.config
     partial = pipeline.Partial()
     partial.begin(config, of_the_run.clock)
+    partial.hybrid = of_the_run.retrieve is not None
     of_the_question = dataclasses.replace(of_the_run, partial=partial)
     returned: dict = {}
 
@@ -439,6 +493,21 @@ def command(
                 "refused",
             )
 
+        # Step 10h: the keyword side of the method `hybrid-rrf-v1`, made from the passages
+        # of the audited index and checked against them (spec 006, FR-005).
+        is_hybrid = config.method == hybrid.METHOD
+        keyword_side = None
+        if is_hybrid:
+            try:
+                keyword_side, refusal = keyword_side_step(
+                    connection, config.index, audited.articles_in_index
+                )
+            except store.Unreachable as error:
+                return _stop(str(error), "not carried out")
+            if keyword_side is None:
+                return _stop(refusal, "not carried out")
+            cli.result("keyword side", keyword_side_line(keyword_side))
+
         # The `config` of the record (spec 3, contracts/records.md).
         recorded_config = {
             "dataset": {"name": manifest.name, "revision": manifest.revision},
@@ -535,6 +604,20 @@ def command(
                 for article_id, passage_no, text, similarity in found
             ]
 
+        candidates_per_list = hybrid.CANDIDATES_PER_LIST
+
+        def retrieve(question: str, vector, top_k: int, time_left: float) -> pipeline.Retrieval:
+            """Steps 1 to 5 of the recipe `hybrid-rrf-v1` (data-model.md, "The recipe")."""
+            deadline = time.monotonic() + time_left
+            dense = store.search(connection, config.index, vector, candidates_per_list, time_left)
+            remaining = deadline - time.monotonic()
+            if remaining <= 0:
+                raise store.Unreachable(time_left)
+            keyword = store.keyword_search(
+                connection, config.index, question, vector, candidates_per_list, remaining
+            )
+            return retrieval_of(dense, keyword, top_k, urls)
+
         of_the_run = pipeline.Settings(
             config=config,
             embedder=embedder,
@@ -542,6 +625,7 @@ def command(
             search=search,
             sleep=time.sleep,
             clock=time.monotonic,
+            retrieve=retrieve if is_hybrid else None,
             reranker=reranker,
         )
         budget_of_the_run = Budget(budget, question_bound, config.prices)
@@ -565,6 +649,13 @@ def command(
                     return _stop(failure.reason, "not carried out")
                 entries.append(_with_cost(entry, config.prices))
             cli.progress(f"{number} of {len(asked)}: {question} {entries[-1]['status']}")
+        if is_hybrid:
+            try:
+                store.drop_keyword_side(connection)
+            except store.Unreachable:
+                # The session ends right after; the store drops a temporary table at the
+                # end of its session in any case (research.md, section 1).
+                pass
 
     # Step 14: the record, written next to the runs directory, checked, and moved into it.
     replies_off_price = sum(
@@ -598,6 +689,10 @@ def command(
         "replies_off_price": replies_off_price,
         "config": recorded_config,
     }
+    if keyword_side is not None:
+        run_document["keyword_side"] = keyword_side_document(
+            config.index, keyword_side, candidates_per_list
+        )
     summary = runs.summary_document(run_document, the_set, entries, audited.to_document())
 
     writing = registry.with_name(registry.name + ".writing")
@@ -659,6 +754,44 @@ def command(
         )
         return cli.verdict(NAME, "stopped")
     return cli.verdict(NAME, "done")
+
+
+def retrieval_of(dense, keyword, top_k: int, urls: dict[str, str]) -> pipeline.Retrieval:
+    """The retrieval of a question by the recipe `hybrid-rrf-v1`, from the rows of
+    `store.search` and `store.keyword_search`: the first `top_k` passages of the fused list,
+    each with its text, similarity, places and score, and the two lists before fusion in the
+    form of the entry (spec 006, FR-008 and FR-009)."""
+    found = {}
+    for article_id, passage_no, text, similarity in dense:
+        found[(article_id, passage_no)] = (text, similarity)
+    for article_id, passage_no, text, _, similarity in keyword:
+        found.setdefault((article_id, passage_no), (text, similarity))
+    fused = hybrid.fuse([(row[0], row[1]) for row in dense], [(row[0], row[1]) for row in keyword])
+    passages = []
+    for item in fused[:top_k]:
+        text, similarity = found[(item.article_id, item.passage_no)]
+        passages.append(
+            pipeline.Passage(
+                article_id=item.article_id,
+                passage_no=item.passage_no,
+                text=text,
+                similarity=similarity,
+                url=urls[item.article_id],
+                dense_place=item.dense_place,
+                keyword_place=item.keyword_place,
+                fused_score=item.score,
+            )
+        )
+    candidates = {
+        "dense": [
+            {"article_id": row[0], "passage_no": row[1], "similarity": row[3]} for row in dense
+        ],
+        "keyword": [
+            {"article_id": row[0], "passage_no": row[1], "keyword_rank_value": row[3]}
+            for row in keyword
+        ],
+    }
+    return pipeline.Retrieval(passages=passages, candidates=candidates)
 
 
 def _is_the_study_registry(registry: Path) -> bool:

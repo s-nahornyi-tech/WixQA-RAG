@@ -13,14 +13,18 @@ request (specs/007-exp-reranker: spec.md, FR-006 to FR-011; data-model.md, "What
 does" and "Additions to the run record"; research.md, section 5). The reranker is not a model
 call.
 
-The module reads no file and prints nothing. The search, the wait, the clock and the reranker
-come in through `Settings`.
+With `retrieve` in `Settings`, a run of the method `hybrid-rrf-v1` retrieves the passages
+through it in place of the search (specs/006-exp-hybrid-search, FR-002 and FR-009).
+
+The module reads no file and prints nothing. The search, the retrieval, the wait, the clock
+and the reranker come in through `Settings`.
 """
 
 import hashlib
 import threading
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass
+from fractions import Fraction
 
 from wixqa_rag import providers, reranking, store
 
@@ -33,13 +37,29 @@ _QUESTION = "\n\nQuestion: "
 @dataclass(frozen=True)
 class Passage:
     """One retrieved passage: its place in the index, its text, its similarity to the
-    question, and the url of its article in the corpus file."""
+    question, and the url of its article in the corpus file. A passage of the recipe
+    `hybrid-rrf-v1` also has its place in the dense list and in the keyword list (from 1, or
+    None when it is not in that list) and its exact fused score; all three are None for
+    dense search (specs/006-exp-hybrid-search, contracts/records.md, "Python names")."""
 
     article_id: str
     passage_no: int
     text: str
     similarity: float
     url: str
+    dense_place: int | None = None
+    keyword_place: int | None = None
+    fused_score: Fraction | None = None
+
+
+@dataclass(frozen=True)
+class Retrieval:
+    """What `Settings.retrieve` returns: the passages of the retrieved list, in order, and
+    the two lists before fusion in the form the entry records them (`{"dense": [...],
+    "keyword": [...]}`)."""
+
+    passages: Sequence[Passage]
+    candidates: dict
 
 
 def compose_context(passages: Sequence[Passage]) -> str:
@@ -116,6 +136,10 @@ class Partial:
         self.retrieved: list[Passage] | None = None
         self.placed: list[Passage] | None = None
         self.context: str | None = None
+        # Whether the question is retrieved by `Settings.retrieve`, and the two lists before
+        # fusion that it returned (spec 006, FR-009).
+        self.hybrid = False
+        self.candidates: dict | None = None
         # With a reranker: the score of every candidate, once all were scored, and the
         # passages of the generation list with their scores and positions, once it exists.
         self.scores: list[float] | None = None
@@ -188,6 +212,10 @@ class Settings:
     clock: Callable[[], float]
     # Where `answer` notes what it has reached, for a caller that may stop waiting.
     partial: Partial | None = None
+    # `retrieve(question, vector, top_k, time_left)` returns a `Retrieval`. A run of the
+    # method `hybrid-rrf-v1` sets it, and the pipeline then calls it in place of `search`;
+    # a run of the method `dense` leaves it None (spec 006, contracts/records.md).
+    retrieve: Callable[[str, Sequence[float], int, float], Retrieval] | None = None
     # The `reranking.Reranker` of the run, or None without a recipe (specs/007-exp-reranker).
     reranker: object = None
 
@@ -239,12 +267,7 @@ def _entry(
         "retrieved": None
         if retrieved is None
         else [
-            {
-                "article_id": passage.article_id,
-                "passage_no": passage.passage_no,
-                "similarity": passage.similarity,
-                **({} if scores is None else {"score": scores[position]}),
-            }
+            _retrieved_item(passage, None if scores is None else scores[position])
             for position, passage in enumerate(retrieved)
         ],
         "sources": sources_of(placed) if status == "answered" else None,
@@ -261,11 +284,38 @@ def _entry(
             "reasoning_tokens": reply.reasoning_tokens,
         },
     }
+    if partial.hybrid:
+        # A question retrieved by `Settings.retrieve`: the two lists before fusion stand after
+        # `retrieved`, `null` exactly when `retrieved` is `null` (spec 006, data-model.md).
+        with_candidates = {}
+        for key, value in entry.items():
+            with_candidates[key] = value
+            if key == "retrieved":
+                with_candidates["candidates"] = None if retrieved is None else partial.candidates
+        entry = with_candidates
     # An entry of a run with a recipe has `reranked`; one without has neither it nor a score
-    # (FR-007).
+    # (specs/007-exp-reranker, FR-007).
     if getattr(partial.config, "reranking", None) is not None:
         entry["reranked"] = partial.reranked
     return entry
+
+
+def _retrieved_item(passage: Passage, score: float | None = None) -> dict:
+    """An item of `retrieved`: spec 3's three fields; for a passage of the recipe
+    `hybrid-rrf-v1` its two places and the float of its exact fused score; and with a
+    reranker, the `score` of the passage (specs/007-exp-reranker)."""
+    item = {
+        "article_id": passage.article_id,
+        "passage_no": passage.passage_no,
+        "similarity": passage.similarity,
+    }
+    if passage.fused_score is not None:
+        item["dense_place"] = passage.dense_place
+        item["keyword_place"] = passage.keyword_place
+        item["fused_score"] = float(passage.fused_score)
+    if score is not None:
+        item["score"] = score
+    return item
 
 
 def _time_limit_passed(config, step: str) -> str:
@@ -296,6 +346,7 @@ def answer(question_id: str, question: str, settings: Settings) -> Outcome:
     partial = Partial() if settings.partial is None else settings.partial
     models = (config.embedding_model, config.generation_model)
     started = partial.begin(config, clock)
+    partial._set(hybrid=settings.retrieve is not None)
 
     def left() -> float:
         return started + config.timeout_seconds - clock()
@@ -396,9 +447,14 @@ def _answer(question, settings, partial, attempts, ended, timed_out, left) -> Ou
     partial._set(step="the search of the index")
     if time_left <= 0:
         return timed_out()
+    candidates = None
     wanted = config.top_k if settings.reranker is None else settings.reranker.candidates
     try:
-        passages = list(settings.search(embedded.vector, wanted, time_left))
+        if settings.retrieve is None:
+            passages = list(settings.search(embedded.vector, wanted, time_left))
+        else:
+            retrieval = settings.retrieve(question, embedded.vector, config.top_k, time_left)
+            passages, candidates = list(retrieval.passages), retrieval.candidates
     except providers.RunFailure:
         raise
     except Exception as error:
@@ -409,7 +465,7 @@ def _answer(question, settings, partial, attempts, ended, timed_out, left) -> Ou
         return ended("error", f"the search of the index failed ({type(error).__name__})")
     if left() <= 0:
         return timed_out()
-    partial._set(retrieved=passages)
+    partial._set(retrieved=passages, candidates=candidates)
 
     # Rerank the candidates (specs/007-exp-reranker): pair by pair, in the order of the search,
     # each with the time that is left; the first k of the reranked order go to generation.

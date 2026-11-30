@@ -1,0 +1,167 @@
+{
+  "all": {
+    "questions": 200,
+    "left_out": 0,
+    "dense_first_5_all_found": 118,
+    "dense_first_5_all_found_share": 0.59,
+    "by_candidates": {
+      "20": {
+        "all_in_dense": 158,
+        "all_in_dense_share": 0.79,
+        "all_in_keyword": 109,
+        "all_in_keyword_share": 0.545,
+        "all_in_either": 169,
+        "all_in_either_share": 0.845,
+        "all_in_both": 100,
+        "all_in_both_share": 0.5,
+        "gold_in_fused_first_5": 135,
+        "gold_in_fused_first_5_share": 0.5510204081632653,
+        "gold_articles": 245,
+        "all_in_fused_first_5": 104,
+        "all_in_fused_first_5_share": 0.52
+      },
+      "50": {
+        "all_in_dense": 186,
+        "all_in_dense_share": 0.93,
+        "all_in_keyword": 142,
+        "all_in_keyword_share": 0.71,
+        "all_in_either": 189,
+        "all_in_either_share": 0.945,
+        "all_in_both": 139,
+        "all_in_both_share": 0.695,
+        "gold_in_fused_first_5": 139,
+        "gold_in_fused_first_5_share": 0.5673469387755102,
+        "gold_articles": 245,
+        "all_in_fused_first_5": 106,
+        "all_in_fused_first_5_share": 0.53
+      },
+      "100": {
+        "all_in_dense": 193,
+        "all_in_dense_share": 0.965,
+        "all_in_keyword": 154,
+        "all_in_keyword_share": 0.77,
+        "all_in_either": 196,
+        "all_in_either_share": 0.98,
+        "all_in_both": 152,
+        "all_in_both_share": 0.76,
+        "gold_in_fused_first_5": 140,
+        "gold_in_fused_first_5_share": 0.5714285714285714,
+        "gold_articles": 245,
+        "all_in_fused_first_5": 106,
+        "all_in_fused_first_5_share": 0.53
+      }
+    },
+    "gold_without_stem": 0,
+    "gold_without_stem_share": 0.0
+  },
+  "single": {
+    "questions": 159,
+    "left_out": 0,
+    "dense_first_5_all_found": 105,
+    "dense_first_5_all_found_share": 0.660377358490566,
+    "by_candidates": {
+      "20": {
+        "all_in_dense": 132,
+        "all_in_dense_share": 0.8301886792452831,
+        "all_in_keyword": 98,
+        "all_in_keyword_share": 0.6163522012578616,
+        "all_in_either": 141,
+        "all_in_either_share": 0.8867924528301887,
+        "all_in_both": 89,
+        "all_in_both_share": 0.559748427672956,
+        "gold_in_fused_first_5": 94,
+        "gold_in_fused_first_5_share": 0.5911949685534591,
+        "gold_articles": 159,
+        "all_in_fused_first_5": 94,
+        "all_in_fused_first_5_share": 0.5911949685534591
+      },
+      "50": {
+        "all_in_dense": 153,
+        "all_in_dense_share": 0.9622641509433962,
+        "all_in_keyword": 122,
+        "all_in_keyword_share": 0.7672955974842768,
+        "all_in_either": 155,
+        "all_in_either_share": 0.9748427672955975,
+        "all_in_both": 120,
+        "all_in_both_share": 0.7547169811320755,
+        "gold_in_fused_first_5": 97,
+        "gold_in_fused_first_5_share": 0.610062893081761,
+        "gold_articles": 159,
+        "all_in_fused_first_5": 97,
+        "all_in_fused_first_5_share": 0.610062893081761
+      },
+      "100": {
+        "all_in_dense": 157,
+        "all_in_dense_share": 0.9874213836477987,
+        "all_in_keyword": 128,
+        "all_in_keyword_share": 0.8050314465408805,
+        "all_in_either": 158,
+        "all_in_either_share": 0.9937106918238994,
+        "all_in_both": 127,
+        "all_in_both_share": 0.7987421383647799,
+        "gold_in_fused_first_5": 97,
+        "gold_in_fused_first_5_share": 0.610062893081761,
+        "gold_articles": 159,
+        "all_in_fused_first_5": 97,
+        "all_in_fused_first_5_share": 0.610062893081761
+      }
+    },
+    "gold_without_stem": 0,
+    "gold_without_stem_share": 0.0
+  },
+  "multi": {
+    "questions": 41,
+    "left_out": 0,
+    "dense_first_5_all_found": 13,
+    "dense_first_5_all_found_share": 0.3170731707317073,
+    "by_candidates": {
+      "20": {
+        "all_in_dense": 26,
+        "all_in_dense_share": 0.6341463414634146,
+        "all_in_keyword": 11,
+        "all_in_keyword_share": 0.2682926829268293,
+        "all_in_either": 28,
+        "all_in_either_share": 0.6829268292682927,
+        "all_in_both": 11,
+        "all_in_both_share": 0.2682926829268293,
+        "gold_in_fused_first_5": 41,
+        "gold_in_fused_first_5_share": 0.47674418604651164,
+        "gold_articles": 86,
+        "all_in_fused_first_5": 10,
+        "all_in_fused_first_5_share": 0.24390243902439024
+      },
+      "50": {
+        "all_in_dense": 33,
+        "all_in_dense_share": 0.8048780487804879,
+        "all_in_keyword": 20,
+        "all_in_keyword_share": 0.4878048780487805,
+        "all_in_either": 34,
+        "all_in_either_share": 0.8292682926829268,
+        "all_in_both": 19,
+        "all_in_both_share": 0.4634146341463415,
+        "gold_in_fused_first_5": 42,
+        "gold_in_fused_first_5_share": 0.4883720930232558,
+        "gold_articles": 86,
+        "all_in_fused_first_5": 9,
+        "all_in_fused_first_5_share": 0.21951219512195122
+      },
+      "100": {
+        "all_in_dense": 36,
+        "all_in_dense_share": 0.8780487804878049,
+        "all_in_keyword": 26,
+        "all_in_keyword_share": 0.6341463414634146,
+        "all_in_either": 38,
+        "all_in_either_share": 0.926829268292683,
+        "all_in_both": 25,
+        "all_in_both_share": 0.6097560975609756,
+        "gold_in_fused_first_5": 43,
+        "gold_in_fused_first_5_share": 0.5,
+        "gold_articles": 86,
+        "all_in_fused_first_5": 9,
+        "all_in_fused_first_5_share": 0.21951219512195122
+      }
+    },
+    "gold_without_stem": 0,
+    "gold_without_stem_share": 0.0
+  }
+}

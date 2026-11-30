@@ -130,6 +130,17 @@ CONFIG_NAMES_OF_SPEC_5 = ("titled-a", "titled-b")
 # tests/unit/test_titled_example_data.py reads the others.
 TEXTS_OF_SPEC_3 = 16
 REPLIES_OF_SPEC_3 = 9
+# The configs that spec 006 adds to the same directory (specs/006-exp-hybrid-search/spec.md,
+# "Acceptance Checks", the table of configs); tests/unit/test_hybrid_example_data.py tests
+# their content.
+CONFIG_NAMES_OF_SPEC_6 = (
+    "harness-hybrid",
+    "harness-method-dense",
+    "harness-method-unknown",
+    # A method with a reranking recipe, refused at step 4 until a spec defines the two
+    # together; tests/unit/test_pipelineconfig_method_with_reranking.py tests its content.
+    "harness-hybrid-rerank",
+)
 # The stand-in file and the configs that spec 7 adds (specs/007-exp-reranker/spec.md,
 # "Acceptance Checks", "The example data"); tests/unit/test_rerank_example_data.py tests
 # their content.
@@ -151,6 +162,7 @@ EXPECTED_FILES = sorted(
                 *CONFIG_NAMES,
                 *CONFIG_NAMES_OF_SPEC_4,
                 *CONFIG_NAMES_OF_SPEC_5,
+                *CONFIG_NAMES_OF_SPEC_6,
                 *CONFIG_NAMES_OF_SPEC_7,
             )
         ),
@@ -177,7 +189,8 @@ def test_the_example_data_of_spec_3_is_these_files_and_no_other():
         if file.is_file()
     )
     assert found == EXPECTED_FILES
-    assert len(found) == 2 + 5 + 3 + 2 + 5 + 3 * 7 + 1 + 4
+    # Spec 006's four configs: its three and `harness-hybrid-rerank.json`.
+    assert len(found) == 2 + 5 + 3 + 2 + 4 + 5 + 3 * 7 + 1 + 4
 
 
 @pytest.mark.parametrize("name", EXPECTED_FILES)
@@ -630,6 +643,7 @@ def test_the_configs_directory_holds_the_five_configs():
             *CONFIG_NAMES,
             *CONFIG_NAMES_OF_SPEC_4,
             *CONFIG_NAMES_OF_SPEC_5,
+            *CONFIG_NAMES_OF_SPEC_6,
             *CONFIG_NAMES_OF_SPEC_7,
         )
     )

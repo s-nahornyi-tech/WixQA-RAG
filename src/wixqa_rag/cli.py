@@ -1,7 +1,7 @@
 """The command line, `python -m wixqa_rag` (contracts/cli.md, "General rules").
 
-The frame: the groups `dataset`, `index`, `set`, `run` and `rerank`, the kinds of output line,
-and the mapping of every outcome to an exit code.
+The frame: the groups `dataset`, `index`, `set`, `run`, `retrieval` and `rerank`, the kinds
+of output line, and the mapping of every outcome to an exit code.
 
 A command is added to its group in `build_parser` with `_add_command`: the start of its
 verdict line and `run`, a function that takes the parsed arguments, prints the result lines,
@@ -275,6 +275,21 @@ def _add_models_dir(command) -> None:
     )
 
 
+def _retrieval_depth(arguments: argparse.Namespace) -> int:
+    from wixqa_rag import depth
+
+    return depth.command(
+        arguments.set,
+        arguments.index,
+        arguments.name,
+        arguments.budget_usd,
+        arguments.stand_in,
+        arguments.data_dir,
+        arguments.sets_dir,
+        arguments.out_dir,
+    )
+
+
 def _add_registry(command) -> None:
     """The options `--runs-dir` and `--sets-dir` of the commands of the group `run`."""
     command.add_argument(
@@ -517,6 +532,52 @@ def build_parser() -> argparse.ArgumentParser:
     )
     _add_models_dir(make)
     _add_registry(make)
+
+    # The depth check of spec 006 (contracts/cli.md, "`retrieval depth`"). A name of the
+    # wrong form and a budget that is not a number above 0 are step 1 of the command.
+    retrieval = _add_group(groups, "retrieval", "Diagnostics of retrieval alone; not runs.")
+    depth = _add_command(
+        retrieval,
+        "depth",
+        "depth check",
+        _retrieval_depth,
+        "Record where the gold articles of a question set stand in the dense list, the "
+        "keyword list and the fused list.",
+    )
+    depth.add_argument("--set", required=True, metavar="V", help="the version of the question set")
+    depth.add_argument("--index", required=True, metavar="I", help="the index identifier")
+    depth.add_argument(
+        "--name", required=True, metavar="NAME", help="the name in the identifier of the result"
+    )
+    depth.add_argument(
+        "--budget-usd",
+        metavar="X",
+        help="the budget in US dollars, not above 1.00; without it, 1.00",
+    )
+    depth.add_argument(
+        "--stand-in",
+        type=Path,
+        metavar="DIR",
+        help="a stand-in directory in place of the embedding provider",
+    )
+    depth.add_argument(
+        "--data-dir",
+        type=Path,
+        metavar="DIR",
+        help="the data directory; without it, the default data directory",
+    )
+    depth.add_argument(
+        "--sets-dir",
+        type=Path,
+        metavar="DIR",
+        help=f"where question-set records are kept; without it, {settings.SETS_DIR.as_posix()}",
+    )
+    depth.add_argument(
+        "--out-dir",
+        type=Path,
+        metavar="DIR",
+        help="the directory of results; without it, evals/diagnostics",
+    )
 
     rerank = _add_group(
         groups, "rerank", "The files of a reranking recipe and the timing of its reranker."

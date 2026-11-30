@@ -83,7 +83,8 @@ jobs:
       # section 16). The tests marked "experiment" read the recorded runs of an experiment and its
       # experiment document, which are on the branch, and run here
       # (specs/004-exp-more-passages/research.md, section 6;
-      # specs/005-exp-title-in-passage/research.md, section 8; specs/007-exp-reranker/plan.md,
+      # specs/005-exp-title-in-passage/research.md, section 8;
+      # specs/006-exp-hybrid-search/research.md, section 10; specs/007-exp-reranker/plan.md,
       # "Points the spec leaves open", 7). The tests marked "reranker" need the
       # runtime of the reranker and its model files, and run only in the job of the label
       # "rerank:check" of the workflow "acceptance" (specs/007-exp-reranker/research.md,

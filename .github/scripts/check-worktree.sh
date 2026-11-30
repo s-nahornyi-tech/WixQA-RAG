@@ -9,6 +9,7 @@
 #   bash .github/scripts/check-worktree.sh --allow-new-question-sets
 #   bash .github/scripts/check-worktree.sh --allow-new-build-record --allow-new-question-sets
 #   bash .github/scripts/check-worktree.sh --allow-new-run-record
+#   bash .github/scripts/check-worktree.sh --allow-new-depth-record
 #
 # With --allow-new-build-record one kind of file may appear: a new evals/indexes/<index>/build.json,
 # the build record of an index that this run built from the pinned dataset. A build record that
@@ -27,6 +28,12 @@
 # record that existed, any other new file under evals/runs/, and, when new files of more than
 # one such directory appear, all of them.
 #
+# With --allow-new-depth-record the files depth.json, places.jsonl and summary.json of one new
+# directory evals/diagnostics/<id>/ may appear: the result of the depth check that this workflow
+# run made (specs/006-exp-hybrid-search/contracts/workflow.md). The identifier has the form of a
+# run identifier, and the same things are still reported as for a run record, under
+# evals/diagnostics/.
+#
 # The switches can be given together, in any order.
 #
 # Exit codes: 0 nothing unexpected, 1 a file was added or changed, 2 wrong arguments.
@@ -36,14 +43,16 @@ set -euo pipefail
 allow_new_build_record=false
 allow_new_question_sets=false
 allow_new_run_record=false
+allow_new_depth_record=false
 for argument in "$@"; do
   case "${argument}" in
     --allow-new-build-record) allow_new_build_record=true ;;
     --allow-new-question-sets) allow_new_question_sets=true ;;
     --allow-new-run-record) allow_new_run_record=true ;;
+    --allow-new-depth-record) allow_new_depth_record=true ;;
     *)
       echo "usage: check-worktree.sh [--allow-new-build-record] [--allow-new-question-sets]" \
-        "[--allow-new-run-record]" >&2
+        "[--allow-new-run-record] [--allow-new-depth-record]" >&2
       exit 2
       ;;
   esac
@@ -56,6 +65,8 @@ new_question_set='^\?\? (evals/golden/([a-z0-9]+(-[a-z0-9]+)*)\.json)$'
 # A file of a run record, in a directory named by a run identifier; the name has at most 40
 # characters.
 new_run_record_file='^\?\? (evals/runs/([0-9]{8}T[0-9]{6}Z-([a-z0-9]+(-[a-z0-9]+)*))/(run\.json|results\.jsonl|summary\.json))$'
+# A file of the result of a depth check, in a directory named by an identifier of the same form.
+new_depth_record_file='^\?\? (evals/diagnostics/([0-9]{8}T[0-9]{6}Z-([a-z0-9]+(-[a-z0-9]+)*))/(depth\.json|places\.jsonl|summary\.json))$'
 
 changes="$(git status --porcelain --untracked-files=all)"
 
@@ -65,6 +76,8 @@ allowed_question_sets=""
 # The lines of new run-record files, and the directories they are in, one per line.
 run_record_lines=""
 run_record_directories=""
+depth_record_lines=""
+depth_record_directories=""
 while IFS= read -r line; do
   [ -n "${line}" ] || continue
   if [ "${allow_new_build_record}" = true ] && [[ "${line}" =~ ${new_build_record} ]]; then
@@ -85,6 +98,12 @@ while IFS= read -r line; do
     run_record_directories+="evals/runs/${BASH_REMATCH[2]}"$'\n'
     continue
   fi
+  if [ "${allow_new_depth_record}" = true ] && [[ "${line}" =~ ${new_depth_record_file} ]] \
+    && [ "${#BASH_REMATCH[3]}" -le 40 ]; then
+    depth_record_lines+="${line}"$'\n'
+    depth_record_directories+="evals/diagnostics/${BASH_REMATCH[2]}"$'\n'
+    continue
+  fi
   unexpected+="${line}"$'\n'
 done <<< "${changes}"
 
@@ -102,16 +121,31 @@ if [ -n "${run_record_lines}" ]; then
   fi
 fi
 
+# The same for the files of the result of a depth check.
+allowed_depth_record=""
+if [ -n "${depth_record_lines}" ]; then
+  directories="$(sort --unique <<< "${depth_record_directories%$'\n'}")"
+  if [ "$(wc -l <<< "${directories}")" -eq 1 ] \
+    && [ -z "$(git ls-files -- "${directories}/")" ]; then
+    echo "::notice title=new depth check::${directories}/ is new: this run made that depth check."
+    allowed_depth_record="yes"
+  else
+    unexpected+="${depth_record_lines}"
+  fi
+fi
+
 if [ -z "${unexpected}" ]; then
   allowed=()
   [ -z "${allowed_build_record}" ] || allowed+=("the new build record")
   [ -z "${allowed_question_sets}" ] || allowed+=("the new question sets")
   [ -z "${allowed_run_record}" ] || allowed+=("the new run record")
+  [ -z "${allowed_depth_record}" ] || allowed+=("the new result of a depth check")
   case "${#allowed[@]}" in
     0) echo "No file was added or changed outside the ignored folders." ;;
     1) echo "Apart from ${allowed[0]}, no file was added or changed outside the ignored folders." ;;
     2) echo "Apart from ${allowed[0]} and ${allowed[1]}, no file was added or changed outside the ignored folders." ;;
-    *) echo "Apart from ${allowed[0]}, ${allowed[1]} and ${allowed[2]}, no file was added or changed outside the ignored folders." ;;
+    3) echo "Apart from ${allowed[0]}, ${allowed[1]} and ${allowed[2]}, no file was added or changed outside the ignored folders." ;;
+    *) echo "Apart from ${allowed[0]}, ${allowed[1]}, ${allowed[2]} and ${allowed[3]}, no file was added or changed outside the ignored folders." ;;
   esac
   exit 0
 fi
