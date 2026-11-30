@@ -80,8 +80,8 @@ Rules learned from specs 3 and 004:
 
 ### Implementation of the foundation
 
-- [ ] T012 Create `src/wixqa_rag/hybrid.py`: `METHOD`, `TEXT_SEARCH_CONFIGURATION`, `CONSTANT`, `CANDIDATES_PER_LIST = None`, `fuse`, `article_place` (data-model.md, "The recipe `hybrid-rrf-v1`"; research.md, sections 4 and 5); no import of the store or a provider
-- [ ] T013 Add `make_keyword_side`, `keyword_search` and `drop_keyword_side` to `src/wixqa_rag/store.py`, with the SQL of research.md, sections 1, 2 and 9, the schema name from `schema_name`, and the transaction and statement-limit rules of `search`; no statement other than `SELECT` touches the schema of an index
+- [x] T012 Create `src/wixqa_rag/hybrid.py`: `METHOD`, `TEXT_SEARCH_CONFIGURATION`, `CONSTANT`, `CANDIDATES_PER_LIST = None`, `fuse`, `article_place` (data-model.md, "The recipe `hybrid-rrf-v1`"; research.md, sections 4 and 5); no import of the store or a provider
+- [x] T013 Add `make_keyword_side`, `keyword_search` and `drop_keyword_side` to `src/wixqa_rag/store.py`, with the SQL of research.md, sections 1, 2 and 9, the schema name from `schema_name`, and the transaction and statement-limit rules of `search`; no statement other than `SELECT` touches the schema of an index
 - [ ] T014 Run the tests of T008 to T010 and every test of specs 1 to 004 of the workspace tier, and confirm that each passes with no acceptance test changed; confirm the same in `checks` and report its identifier
 
 **Checkpoint (green)**: Fusion and the keyword side exist; nothing else changed
@@ -109,9 +109,9 @@ Rules learned from specs 3 and 004:
 
 ### Implementation for User Story 1
 
-- [ ] T023 [US1] Accept `retrieval.method` in `src/wixqa_rag/pipelineconfig.py` with the rules and reasons of data-model.md, "The setting `retrieval.method`", the refusal while `hybrid.CANDIDATES_PER_LIST` is `None` included; for a config without the key, `document` and every attribute stay as today
-- [ ] T024 [US1] Change `src/wixqa_rag/pipeline.py`: `Settings` gains the optional `retrieve(question, vector, top_k, time_left)`, which returns a `Retrieval` of passages and candidates and is called in place of `search` when it is set; `search(vector, top_k, time_left)` and its use stay as spec 3 has them; `Passage` gains `dense_place`, `keyword_place`, `fused_score`; the entry writes them and `candidates` only for a hybrid search (contracts/records.md, "Python names"; spec.md FR-008 to FR-011)
-- [ ] T025 [US1] Change `src/wixqa_rag/making.py`: for the method `hybrid-rrf-v1`, step 10h after step 10 and before spec 004's step 10a (make and check the keyword side, compare its article count with the audit's `articles_in_index`, print `keyword side: …`; research.md, section 9; contracts/cli.md); the search of step 13 as data-model.md, "The recipe", steps 1 to 5; `keyword_side` in `run.json` (data-model.md, "`run.json`"); `drop_keyword_side` after the last question; for a dense config `search` as today and `retrieve` left `None`, and nothing else (depends on T013, T023, T024)
+- [x] T023 [US1] Accept `retrieval.method` in `src/wixqa_rag/pipelineconfig.py` with the rules and reasons of data-model.md, "The setting `retrieval.method`", the refusal while `hybrid.CANDIDATES_PER_LIST` is `None` included; for a config without the key, `document` and every attribute stay as today
+- [x] T024 [US1] Change `src/wixqa_rag/pipeline.py`: `Settings` gains the optional `retrieve(question, vector, top_k, time_left)`, which returns a `Retrieval` of passages and candidates and is called in place of `search` when it is set; `search(vector, top_k, time_left)` and its use stay as spec 3 has them; `Passage` gains `dense_place`, `keyword_place`, `fused_score`; the entry writes them and `candidates` only for a hybrid search (contracts/records.md, "Python names"; spec.md FR-008 to FR-011)
+- [x] T025 [US1] Change `src/wixqa_rag/making.py`: for the method `hybrid-rrf-v1`, step 10h after step 10 and before spec 004's step 10a (make and check the keyword side, compare its article count with the audit's `articles_in_index`, print `keyword side: …`; research.md, section 9; contracts/cli.md); the search of step 13 as data-model.md, "The recipe", steps 1 to 5; `keyword_side` in `run.json` (data-model.md, "`run.json`"); `drop_keyword_side` after the last question; for a dense config `search` as today and `retrieve` left `None`, and nothing else (depends on T013, T023, T024)
 - [ ] T026 [US1] Run the tests of User Story 1 and every test of specs 1 to 004 of the workspace tier: confirm that T018, T019, T021 and every earlier test pass with no acceptance test changed, and that T015, T016, T017 and T020 fail only with the reason that `hybrid-rrf-v1` has no number of candidates yet; confirm the same in `checks` and report its identifier (SC-004)
 
 **Checkpoint (partly green)**: Refusals and dense runs are done; the hybrid run waits for *N* (T048)
@@ -135,8 +135,8 @@ Rules learned from specs 3 and 004:
 
 ### Implementation for User Story 2
 
-- [ ] T031 [US2] Create `src/wixqa_rag/depth.py`: the steps of contracts/cli.md, "`retrieval depth`", the result files of data-model.md, "The result of a depth check", written under a temporary name and moved after the summary was recomputed from the written entries; no generator; the embedding model and its price as research.md, section 7, gives them; each *N* passed explicitly to `hybrid.fuse`
-- [ ] T032 [US2] Add the command group `retrieval` with `depth` to `src/wixqa_rag/cli.py` (contracts/cli.md; depends on T031)
+- [x] T031 [US2] Create `src/wixqa_rag/depth.py`: the steps of contracts/cli.md, "`retrieval depth`", the result files of data-model.md, "The result of a depth check", written under a temporary name and moved after the summary was recomputed from the written entries; no generator; the embedding model and its price as research.md, section 7, gives them; each *N* passed explicitly to `hybrid.fuse`
+- [x] T032 [US2] Add the command group `retrieval` with `depth` to `src/wixqa_rag/cli.py` (contracts/cli.md; depends on T031)
 - [ ] T033 [US2] Run T027 and T028 and every test of the workspace tier, and confirm that they pass, that `data/runs/` is not touched by the depth check, and that T029 stays red; confirm in `checks` and report its identifier
 
 **Checkpoint (green)**: The depth check works on the example
@@ -157,8 +157,8 @@ Rules learned from specs 3 and 004:
 
 ### Implementation for User Story 3
 
-- [ ] T037 [US3] Create `evals/configs/exp-hybrid.json` as contracts/records.md, "`evals/configs/exp-hybrid.json`", shows; `diff` with `baseline-001.json` shows the name line, the `top_k` line and one added line
-- [ ] T038 [US3] Run T034 and confirm that it passes, and that `python -m wixqa_rag run make --config evals/configs/exp-hybrid.json --set golden-001 --name exp-hybrid --baseline 20261129T223523Z-baseline` without `OPENAI_API_KEY` ends as `run make: refused` with the reason that `hybrid-rrf-v1` has no number of candidates yet, writing nothing; AC-008 stays red until T052
+- [x] T037 [US3] Create `evals/configs/exp-hybrid.json` as contracts/records.md, "`evals/configs/exp-hybrid.json`", shows; `diff` with `baseline-001.json` shows the name line, the `top_k` line and one added line
+- [x] T038 [US3] Run T034 and confirm that it passes, and that `python -m wixqa_rag run make --config evals/configs/exp-hybrid.json --set golden-001 --name exp-hybrid --baseline 20261129T223523Z-baseline` without `OPENAI_API_KEY` ends as `run make: refused` with the reason that `hybrid-rrf-v1` has no number of candidates yet, writing nothing; AC-008 stays red until T052
 
 ---
 
@@ -176,8 +176,8 @@ Rules learned from specs 3 and 004:
 
 ### Texts
 
-- [ ] T040 [P] Update `README.md`: the method `hybrid-rrf-v1` and `retrieval depth` among the commands; the status line true to that day
-- [ ] T041 [P] Update `evals/README.md`: `exp-hybrid.json` in the row for `configs/`; a row for `diagnostics/`, which is not a run registry; the runs and checks that exist on that day
+- [x] T040 [P] Update `README.md`: the method `hybrid-rrf-v1` and `retrieval depth` among the commands; the status line true to that day
+- [x] T041 [P] Update `evals/README.md`: `exp-hybrid.json` in the row for `configs/`; a row for `diagnostics/`, which is not a run registry; the runs and checks that exist on that day
 - [ ] T042 Run steps 1, 2, 5 and 6 of part A of `specs/006-exp-hybrid-search/quickstart.md` in a workspace with a PostgreSQL; correct in quickstart.md what does not match the commands as built, and replace its sentence on what has run with the identifier of the `checks` run of T033
 
 **Checkpoint (review A)**: The code review agent has checked the whole diff against spec.md, experiment.md (sections 1 to 6), the constitution 1.4.0 and contracts/, in particular that a dense config does, prints and writes what it did (FR-011), that no statement other than `SELECT` touches the schema of an index (FR-004), and that the workflow change of T003 leaves spec 004's runs as they were. Every finding is closed, each fix with its test first; `checks` is green on the head. No paid step starts before this point

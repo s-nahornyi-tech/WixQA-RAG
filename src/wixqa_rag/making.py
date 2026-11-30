@@ -12,7 +12,10 @@ into the registry only when it passes.
 
 `command` is the only function of this feature that writes a file, and it writes new files
 only. It reaches the store through `store.connect`, `store.state_of`, `store.search`,
-`store.longest_passage_bytes` and the audit gate, and through nothing else.
+`store.longest_passage_bytes` and the audit gate, and, for a config of the method
+`hybrid-rrf-v1`, through `store.make_keyword_side`, `store.keyword_search` and
+`store.drop_keyword_side` (specs/006-exp-hybrid-search: data-model.md, "The keyword side";
+research.md, section 9), and through nothing else.
 """
 
 import dataclasses
@@ -31,6 +34,7 @@ from wixqa_rag import (
     bounds,
     cli,
     dataset,
+    hybrid,
     index,
     metrics,
     pipeline,
@@ -101,6 +105,55 @@ def _stop(reason: str, outcome: str) -> int:
     return cli.verdict(NAME, outcome)
 
 
+def _stop_as(name: str, reason: str, outcome: str) -> int:
+    cli.reason(reason)
+    return cli.verdict(name, outcome)
+
+
+def check_data_and_set(name: str, question_set: str, data_dir, sets_dir):
+    """Step 8 of `run make`, also a step of `retrieval depth` (specs/006-exp-hybrid-search,
+    contracts/cli.md): the data directory passes the dataset check, and the question set its
+    check. Returns the data directory, its manifest, the sets directory and the examination
+    of the set, or the exit code of the verdict `<name>: not carried out`, which it printed."""
+    try:
+        if data_dir is None:
+            pinned = dataset.read_pinned()
+            directory = settings.data_dir_of_revision(pinned.revision)
+            examination = dataset.examine(directory, pinned)
+        else:
+            directory = Path(data_dir)
+            examination = dataset.examine(directory)
+    except dataset.DatasetError:
+        place = Path(data_dir).as_posix() if data_dir is not None else "the pinned dataset"
+        return _stop_as(name, f"the dataset check failed for {place}", "not carried out")
+    if examination.differences:
+        for text in examination.differences:
+            cli.difference(text)
+        return _stop_as(
+            name, f"the dataset check failed for {directory.as_posix()}", "not carried out"
+        )
+    manifest = examination.manifest
+    sets = settings.SETS_DIR if sets_dir is None else Path(sets_dir)
+    check_failed = f"the check of question set {question_set} failed"
+    try:
+        checked = questionsets.examine_with_complemented(question_set, directory, sets)
+    except questionsets.SetNotFound as error:
+        return _stop_as(name, error.reason, "not carried out")
+    except questionsets.SetError as error:
+        cli.difference(str(error))
+        return _stop_as(name, check_failed, "not carried out")
+    except questionsets.ComplementedSetFailed as error:
+        for text in error.differences:
+            cli.difference(text)
+        cli.difference(str(error))
+        return _stop_as(name, check_failed, "not carried out")
+    if checked.differences:
+        for text in checked.differences:
+            cli.difference(text)
+        return _stop_as(name, check_failed, "not carried out")
+    return directory, manifest, sets, checked
+
+
 def _rows(file: Path) -> list[dict]:
     """The rows of a part file that passed the dataset check."""
     return [json.loads(line) for line in file.read_bytes().split(b"\n") if line.strip()]
@@ -121,9 +174,10 @@ def _question_texts(directory: Path, manifest: dataset.Manifest) -> dict[str, st
     return texts
 
 
-def _not_asked(question: str) -> dict:
-    """The entry of a question that was not asked (contracts/records.md)."""
-    return {
+def _not_asked(question: str, with_candidates: bool = False) -> dict:
+    """The entry of a question that was not asked (contracts/records.md). The entry of a run
+    of the method `hybrid-rrf-v1` also has `candidates`, `null` as `retrieved` is."""
+    entry = {
         "question_id": question,
         "status": metrics.NOT_ASKED,
         "retrieved_list": None,
@@ -142,6 +196,53 @@ def _not_asked(question: str) -> dict:
         "reason": None,
         "generation_usage": None,
     }
+    if not with_candidates:
+        return entry
+    with_null = {}
+    for key, value in entry.items():
+        with_null[key] = value
+        if key == "retrieved":
+            with_null["candidates"] = None
+    return with_null
+
+
+def keyword_side_step(connection, index_name: str, articles_in_index: int):
+    """Step 10h (specs/006-exp-hybrid-search, research.md, section 9): make the keyword side
+    of the session from the passages of the audited index and check it. Returns the
+    `store.KeywordSide`, or None with the reason line when it does not hold exactly the
+    passages of the index: none missing, none extra, and as many article ids as the audit
+    found. Raises `store.Unreachable`."""
+    side = store.make_keyword_side(connection, index_name)
+    if side.missing or side.extra or side.articles != articles_in_index:
+        return None, (
+            f"the keyword side of the index {index_name} does not hold exactly its passages: "
+            f"{side.missing} missing, {side.extra} extra"
+        )
+    return side, None
+
+
+def keyword_side_line(side) -> str:
+    """The value of the result line `keyword side:`."""
+    return (
+        f"{hybrid.METHOD}, {side.passages} passages, "
+        f"configuration {hybrid.TEXT_SEARCH_CONFIGURATION}"
+    )
+
+
+def keyword_side_document(index_name: str, side, candidates_per_list=None) -> dict:
+    """The facts of the keyword side (spec 006, FR-007; data-model.md, "`run.json`"), in the
+    order of the contract; without `candidates_per_list` when it is None."""
+    document = {
+        "method": hybrid.METHOD,
+        "index": index_name,
+        "text_search_configuration": hybrid.TEXT_SEARCH_CONFIGURATION,
+        "passages": side.passages,
+        "passages_without_stems": side.without_stems,
+    }
+    if candidates_per_list is not None:
+        document["candidates_per_list"] = candidates_per_list
+    document["postgresql"] = side.postgresql
+    return document
 
 
 def _with_cost(entry: dict, prices: list[dict]) -> dict:
@@ -161,6 +262,7 @@ def _ask(question_id: str, question: str, of_the_run: pipeline.Settings):
     config = of_the_run.config
     partial = pipeline.Partial()
     partial.begin(config, of_the_run.clock)
+    partial.hybrid = of_the_run.retrieve is not None
     of_the_question = dataclasses.replace(of_the_run, partial=partial)
     returned: dict = {}
 
@@ -292,40 +394,10 @@ def command(
         return _stop(f"run {run_id} exists in {registry.as_posix()}", "refused")
 
     # Step 8: the data directory passes the dataset check, and the question set its check.
-    try:
-        if data_dir is None:
-            pinned = dataset.read_pinned()
-            directory = settings.data_dir_of_revision(pinned.revision)
-            examination = dataset.examine(directory, pinned)
-        else:
-            directory = Path(data_dir)
-            examination = dataset.examine(directory)
-    except dataset.DatasetError:
-        place = Path(data_dir).as_posix() if data_dir is not None else "the pinned dataset"
-        return _stop(f"the dataset check failed for {place}", "not carried out")
-    if examination.differences:
-        for text in examination.differences:
-            cli.difference(text)
-        return _stop(f"the dataset check failed for {directory.as_posix()}", "not carried out")
-    manifest = examination.manifest
-    sets = settings.SETS_DIR if sets_dir is None else Path(sets_dir)
-    check_failed = f"the check of question set {question_set} failed"
-    try:
-        checked = questionsets.examine_with_complemented(question_set, directory, sets)
-    except questionsets.SetNotFound as error:
-        return _stop(error.reason, "not carried out")
-    except questionsets.SetError as error:
-        cli.difference(str(error))
-        return _stop(check_failed, "not carried out")
-    except questionsets.ComplementedSetFailed as error:
-        for text in error.differences:
-            cli.difference(text)
-        cli.difference(str(error))
-        return _stop(check_failed, "not carried out")
-    if checked.differences:
-        for text in checked.differences:
-            cli.difference(text)
-        return _stop(check_failed, "not carried out")
+    checked_data = check_data_and_set(NAME, question_set, data_dir, sets_dir)
+    if isinstance(checked_data, int):
+        return checked_data
+    directory, manifest, sets, checked = checked_data
     the_set = checked.question_set
     cli.result("question set", f"{the_set.version} ({the_set.role})")
     if the_set.role == "held-out":
@@ -379,6 +451,21 @@ def command(
                 f"the index {config.index} was built with {built_with}",
                 "refused",
             )
+
+        # Step 10h: the keyword side of the method `hybrid-rrf-v1`, made from the passages
+        # of the audited index and checked against them (spec 006, FR-005).
+        is_hybrid = config.method == hybrid.METHOD
+        keyword_side = None
+        if is_hybrid:
+            try:
+                keyword_side, refusal = keyword_side_step(
+                    connection, config.index, audited.articles_in_index
+                )
+            except store.Unreachable as error:
+                return _stop(str(error), "not carried out")
+            if keyword_side is None:
+                return _stop(refusal, "not carried out")
+            cli.result("keyword side", keyword_side_line(keyword_side))
 
         # The `config` of the record (spec 3, contracts/records.md).
         recorded_config = {
@@ -461,6 +548,20 @@ def command(
                 for article_id, passage_no, text, similarity in found
             ]
 
+        candidates_per_list = hybrid.CANDIDATES_PER_LIST
+
+        def retrieve(question: str, vector, top_k: int, time_left: float) -> pipeline.Retrieval:
+            """Steps 1 to 5 of the recipe `hybrid-rrf-v1` (data-model.md, "The recipe")."""
+            deadline = time.monotonic() + time_left
+            dense = store.search(connection, config.index, vector, candidates_per_list, time_left)
+            remaining = deadline - time.monotonic()
+            if remaining <= 0:
+                raise store.Unreachable(time_left)
+            keyword = store.keyword_search(
+                connection, config.index, question, vector, candidates_per_list, remaining
+            )
+            return retrieval_of(dense, keyword, top_k, urls)
+
         of_the_run = pipeline.Settings(
             config=config,
             embedder=embedder,
@@ -468,6 +569,7 @@ def command(
             search=search,
             sleep=time.sleep,
             clock=time.monotonic,
+            retrieve=retrieve if is_hybrid else None,
         )
         budget_of_the_run = Budget(budget, question_bound, config.prices)
         entries: list[dict] = []
@@ -476,7 +578,7 @@ def command(
             if stopped_before is None and not budget_of_the_run.covers_a_question():
                 stopped_before = question
             if stopped_before is not None:
-                entries.append(_not_asked(question))
+                entries.append(_not_asked(question, with_candidates=is_hybrid))
             else:
                 entry, calls, failure = _ask(question, text, of_the_run)
                 for call in calls:
@@ -490,6 +592,13 @@ def command(
                     return _stop(failure.reason, "not carried out")
                 entries.append(_with_cost(entry, config.prices))
             cli.progress(f"{number} of {len(asked)}: {question} {entries[-1]['status']}")
+        if is_hybrid:
+            try:
+                store.drop_keyword_side(connection)
+            except store.Unreachable:
+                # The session ends right after; the store drops a temporary table at the
+                # end of its session in any case (research.md, section 1).
+                pass
 
     # Step 14: the record, written next to the runs directory, checked, and moved into it.
     replies_off_price = sum(
@@ -517,6 +626,10 @@ def command(
         "replies_off_price": replies_off_price,
         "config": recorded_config,
     }
+    if keyword_side is not None:
+        run_document["keyword_side"] = keyword_side_document(
+            config.index, keyword_side, candidates_per_list
+        )
     summary = runs.summary_document(run_document, the_set, entries, audited.to_document())
 
     writing = registry.with_name(registry.name + ".writing")
@@ -578,6 +691,44 @@ def command(
         )
         return cli.verdict(NAME, "stopped")
     return cli.verdict(NAME, "done")
+
+
+def retrieval_of(dense, keyword, top_k: int, urls: dict[str, str]) -> pipeline.Retrieval:
+    """The retrieval of a question by the recipe `hybrid-rrf-v1`, from the rows of
+    `store.search` and `store.keyword_search`: the first `top_k` passages of the fused list,
+    each with its text, similarity, places and score, and the two lists before fusion in the
+    form of the entry (spec 006, FR-008 and FR-009)."""
+    found = {}
+    for article_id, passage_no, text, similarity in dense:
+        found[(article_id, passage_no)] = (text, similarity)
+    for article_id, passage_no, text, _, similarity in keyword:
+        found.setdefault((article_id, passage_no), (text, similarity))
+    fused = hybrid.fuse([(row[0], row[1]) for row in dense], [(row[0], row[1]) for row in keyword])
+    passages = []
+    for item in fused[:top_k]:
+        text, similarity = found[(item.article_id, item.passage_no)]
+        passages.append(
+            pipeline.Passage(
+                article_id=item.article_id,
+                passage_no=item.passage_no,
+                text=text,
+                similarity=similarity,
+                url=urls[item.article_id],
+                dense_place=item.dense_place,
+                keyword_place=item.keyword_place,
+                fused_score=item.score,
+            )
+        )
+    candidates = {
+        "dense": [
+            {"article_id": row[0], "passage_no": row[1], "similarity": row[3]} for row in dense
+        ],
+        "keyword": [
+            {"article_id": row[0], "passage_no": row[1], "keyword_rank_value": row[3]}
+            for row in keyword
+        ],
+    }
+    return pipeline.Retrieval(passages=passages, candidates=candidates)
 
 
 def _is_the_study_registry(registry: Path) -> bool:

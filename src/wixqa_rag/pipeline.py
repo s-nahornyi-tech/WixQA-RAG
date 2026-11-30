@@ -15,6 +15,7 @@ import hashlib
 import threading
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass
+from fractions import Fraction
 
 from wixqa_rag import providers, store
 
@@ -27,13 +28,29 @@ _QUESTION = "\n\nQuestion: "
 @dataclass(frozen=True)
 class Passage:
     """One retrieved passage: its place in the index, its text, its similarity to the
-    question, and the url of its article in the corpus file."""
+    question, and the url of its article in the corpus file. A passage of the recipe
+    `hybrid-rrf-v1` also has its place in the dense list and in the keyword list (from 1, or
+    None when it is not in that list) and its exact fused score; all three are None for
+    dense search (specs/006-exp-hybrid-search, contracts/records.md, "Python names")."""
 
     article_id: str
     passage_no: int
     text: str
     similarity: float
     url: str
+    dense_place: int | None = None
+    keyword_place: int | None = None
+    fused_score: Fraction | None = None
+
+
+@dataclass(frozen=True)
+class Retrieval:
+    """What `Settings.retrieve` returns: the passages of the retrieved list, in order, and
+    the two lists before fusion in the form the entry records them (`{"dense": [...],
+    "keyword": [...]}`)."""
+
+    passages: Sequence[Passage]
+    candidates: dict
 
 
 def compose_context(passages: Sequence[Passage]) -> str:
@@ -110,6 +127,10 @@ class Partial:
         self.retrieved: list[Passage] | None = None
         self.placed: list[Passage] | None = None
         self.context: str | None = None
+        # Whether the question is retrieved by `Settings.retrieve`, and the two lists before
+        # fusion that it returned (spec 006, FR-009).
+        self.hybrid = False
+        self.candidates: dict | None = None
         self.abandoned = False
         # The config and the clock of the question, and the moment it was received.
         self.config = None
@@ -178,6 +199,10 @@ class Settings:
     clock: Callable[[], float]
     # Where `answer` notes what it has reached, for a caller that may stop waiting.
     partial: Partial | None = None
+    # `retrieve(question, vector, top_k, time_left)` returns a `Retrieval`. A run of the
+    # method `hybrid-rrf-v1` sets it, and the pipeline then calls it in place of `search`;
+    # a run of the method `dense` leaves it None (spec 006, contracts/records.md).
+    retrieve: Callable[[str, Sequence[float], int, float], Retrieval] | None = None
 
 
 def _tokens(calls: Sequence[Call], models: Sequence[str]) -> list[dict]:
@@ -210,7 +235,7 @@ def _entry(
     """The entry of a question that was asked, by the table of data-model.md, "An entry of
     `results.jsonl`"."""
     retrieved, placed = partial.retrieved, partial.placed
-    return {
+    entry = {
         "question_id": question_id,
         "status": status,
         "retrieved_list": None
@@ -226,14 +251,7 @@ def _entry(
         "latency_seconds": latency,
         "retrieved": None
         if retrieved is None
-        else [
-            {
-                "article_id": passage.article_id,
-                "passage_no": passage.passage_no,
-                "similarity": passage.similarity,
-            }
-            for passage in retrieved
-        ],
+        else [_retrieved_item(passage) for passage in retrieved],
         "sources": sources_of(placed) if status == "answered" else None,
         "model_reported": None if reply is None else reply.model,
         "answer_cut_off": None if reply is None else bool(reply.cut_off),
@@ -248,6 +266,31 @@ def _entry(
             "reasoning_tokens": reply.reasoning_tokens,
         },
     }
+    if not partial.hybrid:
+        return entry
+    # A question retrieved by `Settings.retrieve`: the two lists before fusion stand after
+    # `retrieved`, `null` exactly when `retrieved` is `null` (spec 006, data-model.md).
+    with_candidates = {}
+    for key, value in entry.items():
+        with_candidates[key] = value
+        if key == "retrieved":
+            with_candidates["candidates"] = None if retrieved is None else partial.candidates
+    return with_candidates
+
+
+def _retrieved_item(passage: Passage) -> dict:
+    """An item of `retrieved`: spec 3's three fields, and for a passage of the recipe
+    `hybrid-rrf-v1` its two places and the float of its exact fused score."""
+    item = {
+        "article_id": passage.article_id,
+        "passage_no": passage.passage_no,
+        "similarity": passage.similarity,
+    }
+    if passage.fused_score is not None:
+        item["dense_place"] = passage.dense_place
+        item["keyword_place"] = passage.keyword_place
+        item["fused_score"] = float(passage.fused_score)
+    return item
 
 
 def _time_limit_passed(config, step: str) -> str:
@@ -278,6 +321,7 @@ def answer(question_id: str, question: str, settings: Settings) -> Outcome:
     partial = Partial() if settings.partial is None else settings.partial
     models = (config.embedding_model, config.generation_model)
     started = partial.begin(config, clock)
+    partial._set(hybrid=settings.retrieve is not None)
 
     def left() -> float:
         return started + config.timeout_seconds - clock()
@@ -378,8 +422,13 @@ def _answer(question, settings, partial, attempts, ended, timed_out, left) -> Ou
     partial._set(step="the search of the index")
     if time_left <= 0:
         return timed_out()
+    candidates = None
     try:
-        passages = list(settings.search(embedded.vector, config.top_k, time_left))
+        if settings.retrieve is None:
+            passages = list(settings.search(embedded.vector, config.top_k, time_left))
+        else:
+            retrieval = settings.retrieve(question, embedded.vector, config.top_k, time_left)
+            passages, candidates = list(retrieval.passages), retrieval.candidates
     except providers.RunFailure:
         raise
     except Exception as error:
@@ -390,7 +439,7 @@ def _answer(question, settings, partial, attempts, ended, timed_out, left) -> Ou
         return ended("error", f"the search of the index failed ({type(error).__name__})")
     if left() <= 0:
         return timed_out()
-    partial._set(retrieved=passages)
+    partial._set(retrieved=passages, candidates=candidates)
 
     # Compose the context and send the request. The generation list and the context come
     # into being when the first request is sent, from the passages placed in it, or when it

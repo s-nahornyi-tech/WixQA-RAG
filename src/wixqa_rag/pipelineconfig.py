@@ -5,7 +5,12 @@
 A pipeline config is one JSON file that fixes everything the pipeline does with a question.
 Every field of the table of data-model.md is required, each has its rule, and a further
 field is not sound: a field that the command does not know would be recorded as if it
-mattered. The module imports nothing of the project.
+mattered.
+
+One field is optional: `retrieval.method` (specs/006-exp-hybrid-search: spec.md, FR-001;
+data-model.md, "The setting `retrieval.method`"). Absent, the method is `dense`, and the
+config is read exactly as before; its one written value is `hybrid-rrf-v1`. The module
+imports nothing of the project but the recipe's constants of `wixqa_rag.hybrid`.
 """
 
 import json
@@ -13,6 +18,11 @@ import math
 import re
 from dataclasses import dataclass
 from pathlib import Path
+
+from wixqa_rag import hybrid
+
+# The method of a config without the setting `retrieval.method`.
+DENSE = "dense"
 
 _NAME = re.compile(r"[a-z0-9]+(-[a-z0-9]+)*")
 # An index identifier of spec 1: the same form, at most 40 characters.
@@ -54,6 +64,8 @@ class PipelineConfig:
     max_calls: int
     retry_wait_seconds: int | float
     prices: list[dict]
+    # `dense` when the config has no `retrieval.method`, else the method it names.
+    method: str = DENSE
 
 
 def _is_text(value: object) -> bool:
@@ -184,16 +196,21 @@ def read(file: Path) -> PipelineConfig:
             raise not_of_rule(path, rule)
         values[path] = value
 
-    # Rule 2: no further field.
+    # Rule 2: no further field; `retrieval.method` is the one optional field.
     for key in document:
         if key not in _TOP:
             raise not_sound(f"has the field {key}, which is not a field of a pipeline config")
     for parent, keys in _OBJECTS.items():
         for key in document[parent]:
-            if key not in keys:
+            if key not in keys and (parent, key) != ("retrieval", "method"):
                 raise not_sound(
                     f"has the field {parent}.{key}, which is not a field of a pipeline config"
                 )
+
+    # The setting `retrieval.method` (spec 006, FR-001 and FR-027).
+    method = DENSE
+    if "method" in document["retrieval"]:
+        method = _method(document["retrieval"]["method"])
 
     # The prices: one for each of the two models, none twice.
     if "prices" not in document:
@@ -228,6 +245,8 @@ def read(file: Path) -> PipelineConfig:
         for key in _TOP
         if key != "name"
     }
+    if method != DENSE:
+        ordered["retrieval"]["method"] = method
     ordered["prices"] = [{key: price[key] for key in _PRICE_FIELDS} for price in prices]
     return PipelineConfig(
         name=name,
@@ -245,4 +264,26 @@ def read(file: Path) -> PipelineConfig:
         max_calls=values["limits.max_calls"],
         retry_wait_seconds=values["limits.retry_wait_seconds"],
         prices=ordered["prices"],
+        method=method,
     )
+
+
+def _method(value: object) -> str:
+    """The method a config writes in `retrieval.method`, or `NotSound` with the reason of
+    data-model.md, "The setting `retrieval.method`"."""
+    if isinstance(value, str) and value == DENSE:
+        raise NotSound(
+            f"retrieval.method: {DENSE} is the method of a config without this setting; "
+            "write no setting for it"
+        )
+    if not (isinstance(value, str) and value == hybrid.METHOD):
+        raise NotSound(
+            f"retrieval.method: {json.dumps(value)} is not a method; "
+            f"the one method that is written is {hybrid.METHOD}"
+        )
+    if hybrid.CANDIDATES_PER_LIST is None:
+        raise NotSound(
+            f"retrieval.method: the recipe {hybrid.METHOD} has no number of candidates per "
+            "list yet (spec 006, FR-027)"
+        )
+    return value
