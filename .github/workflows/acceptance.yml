@@ -237,12 +237,14 @@ jobs:
       # whole scope. Neither scope runs a test marked "paid"; the tests marked "baseline" read
       # the recorded baseline run and run here (specs/003-end-to-end-skeleton/research.md,
       # section 16). The tests marked "experiment" read the recorded runs of an experiment and its
-      # experiment document, which are on the branch, and run here as well
-      # (specs/004-exp-more-passages/research.md, section 6;
-      # specs/005-exp-title-in-passage/research.md, section 8;
-      # specs/006-exp-hybrid-search/research.md, section 10; specs/007-exp-reranker/plan.md,
-      # "Points the spec leaves open", 7). The tests marked "reranker" run only for the
-      # label "rerank:check", which fetches the model files they need. In this job the
+      # experiment document (specs/004-exp-more-passages/research.md, section 6). They are left
+      # out of both scopes while the work of spec 008 is in progress: its tests of the combination
+      # run read a run and a result that are not on the branch yet. They run here again, and both
+      # selections are as they are on main, once that run and sections 7 and 8 of
+      # specs/008-exp-combination/experiment.md are on the branch
+      # (specs/008-exp-combination/research.md, section 12; tasks T004 and T045). The tests
+      # marked "reranker" run only for the label "rerank:check", which fetches the model files
+      # they need. In this job the
       # provider key reaches the three steps that run pytest, and the step that looks for the key
       # in the files of the paid test before they are saved. The reports are written outside the repository.
       # The exit code of pytest becomes the output "exit_code" of the step: 1 says that every
@@ -254,7 +256,7 @@ jobs:
           OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
         run: |
           status=0
-          uv run pytest -m "not real_data and not paid and not reranker" \
+          uv run pytest -m "not real_data and not paid and not experiment and not reranker" \
             --junit-xml="${RUNNER_TEMP}/junit-example.xml" || status="$?"
           echo "exit_code=${status}" >> "${GITHUB_OUTPUT}"
           exit "${status}"
@@ -278,7 +280,7 @@ jobs:
         run: bash .github/scripts/check-worktree.sh
 
       # The scope "full" adds the tests marked real_data, so that both steps together run every
-      # test but those marked "paid" or "reranker", which the step above names. They run on their own so that the verdict lines of their commands can be told from
+      # test but those marked "paid", "experiment" or "reranker", which the step above names. They run on their own so that the verdict lines of their commands can be told from
       # those of the tests on example data. They start when every step above succeeded, or when
       # the only step above that failed is the tests on example data and pytest ended there with
       # exit code 1: every test ran and some failed. A run with failed tests then still shows the
@@ -308,7 +310,7 @@ jobs:
           bash .github/scripts/watch-store.sh 60 &
           watcher="$!"
           status=0
-          uv run pytest -m "real_data and not paid and not reranker" -o junit_logging=all \
+          uv run pytest -m "real_data and not paid and not experiment and not reranker" -o junit_logging=all \
             --junit-xml="${RUNNER_TEMP}/junit-real-data.xml" || status="$?"
           kill "${watcher}" 2> /dev/null || true
           wait "${watcher}" 2> /dev/null || true
