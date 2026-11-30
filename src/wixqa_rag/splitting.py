@@ -1,8 +1,11 @@
-"""The splitting rule `line-pack-v1` (research.md, section 12).
+"""The splitting rules `line-pack-v1` (spec 1, research.md, section 12) and
+`title-line-pack-v1` (spec 5, research.md, section 1).
 
-The rule uses lines and characters only, so the same text gives the same passages everywhere.
-Whenever its output could change, the rule gets a new name.
+The rules use lines and characters only, so the same text gives the same passages everywhere.
+Whenever the output of a rule could change, the rule gets a new name.
 """
+
+from collections.abc import Callable
 
 RULE = "line-pack-v1"
 MAX_CHARS = 2000
@@ -47,3 +50,24 @@ def split(contents: str, max_chars: int = MAX_CHARS) -> list[str]:
         else:
             passages.append(unit)
     return passages
+
+
+def split_with_title(contents: str, max_chars: int = MAX_CHARS) -> list[str]:
+    """The passages of `title-line-pack-v1`: those of `line-pack-v1` with the same `max_chars`,
+    the first unchanged and every later one led by the title and a line feed.
+
+    The title is the first line of the first passage, which is the first line or piece that
+    `line-pack-v1` packs into it.
+    """
+    passages = split(contents, max_chars)
+    if not passages:
+        return passages
+    title = passages[0].split("\n", 1)[0]
+    return [passages[0], *(f"{title}\n{passage}" for passage in passages[1:])]
+
+
+# Rule name -> function of `(contents, max_chars)`; `RULE` is the default.
+RULES: dict[str, Callable[..., list[str]]] = {
+    RULE: split,
+    "title-line-pack-v1": split_with_title,
+}
