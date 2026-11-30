@@ -55,7 +55,7 @@ with one `changed parameter:` line per parameter in the order of their dotted pa
 2. have a `run.json` that can be read, whose `config.experiment` is an object with `baseline` equal to the baseline, `parameter` equal to the parameter, `baseline_value` the same JSON value as that leaf of the baseline's config (absent counts as `null`, as spec 004 records it), and `value` the same JSON value as that leaf of the config of the run being made;
 3. then pass the whole check of a run record, with its own experiment check (differences 1 to 21), and are complete.
 
-The first two tests read `run.json` only; the full check is made only for the runs that pass them. A run that fails test 3 is neither counted nor named (spec, edge cases). The identifiers of the runs found for one parameter are sorted. "The same JSON value" is the comparison that the check already uses (`runs._same`: `true` is not `1`, `1` is not `1.0`).
+The first two tests read `run.json` only; the full check is made only for the runs that pass them. A run that fails test 3 is neither counted nor named (spec, edge cases). The identifiers of the runs found for one parameter are sorted. `runs.measuring_runs` returns them as a `dict` keyed by the dotted path, the keys in the order of the parameters asked for (contracts/records.md): step 10a and the reason lines look a parameter up by its path, and the order of the keys keeps the order of the lines. A list in the order of the parameters was considered; it ties every reader to the position of a path in the list it passed. "The same JSON value" is the comparison that the check already uses (`runs._same`: `true` is not `1`, `1` is not `1.0`).
 
 **Rationale**:
 
@@ -94,7 +94,7 @@ one item per changed parameter, in the order of the dotted paths. The record of 
 
 | Part | Holds when | Line when it does not |
 |---|---|---|
-| Form | `combination` is an object with exactly `baseline` (a text) and `changes` (a list); each item an object with exactly `parameter` (a text), `baseline_value`, `value`, `experiment_run` (a text); the parameters stand in the order of their dotted paths, each once; there are at least two | `run.json: config.combination is not …`; `the combination names <n> parameters; a combination run changes at least two` |
+| Form | `combination` is an object with exactly `baseline` (a text) and `changes` (a list); each item an object with exactly `parameter` (a text), `baseline_value`, `value`, `experiment_run` (a text); the parameters stand in the order of their dotted paths, each once; there are at least two | `run.json: config.combination is not …`; `run.json lacks the field config.combination.…`; `the combination names <n> parameters; a combination run changes at least two` (`1 parameter` when *n* is 1); the full list in contracts/cli.md |
 | No experiment entry | `config.experiment` is `null` | `a combination run has an experiment entry` |
 | Golden set | The run is on a golden set | `the run is a combination run on the <role> set <V>; a combination run is made on a golden set` |
 | Baseline | As differences 13, 14 and 20 for an experiment run: it exists in the registry (or the baselines directory), passes its check, is complete, is on the same version of the question set with the same fingerprint | The lines of differences 13, 14 and 20, word for word |

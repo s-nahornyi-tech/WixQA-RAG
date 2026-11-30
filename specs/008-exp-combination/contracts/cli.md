@@ -58,11 +58,26 @@ The run `twice`, after a second run of `harness-k4.json`:
 
 ```text
 reason: the config differs from the baseline 20261201T093000Z-base in 4 parameters: index, reranking.enabled, retrieval.method, retrieval.top_k; an experiment run differs in exactly one
-reason: more than one experiment run on the baseline 20261201T093000Z-base measured retrieval.top_k with these values: 20261201T093005Z-k4, 20261201T093040Z-k4b
+reason: more than one experiment run on the baseline 20261201T093000Z-base measured retrieval.top_k with these values: 3 -> 4; the runs are 20261201T093005Z-k4, 20261201T093040Z-k4b
 run make: refused
 ```
 
-A refused run prints no line `status,`, `baseline:`, `combination:` or `changed parameter:`, and writes nothing. The lines of rows a to f of spec 004's step 10a, when any does not hold, come before row g's line, in the order of its table.
+A refused run prints no line `status,`, `baseline:`, `combination:` or `changed parameter:`, and writes nothing.
+
+The two lines of a changed parameter that does not have exactly one measuring run:
+
+| The parameter has | Line |
+|---|---|
+| No measuring run | `no experiment run on the baseline <ID> measured <path> with these values: <baseline value as JSON> -> <value as JSON>` |
+| Two or more | `more than one experiment run on the baseline <ID> measured <path> with these values: <baseline value as JSON> -> <value as JSON>; the runs are <run id>, <run id>, …`, the identifiers sorted |
+
+The order of the reason lines of one refusal (research.md, section 13, points 2 and 3):
+
+1. The lines of rows a to f of spec 004's step 10a that do not hold, in the order of its table, each as spec 004 words it.
+2. Row g's line of spec 004, word for word, when the config differs from the baseline's in two or more parameters and row g does not hold.
+3. When at least one changed parameter has a measuring run, the line of the table above for each changed parameter that does not have exactly one, in the order of the dotted paths; a parameter without one and a parameter with two or more each stand in their place in that order.
+
+Row g, and with it the lookup of the measuring runs, is examined whenever spec 004 examines it ("as e": the baseline exists and its config can be read), so the lines of points 2 and 3 are printed also when rows a to f give lines; when the baseline's config cannot be read, neither is examined, as in spec 004. When rows a to f give lines and every changed parameter has exactly one measuring run, row g holds and gives no line: the refusal has the lines of point 1 only. In f and g, the parameters are counted as spec 004 counts them (without the leaves under `question_set` when e does not hold). For example, a config that changes `generation.max_output_tokens` and `retrieval.top_k` of the baseline's and names a held-out set, with no measuring run of the first and one of the second, prints the line of row d, the line of row e, row g's line, then the line of `generation.max_output_tokens`, then `run make: refused`.
 
 ## A config with the method and a reranking recipe
 
@@ -95,10 +110,13 @@ Each is printed as `difference: <text>` by `run check --run`, and as `difference
 | Case | Text |
 |---|---|
 | The entry is not an object | `run.json: config.combination is not an object with baseline and changes` |
-| A field is missing, or an item is not an object | `run.json lacks the field config.combination.<field>`; `run.json: config.combination.changes[<i>] is not an object with parameter, baseline_value, value and experiment_run` |
+| A field of the entry is missing | `run.json lacks the field config.combination.<field>`, for `baseline` and for `changes`, one line each |
+| `changes` is not a list | `run.json: config.combination.changes is not a list` |
+| An item is not an object | `run.json: config.combination.changes[<i>] is not an object with parameter, baseline_value, value and experiment_run` |
+| A field of an item is missing | `run.json lacks the field config.combination.changes[<i>].<field>`, one line for each of `parameter`, `baseline_value`, `value` and `experiment_run` that the item lacks; an item that is an object is never reported with the line of the row above |
 | A further field | `run.json: config.combination has the field <field>, which is not a field of a combination`; the same with `changes[<i>]` |
-| A text is not a text | `run.json: config.combination.<path> is not a text` |
-| Fewer than two | `the combination names <n> parameters; a combination run changes at least two` |
+| A text is not a text | `run.json: config.combination.<path> is not a text`, `<path>` being `baseline`, `changes[<i>].parameter` or `changes[<i>].experiment_run` |
+| Fewer than two | `the combination names <n> parameters; a combination run changes at least two`, with `parameter` in place of `parameters` when `<n>` is 1: `the combination names 1 parameter; a combination run changes at least two` |
 | Order or repetition | `the combination names its parameters out of the order of their dotted paths`; `the combination names <path> more than once` |
 | An experiment entry | `a combination run has an experiment entry` |
 | Not golden | `the run is a combination run on the <role> set <V>; a combination run is made on a golden set` |
@@ -108,7 +126,7 @@ Each is printed as `difference: <text>` by `run check --run`, and as `difference
 | A value | `the combination records the baseline_value <v> for <path>, the config of the baseline <ID> has <w>`; `the combination records the value <v> for <path>, the config has <w>` |
 | The measuring run | `the experiment run <run> of <path> does not exist in <runs directory>`; `the experiment run <run> of <path> does not pass its check`; `the experiment run <run> of <path> is an incomplete run: <m> of <n> questions asked`; `<run> is not an experiment run that measured <path> from <v> to <w> on the baseline <ID>` |
 
-Values are written as JSON, as in the lines of difference 16. The two edited copies of AC-006 give, among others, `<base> is not an experiment run that measured retrieval.top_k from 3 to 4 on the baseline <base>` and `the config differs from the baseline <base> in index, a parameter that the combination does not name`.
+`<i>` is the place of the item in `changes`, counted from 0. Values are written as JSON, as in the lines of difference 16. The two edited copies of AC-006 give, among others, `<base> is not an experiment run that measured retrieval.top_k from 3 to 4 on the baseline <base>` and `the config differs from the baseline <base> in index, a parameter that the combination does not name`.
 
 ## The paid run, AC-009
 

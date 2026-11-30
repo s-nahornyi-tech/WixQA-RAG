@@ -40,9 +40,9 @@ Spec 004's step 10a is unchanged in rows a to f and in their lines. Row g become
 | A changed parameter has | Reason line |
 |---|---|
 | No measuring run | `no experiment run on the baseline <ID> measured <path> with these values: <baseline value as JSON> -> <value as JSON>` |
-| Two or more | `more than one experiment run on the baseline <ID> measured <path> with these values: <run id>, <run id>, …`, the identifiers sorted |
+| Two or more | `more than one experiment run on the baseline <ID> measured <path> with these values: <baseline value as JSON> -> <value as JSON>; the runs are <run id>, <run id>, …`, the identifiers sorted |
 
-When no changed parameter has a measuring run, row g's line is the only line about the parameters, word for word as before this feature (FR-004). When rows a to f give lines too, they come first, in their order. Every refusal ends with `run make: refused`, exit code 2; nothing is retrieved, no model is called and nothing is written.
+When no changed parameter has a measuring run, row g's line is the only line about the parameters, word for word as before this feature (FR-004). When rows a to f give lines too, they come first, in their order; row g and the lookup of the measuring runs are still examined whenever spec 004 examines row g, and when every changed parameter has exactly one measuring run, row g holds and gives no line (the order in full: contracts/cli.md, "The refusals of AC-005"). Every refusal ends with `run make: refused`, exit code 2; nothing is retrieved, no model is called and nothing is written.
 
 When row g holds with two or more parameters, the run is a *combination run*. The step prints, after `audit outcome:` and `keyword side:`, and before `reranking:` and the bounds:
 
@@ -62,7 +62,7 @@ For a changed parameter *p* of a run naming the baseline *B*, a run *M* of the r
 2. `run.json` of *M* can be read, and its `config.experiment` is an object with `baseline` = *B*, `parameter` = *p*, `baseline_value` the same JSON value as the leaf *p* of *B*'s config (`null` when absent there), and `value` the same JSON value as the leaf *p* of the config of the run being made (`null` when absent);
 3. the record of *M* passes its whole check as an experiment run (differences 1 to 21), and is complete.
 
-Steps 1 and 2 read `run.json` only; step 3 is made only for the runs that pass them. A run that fails any step is neither counted nor named.
+Steps 1 and 2 read `run.json` only; step 3 is made only for the runs that pass them. A run that fails any step is neither counted nor named. `runs.measuring_runs` gives, for the changed parameters it is asked about, a mapping from each dotted path to the sorted identifiers of its measuring runs, empty when it has none (contracts/records.md).
 
 ## The combination entry
 
@@ -167,7 +167,7 @@ Written by hand; the content is in the spec's "Acceptance Checks", "The example 
 | `tests/data/configs/harness-hybrid-rerank-n2.json` | `harness-hybrid.json` with `"name": "harness-hybrid-rerank-n2"`, `"top_k": 2,` and `"enabled": "stand-in-rerank-n2"` |
 | `tests/data/configs/harness-hybrid-rerank.json` | Removed (FR-008) |
 
-The index `harness-titled` is not a file: each check that needs it builds it with `index build --splitting title-line-pack-v1` on `tests/data/harness/`. Its six passages are those of `harness`.
+The index `harness-titled` is not a file: each check that needs it builds it with `index build --splitting title-line-pack-v1` on `tests/data/harness/`. Its six passages are those of `harness`. Because `BUILD` builds both `harness` and `harness-titled`, and every check starts with a store that holds no index of the names it builds (spec, "Acceptance Checks"), the fixture of the acceptance tests of this spec (`combination_indexes_absent` in `tests/conftest.py`) removes both before a check, their schemas in the store and their build records under `data/indexes/`, and not only `harness-titled`. After the check it removes `harness-titled` and leaves `harness`, which the tests of specs 3 to 007 build again themselves. No index of the study has either name, and no other schema is touched.
 
 What the example gives (spec, the table of the example): the combination run of the example records four parameters measured by `titled`, `rerank`, `hybrid` and `k4`; every retrieved list holds six passages; the generation lists of `hxa-001` and `hxa-002` are those of the table; compared with the example baseline, 7 questions compared, `hxa-005` left out, and `hxa-002`, `hxa-004` and `hxb-002` among the gained. With `stand-in-rerank-n2` and k = 2 on `harness`, every retrieved list holds the first two of a fused list of six.
 
