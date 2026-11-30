@@ -31,13 +31,13 @@ splitting rule: title-line-pack-v1 (max_chars=2000)
 articles: 2
 passages: 3
 articles without passages: 0
-tokens embedded: 205
-cost_usd: 0.00020500
+tokens embedded: 155
+cost_usd: 0.00015500
 build record: data/indexes/titled-b/build.json
 index build: done
 ```
 
-The tokens and the cost follow from the stand-in table of [../data-model.md](../data-model.md) (50 + 55 + 50 + 50 tokens at 1.0 per million); the first build, `titled-a`, embeds 200.
+The tokens and the cost follow from the stand-in table of [../data-model.md](../data-model.md): each index has three passages, so `titled-b` embeds 50 + 55 + 50 = 155 tokens (passage 0 of `tt-001`, the titled passage 1 of `tt-001`, passage 0 of `tt-002`) at 1.0 per million, 0.00015500; the first build, `titled-a`, embeds 50 + 50 + 50 = 150, 0.00015000.
 
 Output of AC-006 in the run that builds `wixqa-002` (numbers after `tokens embedded:` and `cost_usd:` unknown until then):
 

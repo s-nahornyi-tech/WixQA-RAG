@@ -87,6 +87,18 @@ The result line: `changed parameter: index, "wixqa-001" -> "wixqa-002"` (values 
 
 Until then each reads `not made yet`. Each stands once.
 
+## The form of section 7 of `experiment.md`
+
+Fixed so that the document and the check AC-010 read it alike. Section 7 holds, in this order:
+
+| Part | Tables | Rule |
+|---|---|---|
+| 1. The index | One table of the two build records side by side, and the outcome of the audit of `wixqa-002` | No row named `Compared`, `Left out`, `Gained` or `Lost` |
+| 2. The result | The comparison table of `run compare --first 20261129T223523Z-baseline --second <experiment run>`; a table `Number / Baseline / Experiment` | The comparison table has the rows `Compared`, `Left out`, `Gained`, `Lost` and the columns all, single-article, multi-article questions, as the experiment template's; a cell of `Gained` or `Lost` gives the count and, when it is not 0, the identifiers after a colon. The side-by-side table has the rows of the template, with numbers as `run report` prints them |
+| 3. The measured difference | The comparison table of section 7.1 of spec 004's `experiment.md`, and its table `Number / Baseline / Repeat` | Copied cell for cell: the counts and the identifiers of the comparison, and the rows of the status counts, the cost of answering and the latency of the repeat run, as spec 004's document gives them. The line `- Repeat run (spec 004):` of section 6 names the run |
+
+Section 7 holds exactly two comparison tables: that of part 2 first, that of part 3 second. "The measured difference of the repeat run" (spec, FR-019, AC-010) means the cells of part 3, and only those.
+
 ## Example data
 
 Written by hand by the testing agent; not taken from `Wix/WixQA`.

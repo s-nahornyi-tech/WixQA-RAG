@@ -132,11 +132,13 @@ Every attempt, also a build or a run that failed or stopped at its budget, is li
 
 Not measured yet: neither the index nor the run exists.
 
-When they do, this section holds, in this order:
+When they do, this section holds, in this order, in the form fixed by data-model.md, "The form of section 7 of `experiment.md`", which the check AC-010 reads:
 
-1. **The index**: the build records of `wixqa-001` and `wixqa-002` side by side (rule, passages, tokens embedded, cost) and the outcome of the audit of `wixqa-002`.
-2. **The result of the title before each passage**: the tables of the comparison and of both runs side by side, the count of distinct articles in the lists, and the verdict of the rule of section 5.
-3. **The measured difference between two runs of one config**, copied from spec 004's experiment document, with the identifier of the repeat run.
+1. **The index**: the build records of `wixqa-001` and `wixqa-002` side by side (rule, passages, tokens embedded, cost) and the outcome of the audit of `wixqa-002`. This table has no rows `Compared`, `Left out`, `Gained` or `Lost`.
+2. **The result of the title before each passage**: the comparison table of the experiment run with the baseline run (rows `Compared`, `Left out`, `Gained`, `Lost`; columns all, single-article, multi-article), the table of both runs side by side with the columns `Baseline` and `Experiment`, the count of distinct articles in the lists, and the verdict of the rule of section 5.
+3. **The measured difference between two runs of one config**, copied from section 7.1 of spec 004's experiment document, with the identifier of the repeat run: its comparison table, every cell as there, and its table with the columns `Baseline` and `Repeat`, every row as there.
+
+Section 7 holds exactly these two comparison tables, the experiment run's first.
 
 ## 8. Decision
 
