@@ -77,15 +77,15 @@ jobs:
       # the workflow "acceptance". The tests marked "baseline" read the record of the baseline
       # run, which is on the branch, and run here (specs/003-end-to-end-skeleton/research.md,
       # section 16). The tests marked "experiment" read the recorded runs of an experiment and its
-      # experiment document; they are left out until both are on the branch, and the exclusion is
-      # then removed in a commit of its own (specs/004-exp-more-passages/research.md, section 6;
+      # experiment document, which are on the branch, and run here
+      # (specs/004-exp-more-passages/research.md, section 6;
       # specs/005-exp-title-in-passage/research.md, section 8).
       # The report is written outside the repository.
       - name: Tests
         id: tests
         if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         run: >-
-          uv run pytest -m "not provider and not real_data and not paid and not experiment"
+          uv run pytest -m "not provider and not real_data and not paid"
           --junit-xml="${RUNNER_TEMP}/junit-checks.xml"
 
       - name: Publish the test results as annotations
