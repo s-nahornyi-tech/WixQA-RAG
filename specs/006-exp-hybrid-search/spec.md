@@ -4,7 +4,7 @@
 
 **Created**: 2026-11-30
 
-**Status**: Draft
+**Status**: Approved by the owner on 2026-11-30
 
 **Input**: User description: "The third retrieval experiment of the owner's plan of 2026-11-30 (row 5a of "Spec order" in PROJECT.md): hybrid retrieval. Dense search together with PostgreSQL's built-in full-text ranking (no extension, no new dependency; CI runs PostgreSQL 18), the two ranked lists fused by Reciprocal Rank Fusion (Cormack, Clarke and Büttcher, SIGIR 2009; constant 60 as the paper's default), then the top k = 5 passages to generation as in the baseline. One config setting `retrieval.method`, with `dense` for the baseline and `hybrid-rrf-v1` for a fixed recipe written in the spec, like the splitting rule `line-pack-v1`; any change of the recipe is a new method name and a new experiment. Settle where the keyword index lives and whether it changes the index `wixqa-001`, its record, its snapshot and its audit; prefer a way that leaves the vectors and the audit untouched and needs no new embedding. Settle what the retrieved list and the generation list are under fusion, and what is recorded of the two lists before fusion. Cost: nothing extra for the keyword side, about the baseline's 0.037 US dollar. Decision rule: the template's default; compared with the baseline run. Depends on spec 004 being merged first. Paid runs: the owner's go-ahead of 2026-11-30."
 
@@ -14,6 +14,7 @@ The experiment document of this feature is [experiment.md](experiment.md): the h
 
 ### Session 2026-11-30
 
+- The owner approved this spec and its experiment document on 2026-11-30, in the text of commit `2c0588d`. The plan starts from that text.
 - Q: How many candidates does each list hold before fusion (FR-002, step 1)? → A: Owner's answer of 2026-11-30: not chosen blind. First a check of retrieval alone, the *depth check*, shows where the gold articles of `golden-001` stand in the dense list and in the keyword list, and where they would stand in the fused list for 20, 50 and 100 candidates; then the owner chooses the number from its result, before the paid experiment run (User Story 2, FR-021 to FR-028). The reason it matters: with the constant 60, a passage at place *r* in both lists scores 2 ÷ (60 + *r*), which is more than the 1 ÷ 61 of a passage at place 1 in one list only for every *r* up to 61; so the depth of the lists changes the fused order down to about 60 places. The chosen number is written into the recipe `hybrid-rrf-v1`, whose name stays, and is never changed afterwards under that name (FR-002, FR-027).
 
 ## User Scenarios & Testing *(mandatory)*

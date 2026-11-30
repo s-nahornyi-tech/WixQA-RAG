@@ -1,0 +1,13 @@
+{
+  "runs": [
+    {
+      "name": "depth",
+      "kind": "depth"
+    },
+    {
+      "name": "exp-hybrid",
+      "config": "exp-hybrid",
+      "baseline": true
+    }
+  ]
+}

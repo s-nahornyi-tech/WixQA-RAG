@@ -1,0 +1,254 @@
+---
+
+description: "Task list of spec 006, experiment 3: hybrid retrieval (hybrid-rrf-v1)"
+---
+
+# Tasks: Experiment 3, hybrid retrieval
+
+**Input**: Design documents from `/specs/006-exp-hybrid-search/`
+
+**Prerequisites**: plan.md, spec.md, experiment.md, research.md, data-model.md, contracts/, quickstart.md, runs.json; spec 004 merged into `main`
+
+**Tests**: REQUIRED for every feature of this project (constitution, "Development Workflow"). In every user story the tests come first: the testing agent writes one acceptance test for each check in the "Acceptance Checks" of spec.md, and the tests MUST fail before any implementation task of that story starts. The coding agent MUST NOT change an acceptance test; a test that is wrong goes back to the testing agent.
+
+**Organization**: Tasks are grouped by user story, as in spec 004, with three departures from the order of the stories. The fusion and the keyword side, which User Stories 1 and 2 both need, are the foundation. The tests of User Story 1 that make a hybrid run (AC-001 to AC-003) can pass only once the owner's *N* is in the code, so their green run is T048, after the depth check of User Story 2 and the owner's choice. The tests that read the recorded results (AC-008, AC-009, AC-012) are written in their phases and stay red until the results; the paid steps stand last, in "Acceptance and evidence", after a review. AC-005 and the two paid checks AC-007 and AC-011 have no test of their own (research.md, section 10).
+
+**Roles**: Tasks under a "Tests" heading belong to the testing agent, tasks under a "CI/CD" heading to the DevOps agent, and all other tasks to the coding agent, unless a task names another role or a person. The code review agent checks the diff against spec.md, experiment.md and the constitution 1.4.0 at the two review checkpoints; those checks are not tasks in this list. A finding of a review is closed before the work goes on, and each fix has its test first. The tick boxes of this list are kept by the orchestrator.
+
+## Format: `[ID] [P?] [Story] Description`
+
+- **[P]**: Can run in parallel (different files, no dependencies)
+- **[Story]**: Which user story this task belongs to (US1 to US4)
+- **(paid)**: The task spends money at a provider
+- Exact file paths are in the descriptions
+
+## Path Conventions
+
+Single project: the package in `src/wixqa_rag/`, tests in `tests/`, workflows in `.github/workflows/`, configs in `evals/configs/`, the run registry in `evals/runs/`, the results of depth checks in `evals/diagnostics/`. The acceptance tests of this feature are named `tests/acceptance/test_s6_ac_NNN_<words>.py`. "contracts/" and "data-model.md" without a path mean the documents of this feature.
+
+## How the tests are run
+
+| Tier | What it runs | Where | How it starts |
+|---|---|---|---|
+| workspace | The tests without a marker; those marked `store` where a PostgreSQL is at hand | The agent's workspace | `uv run pytest -m "not provider and not real_data and not paid and not experiment"` |
+| `checks` | Also the tests marked `store`; never `experiment` until T053 | GitHub Actions | By itself, for every push |
+| `acceptance`, scopes `example` and `full` | Also `provider`, and `real_data` for `full`; never `paid`, never `experiment` until T053 | GitHub Actions | The labels `acceptance:example` and `acceptance:full` |
+| `acceptance`, label `run:depth` | AC-011 | GitHub Actions, with the key, the dataset and the snapshot of `wixqa-001` | By hand; go-ahead of 2026-11-30 |
+| `acceptance`, label `run:exp-hybrid` | AC-007 | The same | By hand; go-ahead of 2026-11-30; only after T047 |
+
+Rules learned from specs 3 and 004:
+
+- **Before a label is added**: wait until the head of the pull request on GitHub is the commit that was pushed, compare the two hashes, and only then add the label; when the job has started, confirm that its commit is that head.
+- **While a job that can record is in progress, nothing is pushed to the branch.** From the label until its recording job has ended, no push; afterwards the branch is pulled before anything else is pushed.
+- **The artifact of a job cannot be downloaded in the agents' workspaces.** Results are read from the recorded files on the branch and from the log of the job.
+- **The description of the pull request is written before the owner merges**, checked against the head of the pull request.
+- **Dates in texts** are read from the run or check they cite: its start time in UTC, or the owner's local date where the text says so.
+
+---
+
+## Phase 1: Setup (Shared Infrastructure)
+
+**Purpose**: The branch stands on spec 004; the workflow can make a depth check; the pull request exists
+
+- [ ] T001 (orchestrator) Confirm that spec 004 is merged into `main` (its squash commit and that `run make --baseline` and the label `run:<name>` exist there); bring `006-exp-hybrid-search` up to `main` and report the commit. No task below starts before this one
+
+### CI/CD (DevOps agent)
+
+- [ ] T002 [P] Add `and not experiment` again to the selection of tests in `.github/workflows/checks.yml` and in the scopes `example` and `full` of `.github/workflows/acceptance.yml` (contracts/workflow.md, "The marker `experiment`"; research.md, section 10)
+- [ ] T003 Change `.github/workflows/acceptance.yml` so that the step that reads the request of a label `run:<name>` also reads `kind` from the entry of `specs/<branch>/runs.json` (`run` when absent); for kind `depth` the step that makes it types `python -m wixqa_rag retrieval depth --set golden-001 --index wixqa-001 --name <name>` and nothing else; the recording job, for kind `depth`, accepts exit code 0 only, confirms that `evals/diagnostics/<id>/` holds exactly `depth.json`, `places.jsonl` and `summary.json` with `<id>` ending in `-<name>`, searches every file for the key, and adds the three files in one commit `chore(evals): record the depth check <id> (workflow run <n>)`; the guard of paths accepts those three paths for kind `depth` and nothing else; the artifact is `depth-<name>`; an entry of kind `depth` with `config` or `baseline`, or of an unknown kind, fails before anything is installed. Everything else stays (contracts/workflow.md; research.md, section 8; spec.md FR-026; data-model.md, "The request file `runs.json`, kind `depth`")
+- [ ] T004 In the change of T003, confirm by reading the diff that for `run:baseline` and for every entry of kind `run` the command typed and the conditions of the job (not `main`, the key, the clean checkout, the snapshot restore, the search for the key, the exit codes, the one commit) are byte for byte those of spec 004; report the lines compared
+- [ ] T005 Open the pull request from `006-exp-hybrid-search` to `main` as a draft, titled `exp(retrieval): hybrid retrieval, hybrid-rrf-v1` or of the same form, with a description that says what exists on that day and ends with `Spec: specs/006-exp-hybrid-search`, `Closes #<the issue of spec 006>` and `Run: none yet`; confirm that `checks` runs and is green, and report its identifier
+
+**Checkpoint**: The workflow change is on the branch; `checks` is green
+
+---
+
+## Phase 2: Foundational (Blocking Prerequisites)
+
+**Purpose**: The example data, the fusion and the keyword side, which User Stories 1 and 2 both use
+
+### Tests for the foundation (testing agent) ⚠️
+
+- [ ] T006 [P] Create `tests/data/configs/harness-hybrid.json`, `tests/data/configs/harness-method-dense.json` and `tests/data/configs/harness-method-unknown.json` (data-model.md, "Example data for the checks"; spec.md, "Acceptance Checks", the table of configs)
+- [ ] T007 [P] On the PostgreSQL 18 image that the workflows pin (`pgvector/pgvector:0.8.7-pg18`), confirm for the six passages of `tests/data/harness/hx.jsonl` and the questions `hxb-002` and `hxa-004` the stems of the spec's table and that exactly the passages it names hold one of them (research.md, "Not confirmed here"); report the output. If anything differs, stop and report it as a gap of the spec; T015 to T018 are not written before the answer
+- [ ] T008 [P] Unit tests in `tests/unit/test_hybrid_fuse.py` for `hybrid.fuse` and `hybrid.article_place` (contracts/records.md, "Python names"): the scores as exact fractions of 1 ÷ (60 + place); the order of step 4 of FR-002, with the ties of the example (`hxa-001`: `hx-002` before `hx-004`; `hxb-001`: `hx-004` before `hx-005`); a keyword list that is empty gives the dense order; a passage only in the keyword list comes after a passage of equal score in the dense list; the fused lists of `hxb-002` and `hxa-004` of the spec's table; `article_place` gives the smallest place of an article's passages, or `None`
+- [ ] T009 [P] Unit tests in `tests/unit/test_keyword_side.py` (marker `store`) for `store.make_keyword_side`, `store.keyword_search` and `store.drop_keyword_side` (data-model.md, "The keyword side"; research.md, sections 1, 2 and 9): on the example index the keyword side has 6 passages, 0 missing, 0 extra; it is not visible from a second connection; it is gone after `drop_keyword_side` and after the connection closes; the schema `idx_harness` has the same tables and columns before and after; in a throwaway index made by the test with texts that hold quotes, backslashes, urls and e-mail addresses, every lexeme is matched as the configuration produced it; a question of stop words gives an empty list; equal ranks come by article id, then passage number; at most *n* rows; each row has the similarity of `store.search` for the same passage; a statement limit that passes raises `Unreachable`
+- [ ] T010 [P] Unit tests in `tests/unit/test_hybrid_example_data.py`, which use no code of the package: each of the three configs of T006 differs from `harness.json` exactly in the fields of its row
+- [ ] T011 Run the tests of T008 and T009 and confirm that each fails because `hybrid.py` and the store functions are missing, and that T010 passes; report the counts
+
+**Checkpoint (red)**
+
+### Implementation of the foundation
+
+- [ ] T012 Create `src/wixqa_rag/hybrid.py`: `METHOD`, `TEXT_SEARCH_CONFIGURATION`, `CONSTANT`, `CANDIDATES_PER_LIST = None`, `fuse`, `article_place` (data-model.md, "The recipe `hybrid-rrf-v1`"; research.md, sections 4 and 5); no import of the store or a provider
+- [ ] T013 Add `make_keyword_side`, `keyword_search` and `drop_keyword_side` to `src/wixqa_rag/store.py`, with the SQL of research.md, sections 1, 2 and 9, the schema name from `schema_name`, and the transaction and statement-limit rules of `search`; no statement other than `SELECT` touches the schema of an index
+- [ ] T014 Run the tests of T008 to T010 and every test of specs 1 to 004 of the workspace tier, and confirm that each passes with no acceptance test changed; confirm the same in `checks` and report its identifier
+
+**Checkpoint (green)**: Fusion and the keyword side exist; nothing else changed
+
+---
+
+## Phase 3: User Story 1 - Retrieve with the hybrid recipe on the example data (Priority: P1) 🎯 MVP
+
+**Goal**: A config with `retrieval.method` `hybrid-rrf-v1` makes a hybrid run, recorded as an experiment on a dense run; every wrong setting is refused; dense runs are unchanged
+
+**Independent Test**: AC-001 to AC-004 on the example with stand-ins; AC-004 green at T026, AC-001 to AC-003 green at T048, once *N* is set
+
+### Tests for User Story 1 (testing agent) ⚠️
+
+- [ ] T015 [P] [US1] Acceptance test for check AC-001 in `tests/acceptance/test_s6_ac_001_hybrid_run.py` (marker `store`)
+- [ ] T016 [P] [US1] Acceptance test for check AC-002 in `tests/acceptance/test_s6_ac_002_fusion_recomputed.py` (marker `store`); the recomputation uses `hybrid.fuse`
+- [ ] T017 [P] [US1] Acceptance test for check AC-003 in `tests/acceptance/test_s6_ac_003_index_unchanged.py` (marker `store`)
+- [ ] T018 [P] [US1] Acceptance test for check AC-004 in `tests/acceptance/test_s6_ac_004_method_refused.py` (marker `store`)
+- [ ] T019 [P] [US1] Unit tests in `tests/unit/test_pipelineconfig_method.py`: each row of data-model.md, "The setting `retrieval.method`", with its reason text; a config without the key gives the `document` of today, byte for byte as JSON
+- [ ] T020 [P] [US1] Unit test in `tests/unit/test_hybrid_candidates_match_spec.py`: `hybrid.CANDIDATES_PER_LIST` is a whole number and equals the value written in FR-002, step 1, of `specs/006-exp-hybrid-search/spec.md` and in step 1 of the recipe in section 2 of `experiment.md`, in the form of contracts/records.md, "the lines that the checks read"; it fails while either reads "not chosen yet"
+- [ ] T021 [P] [US1] Unit tests in `tests/unit/test_pipeline_hybrid_entry.py`, with stand-in search functions: for a dense search the entry is byte for byte that of spec 3 and has no `candidates` and no places; for a hybrid search the entry has `candidates` and, in each item of `retrieved`, `dense_place`, `keyword_place` and `fused_score` (contracts/records.md, "An entry"); after a failed embedding no search is called; a failed or timed-out keyword search ends the question as spec 3's "Search the index" does, with no lists and `candidates` `null`
+- [ ] T022 [US1] Run the tests of User Story 1 and confirm that each fails because the setting, the hybrid search and the record are missing, in the workspace with a PostgreSQL and in `checks`; report the identifier of the `checks` run
+
+**Checkpoint (red)**: Every test of User Story 1 exists and fails
+
+### Implementation for User Story 1
+
+- [ ] T023 [US1] Accept `retrieval.method` in `src/wixqa_rag/pipelineconfig.py` with the rules and reasons of data-model.md, "The setting `retrieval.method`", the refusal while `hybrid.CANDIDATES_PER_LIST` is `None` included; for a config without the key, `document` and every attribute stay as today
+- [ ] T024 [US1] Change `src/wixqa_rag/pipeline.py`: `Settings.search(question, vector, top_k, time_left)` returns a `Retrieval` of passages and candidates; `Passage` gains `dense_place`, `keyword_place`, `fused_score`; the entry writes them and `candidates` only for a hybrid search (contracts/records.md, "Python names"; spec.md FR-008 to FR-011)
+- [ ] T025 [US1] Change `src/wixqa_rag/making.py`: for the method `hybrid-rrf-v1`, step 10h after step 10 and before spec 004's step 10a (make and check the keyword side, compare its article count with the audit's `articles_in_index`, print `keyword side: …`; research.md, section 9; contracts/cli.md); the search of step 13 as data-model.md, "The recipe", steps 1 to 5; `keyword_side` in `run.json` (data-model.md, "`run.json`"); `drop_keyword_side` after the last question; for a dense config the search of today, adapted to the new signature, and nothing else (depends on T013, T023, T024)
+- [ ] T026 [US1] Run the tests of User Story 1 and every test of specs 1 to 004 of the workspace tier: confirm that T018, T019, T021 and every earlier test pass with no acceptance test changed, and that T015, T016, T017 and T020 fail only with the reason that `hybrid-rrf-v1` has no number of candidates yet; confirm the same in `checks` and report its identifier (SC-004)
+
+**Checkpoint (partly green)**: Refusals and dense runs are done; the hybrid run waits for *N* (T048)
+
+---
+
+## Phase 4: User Story 2 - The depth check (Priority: P2)
+
+**Goal**: `retrieval depth` records where the gold articles stand in each list and in the fused list for 20, 50 and 100 candidates
+
+**Independent Test**: AC-010 on the example; AC-012 red until T047
+
+### Tests for User Story 2 (testing agent) ⚠️
+
+- [ ] T027 [P] [US2] Acceptance test for check AC-010 in `tests/acceptance/test_s6_ac_010_depth_example.py` (marker `store`)
+- [ ] T028 [P] [US2] Unit tests in `tests/unit/test_depth_summary.py` for `depth.summary_of` and the places of an entry, on entries written by hand: places of articles with several passages; "beyond 200" as `null`; `has_stem`; fused places for each *N*; left-out questions counted apart; the shares and denominators of data-model.md, "`summary.json`", in the three breakdowns; `dense_first_5_all_found`
+- [ ] T029 [P] [US2] Acceptance test for check AC-012 in `tests/acceptance/test_s6_ac_012_depth_recorded_and_n.py` (marker `experiment`)
+- [ ] T030 [US2] Run the three and confirm that each fails: T027 and T028 because `depth.py` is missing, T029 because no result exists
+
+**Checkpoint (red)**
+
+### Implementation for User Story 2
+
+- [ ] T031 [US2] Create `src/wixqa_rag/depth.py`: the steps of contracts/cli.md, "`retrieval depth`", the result files of data-model.md, "The result of a depth check", written under a temporary name and moved after the summary was recomputed from the written entries; no generator; the embedding model and its price as research.md, section 7, gives them; each *N* passed explicitly to `hybrid.fuse`
+- [ ] T032 [US2] Add the command group `retrieval` with `depth` to `src/wixqa_rag/cli.py` (contracts/cli.md; depends on T031)
+- [ ] T033 [US2] Run T027 and T028 and every test of the workspace tier, and confirm that they pass, that `data/runs/` is not touched by the depth check, and that T029 stays red; confirm in `checks` and report its identifier
+
+**Checkpoint (green)**: The depth check works on the example
+
+---
+
+## Phase 5: User Story 3 - The experiment run (Priority: P3)
+
+**Goal**: The config `exp-hybrid` exists; the test that reads its run is written
+
+### Tests for User Story 3 (testing agent) ⚠️
+
+- [ ] T034 [P] [US3] Acceptance test for check AC-006 in `tests/acceptance/test_s6_ac_006_exp_hybrid_config.py` (no marker)
+- [ ] T035 [P] [US3] Acceptance test for check AC-008 in `tests/acceptance/test_s6_ac_008_experiment_run_record.py` (marker `experiment`)
+- [ ] T036 [US3] Run both and confirm that each fails: AC-006 because the config is missing, AC-008 because `experiment.md` names no run
+
+**Checkpoint (red)**
+
+### Implementation for User Story 3
+
+- [ ] T037 [US3] Create `evals/configs/exp-hybrid.json` as contracts/records.md, "`evals/configs/exp-hybrid.json`", shows; `diff` with `baseline-001.json` shows the name line, the `top_k` line and one added line
+- [ ] T038 [US3] Run T034 and confirm that it passes, and that `python -m wixqa_rag run make --config evals/configs/exp-hybrid.json --set golden-001 --name exp-hybrid --baseline 20261129T223523Z-baseline` without `OPENAI_API_KEY` ends as `run make: refused` with the reason that `hybrid-rrf-v1` has no number of candidates yet, writing nothing; AC-008 stays red until T052
+
+---
+
+## Phase 6: User Story 4 - The result in the experiment document (Priority: P4)
+
+### Tests for User Story 4 (testing agent) ⚠️
+
+- [ ] T039 [US4] Acceptance test for check AC-009 in `tests/acceptance/test_s6_ac_009_experiment_document_result.py` (marker `experiment`): section 7 of `specs/006-exp-hybrid-search/experiment.md` against `run compare` and `run report` of both runs, section 8 naming spec 004's repeat run, and the note of FR-028; run it and confirm that it fails because no run exists
+
+**Checkpoint (red)**: The tests of AC-008, AC-009 and AC-012 exist and fail. Their green run is T053
+
+---
+
+## Phase 7: Polish & Cross-Cutting Concerns
+
+### Texts
+
+- [ ] T040 [P] Update `README.md`: the method `hybrid-rrf-v1` and `retrieval depth` among the commands; the status line true to that day
+- [ ] T041 [P] Update `evals/README.md`: `exp-hybrid.json` in the row for `configs/`; a row for `diagnostics/`, which is not a run registry; the runs and checks that exist on that day
+- [ ] T042 Run steps 1, 2, 5 and 6 of part A of `specs/006-exp-hybrid-search/quickstart.md` in a workspace with a PostgreSQL; correct in quickstart.md what does not match the commands as built, and replace its sentence on what has run with the identifier of the `checks` run of T033
+
+**Checkpoint (review A)**: The code review agent has checked the whole diff against spec.md, experiment.md (sections 1 to 6), the constitution 1.4.0 and contracts/, in particular that a dense config does, prints and writes what it did (FR-011), that no statement other than `SELECT` touches the schema of an index (FR-004), and that the workflow change of T003 leaves spec 004's runs as they were. Every finding is closed, each fix with its test first; `checks` is green on the head. No paid step starts before this point
+
+### Acceptance and evidence (REQUIRED - last)
+
+- [ ] T043 Confirm that `checks` is green on the head of the pull request; wait until the head on GitHub is the local head and compare the hashes; add `acceptance:example`, confirm that its commit is that head and that it is green; then `acceptance:full` on the same head: green, `wixqa-001` restored, no commit added; report the three run identifiers
+- [ ] T044 Run the checks AC-004, AC-006 and AC-010 of spec.md exactly as written, and AC-001 to AC-003 to show that they are refused only for the missing *N*, in a workspace with a PostgreSQL or by reading the runs of T043; report each with its outcome; none is reported as passed that was not run
+- [ ] T045 (paid) The depth check (AC-011; FR-021, FR-026; go-ahead of 2026-11-30). Confirm that nothing is left to push, the local head equals the head on GitHub (hashes compared), `checks` is green on it. Add the label `run:depth`; push nothing until the recording job has ended. Confirm that its commit is that head; report the identifier, the exit code, every result line of AC-011 as printed in the job log, the time and `spent_usd`; confirm that the recording job added exactly the three files of `evals/diagnostics/<id>/` in one commit; pull the branch. If the check failed or stopped: stop, tell the owner, and do not go on without the owner's word
+- [ ] T046 (spec agent) Write the line ``- Depth check: `<id>` `` in section 6 of `experiment.md`. Present the result of T045 to the owner: the summary for 20, 50 and 100 in the three breakdowns, `dense, first 5, all found` against the baseline's 118, the gold articles without a stem, and the note of FR-028, in plain words, with a full translation into the owner's language kept outside the repository, and the value the spec agent recommends with its reason. The owner chooses *N*
+- [ ] T047 (spec agent; the owner approves) Write the amendment of FR-027: in FR-002, step 1, of `spec.md` and in step 1 of the recipe in section 2 of `experiment.md`, `*N* = <value>, chosen by the owner on <day> from the depth check `<id>`` (contracts/records.md); a line in "Amendments" of `experiment.md` and in "Clarifications" of `spec.md` with the day and the owner's approval; the owner's explicit approval is recorded before T048
+- [ ] T048 Set `hybrid.CANDIDATES_PER_LIST` in `src/wixqa_rag/hybrid.py` to the value of T047 and nothing else; run T015, T016, T017, T020 and T029 and every test of the workspace tier, and confirm that each passes with no acceptance test changed; run steps 3 and 4 of part A of quickstart.md; confirm in `checks` and report its identifier
+
+**Checkpoint (review B)**: The code review agent has checked the diff of T047 and T048 against the spec and the amendment: the value in the code is the owner's, and nothing else changed. `checks` is green on the head
+
+- [ ] T049 Add `acceptance:example` on the head after review B (hashes compared), confirm that it is green and report its identifier
+- [ ] T050 (paid) The experiment run (AC-007; FR-012; go-ahead of 2026-11-30), only after T047 is on the branch. The same steps as T045 with the label `run:exp-hybrid`; report every result line of AC-007 as printed, among them `keyword side: hybrid-rrf-v1, 11656 passages, configuration english`, `baseline: 20261129T223523Z-baseline`, `changed parameter: retrieval.method, null -> "hybrid-rrf-v1"`, the three bounds and `spent_usd`; confirm the one commit of the recording job; pull the branch. If the run is incomplete or failed: stop and tell the owner
+- [ ] T051 Record an evaluation run in `evals/runs/` and compare it pairwise with the baseline run (constitution 1.4.0, "Development Workflow", step 4): on the branch with the record run `python -m wixqa_rag run check`, `run check --run <exp-hybrid>`, `run compare --first 20261129T223523Z-baseline --second <exp-hybrid>`, and `run report --run <id>` and `run report --run <id> --per-question` for both runs; report every line as printed. Read nothing from an artifact
+- [ ] T052 Write sections 6 and 7 of `specs/006-exp-hybrid-search/experiment.md` from the output of T051 only (FR-016, FR-017, FR-028): the line ``- Experiment run: `<run id>` ``; the tables of the template, gained and lost also among single- and multi-article questions; *n* and *p* of the sign test; the verdict of the rule of section 5 as approved; spec 004's measured difference copied from its experiment document with the identifier of its repeat run; the note that *N* was chosen on `golden-001`. Sections 1 to 6 are otherwise not changed. Set the status line to "Run recorded"
+- [ ] T053 (DevOps agent) Remove `and not experiment` from `.github/workflows/checks.yml` and from the scopes of `.github/workflows/acceptance.yml`, in a commit of its own, after T052 is on the branch; confirm that AC-008, AC-009 and AC-012 pass in the `checks` run of that commit, and that `python -m pytest -m "not real_data and not paid"` (AC-005) passes in a workspace with a PostgreSQL or in `acceptance`, scope `example`; report the identifiers
+- [ ] T054 (the owner; recorded by the spec agent) Present to the owner the verdict of the rule, spec 004's measured difference, the note on *N*, and the cost and latency, in plain words with a translation; the owner decides. The spec agent writes section 8 of `experiment.md` with the decision, its day, the experiment run, the baseline run and spec 004's repeat run, and sets the status line to "Decided by the owner on <day>" (FR-019)
+- [ ] T055 Update the texts to what the repository now contains: the status line of `README.md` and the rows for `runs/` and `diagnostics/` in `evals/README.md`, with the identifiers; the sentence on what has run in `quickstart.md`; the status line of the issue of spec 006. Every day is read from the run or check it cites
+- [ ] T056 Write the description of the pull request to what was built and found: the method and its recipe, the keyword side and that the index is unchanged, the depth check with its identifier and the owner's *N*, the run with its identifier, the comparison with the sign test, the cost of both paid steps, the owner's decision, and what was not measured (answer quality); it ends with `Spec: specs/006-exp-hybrid-search`, `Closes #<the issue of spec 006>`, `Run: <run id of exp-hybrid>` and `Compared-With: 20261129T223523Z-baseline`. Confirm that the head on GitHub is the local head and that the description names that head's state; mark the pull request ready; only then tell the owner to merge by squash
+
+> **NOTE: The run's identifier goes into the pull request (`Run:` and `Compared-With:`). The experiment run is compared with the baseline run; the depth check and spec 004's repeat run are named in the description and in the experiment document**
+
+---
+
+## Dependencies & Execution Order
+
+### Phase Dependencies
+
+- **Setup (Phase 1)**: T001 first; T002 with T003; T004 checks T003; T005 after T002 to T004
+- **Foundational (Phase 2)**: after Setup; T007 before T015 to T018; blocks Phases 3 and 4
+- **Phase 3 (US1)**: after Phase 2; its green run of AC-001 to AC-003 is T048
+- **Phase 4 (US2)**: after Phase 2; can run with Phase 3, except that T031 uses the keyword step that T025 puts in `making.py` only if the two share a helper (then T031 after T025)
+- **Phases 5 and 6**: their tests can be written with Phase 3; T037 after T036
+- **Phase 7**: texts after Phases 3 to 5; review A after the texts; T043 and T044 after review A; T045; T046; T047; T048; review B; T049; T050; T051 to T053; T054 after T052; T055 and T056 after T054
+
+### User Story Dependencies
+
+- **US1 (P1)**: the foundation; its hybrid run needs *N* (T047, T048)
+- **US2 (P2)**: the foundation only; its paid check (T045) comes before *N* and before the run
+- **US3 (P3)**: US1 and *N* for its run (T050)
+- **US4 (P4)**: the run of US3
+
+### Parallel Opportunities
+
+- T002 with T003; T006 to T010; T015 to T021; T027 to T029; T034 with T035; T040 with T041
+- Nothing in "Acceptance and evidence" runs in parallel: each paid step and its recording end before the next step
+
+---
+
+## Parallel Example: Foundation and User Story 1
+
+```bash
+Task: "Unit tests in tests/unit/test_hybrid_fuse.py"
+Task: "Unit tests in tests/unit/test_keyword_side.py (marker store)"
+Task: "Acceptance test for check AC-004 in tests/acceptance/test_s6_ac_004_method_refused.py"
+```
+
+---
+
+## Implementation Strategy
+
+1. Spec 004 merged; setup (T001 to T005).
+2. Foundation, red then green (T006 to T014): fusion and the keyword side.
+3. User Story 1, red then partly green (T015 to T026): the setting, the hybrid search, the record; dense runs unchanged.
+4. User Story 2, red then green (T027 to T033): the depth check.
+5. The config and the tests of the result (T034 to T039); texts and review A (T040 to T042).
+6. The paid depth check, the owner's *N*, the value in the code, review B (T043 to T049).
+7. The paid experiment run, the result, the decision and the description (T050 to T056).
+
+**Paid tasks**: T045 (the depth check, about 0.00007 US dollar) and T050 (the experiment run, about 0.037 to 0.054 US dollar), both estimates; the owner's go-ahead for both was given on 2026-11-30.

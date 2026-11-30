@@ -178,6 +178,8 @@ All thirteen fields are required. For the six that spec 3 fixes, this feature re
 
 **A parameter** of a config is a leaf, named by the path of keys to it joined with dots: `retrieval.top_k`. Objects are descended into; every other value, a list included, is a leaf. `config.experiment` is not part of the comparison (research.md, section 9).
 
+*(Added on 2026-11-30 by spec 006, `specs/006-exp-hybrid-search`: a parameter differs when only one of the two configs has it, so an absent leaf and a leaf whose value is `null` are told apart by the comparison. In `config.experiment`, `baseline_value` is `null` both when the baseline lacks the leaf and when it has it with the value `null`, and difference 16 accepts `null` in both cases; the two are told apart by the `config` of the baseline's own `run.json`. For `retrieval.method` the `null` can only mean absent, because a sound config never gives that leaf the value `null` (spec 006, data-model.md). No rule of this feature changes.)*
+
 ### Results: `results.jsonl`
 
 One line per question of the run's question set, in the order of the set.

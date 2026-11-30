@@ -52,6 +52,7 @@ Rules:
 
 1. Every field of the table is required. A config that lacks one, or has one of another type or outside its rule, is not sound (FR-012, step 4), and the reason names the field.
 2. A further field is not sound either: the config is what a paid run does, and a field that the command does not know would be recorded as if it mattered.
+   *(Added on 2026-11-30 by spec 006, `specs/006-exp-hybrid-search`: `retrieval.method` is an optional fourth key of `retrieval`. Absent, the method is the dense search of this feature and nothing of the record changes; its one written value is `hybrid-rrf-v1`; `"dense"`, `null` and every other value are not sound, and the reason names `retrieval.method` (spec 006, FR-001; data-model.md, "The setting `retrieval.method`").)*
 3. `generation` is a fourteenth field of `config`, next to the thirteen of spec 2; `limits.retry_wait_seconds` is a third key of `limits`. Spec 2 allows a later spec to add fields, and its check ignores them.
 4. The limits for waiting on the store are not in the config (FR-002, FR-022).
 5. With stand-ins the config still names the models: the embedding model has to be the one that the stand-in index was built with (step 10 of "The steps before a run"), and the token counts and prices go by the names of the config.
