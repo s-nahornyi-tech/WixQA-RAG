@@ -113,11 +113,24 @@ CONFIGS_OF_SPEC_3 = (
 )
 
 
+# The configs that spec 7 adds to the same directory (specs/007-exp-reranker/spec.md,
+# "Acceptance Checks", "The example data"); tests/unit/test_rerank_example_data.py tests
+# their content.
+CONFIGS_OF_SPEC_7 = (
+    "harness-rerank",
+    "harness-rerank-k4",
+    "harness-rerank-unknown",
+    "harness-rerank-n2",
+)
+
+
 def test_the_configs_directory_holds_the_configs_of_spec_3_and_the_three_of_spec_4():
     """tasks.md, T005: three files more in `tests/data/configs/`, and nothing else changes
-    there."""
+    there but the four configs of spec 7."""
     names = sorted(entry.name for entry in CONFIGS.iterdir())
-    assert names == sorted(f"{name}.json" for name in (*CONFIGS_OF_SPEC_3, *CONFIG_ROWS))
+    assert names == sorted(
+        f"{name}.json" for name in (*CONFIGS_OF_SPEC_3, *CONFIG_ROWS, *CONFIGS_OF_SPEC_7)
+    )
 
 
 @pytest.mark.parametrize("name", CONFIG_ROWS)
