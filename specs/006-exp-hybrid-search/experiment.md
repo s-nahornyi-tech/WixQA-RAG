@@ -22,7 +22,7 @@ The hypothesis is wrong if gained is not greater than lost: then the gold passag
 
 | Parameter (dotted path in `config` of `run.json`) | Value in the baseline run | Value in this experiment | Origin of the new value |
 |---|---|---|---|
-| `retrieval.method` | absent, recorded as `null`: dense search, the only method before this feature | `hybrid-rrf-v1` | Chosen as a starting point, no run: the recipe below; its constant 60 is the value of Cormack, Clarke and Büttcher (SIGIR 2009) |
+| `retrieval.method` | absent, recorded as `null`: dense search, the only method before this feature | `hybrid-rrf-v1` | Chosen as a starting point, no run: the recipe below; its constant 60 is the value of Cormack, Clarke and Büttcher (SIGIR 2009); its number of candidates per list is chosen by the owner from the depth check, which is not a run |
 
 The pipeline config of the experiment is `evals/configs/exp-hybrid.json`. It differs from `evals/configs/baseline-001.json` in this parameter and in its name, and in nothing else. The run check confirms it (constitution, Principle VI).
 
@@ -30,7 +30,7 @@ The pipeline config of the experiment is `evals/configs/exp-hybrid.json`. It dif
 
 **The recipe `hybrid-rrf-v1`** (spec, FR-002):
 
-1. **Dense list:** dense search of spec 3 over every passage of the index, the *N* most similar passages, most similar first; equal similarities by article id, then passage number. *N* = [NEEDS CLARIFICATION: candidates per list; recommended 50; see the spec, FR-002].
+1. **Dense list:** dense search of spec 3 over every passage of the index, the *N* most similar passages, most similar first; equal similarities by article id, then passage number. *N* = not chosen yet. The owner chooses it from the result of the depth check (section 4), before the experiment run, and it is written here with the day of the choice and the identifier of that result (spec, FR-027). Once written, it is part of `hybrid-rrf-v1` and never changes under that name.
 2. **Keyword list:** passage texts as the index stores them and the question as published, reduced to word stems by the built-in text-search configuration `english` (which removes English stop words); a passage is found when it holds at least one stem of the question; found passages ranked by the built-in frequency ranking, default weights, rank divided by one plus the logarithm of the passage's length; the *N* highest; equal ranks by article id, then passage number. A question without a stem has an empty keyword list.
 3. **Fusion:** each passage in either list scores Σ 1 ÷ (60 + its place), over the lists it is in, the first place being 1; exact fractions.
 4. **Order:** highest score first; equal scores by the better place in the dense list (a passage in the dense list before one that is not), then by the better place in the keyword list.
@@ -39,7 +39,8 @@ The pipeline config of the experiment is `evals/configs/exp-hybrid.json`. It dif
 What else the change touches, without being a parameter of its own:
 
 - **The keyword side.** It is derived by the run itself, after the audit and before the first question, from the passage texts of `wixqa-001` as restored from its snapshot, checked to hold exactly the passages of the index, and not kept after the run. The index `wixqa-001` keeps its passages, vectors, tables, build record, audit result and snapshot as they are; nothing is embedded. The record of the run states, outside the config, the method, the index, the configuration `english`, the number of passages of the keyword side (11,656, as in the build record), the number of those without a stem, and the version of the database.
-- **The record.** Each entry keeps the dense list and the keyword list before fusion, and, for each passage passed to generation, its places in both lists and its fused score. No metric is computed on the two lists before fusion. With *N* = 50, each entry gains about 100 short items, so `results.jsonl` grows from 1,888,188 bytes by about 2 MB. This is an estimate.
+- **The depth check** (spec, User Story 2, FR-021 to FR-028). Before the experiment run, a check of retrieval alone on `golden-001` records, for every gold article, its place in the dense list and in the keyword list (down to 200 places) and its place in the fused list if each list held 20, 50 or 100 candidates. It calls no generation model. It embeds the 200 questions once, about 3,596 tokens, about 0.00007 US dollar (an estimate from the baseline's counts). Its result is written under `evals/diagnostics/`; it is not a run record and is not compared.
+- **The record.** Each entry keeps the dense list and the keyword list before fusion, and, for each passage passed to generation, its places in both lists and its fused score. No metric is computed on the two lists before fusion. Each entry gains about 2 × *N* short items; with *N* = 50, `results.jsonl` would grow from 1,888,188 bytes by about 2 MB, with *N* = 100 by about 4 MB. This is an estimate.
 - **The bound of a question and the largest request** stay those of the baseline: the number of passages stays 5 and the longest passage of the index is the same. The bound of a question is 0.00527526 US dollar, as recorded for the baseline; the command prints it before the first question. The keyword side calls no provider.
 - **The latency** of a question now includes the keyword search and the fusion. It is reported, not decided on.
 - **The estimate of the cost** (an estimate, not a measurement; the record of the run gives the true numbers). The baseline run reports, summed over its 200 entries, 286,543 input and 16,232 output tokens of `gpt-6-luna` and 3,596 tokens of `text-embedding-3-small`: 0.0286543 + 0.0081160 + 0.0000719 = 0.0368422 US dollar.
@@ -79,6 +80,7 @@ The run spent 0.03684222 of its budget of 1.00, with no call counted at its boun
 
 - **The outcome the decision rests on:** the pairwise comparison of the baseline run (first) with the experiment run (second) on `all_found` of the generation list (constitution, "Pairwise comparison"): gained and lost, each with the identifiers of its questions, and the questions left out. Gained and lost are also counted separately among the single-article and the multi-article questions, from those identifiers.
 - **Reported next to it, not decided on:** mean `share_found` and `all_found` on both lists in the three breakdowns (the two lists are the same list here, as in the baseline); the status counts, among them `no_answer`; the number of answers cut off; the cost of answering, total and per question, and what each run spent; the latency, median and 95th percentile. Both runs have concurrency 1, so their latencies are compared.
+- **Before the run, not decided on:** the depth check. Its numbers show where the gold articles stand in each list and how many would reach the fused first five for 20, 50 and 100 candidates. Only the number of candidates is chosen from it. Its numbers are diagnostics of lists that no run passed to generation; they are not results of this experiment and are not reported as retrieval metrics (constitution, Principle II).
 - **Read next to the verdict:** the measured difference between two runs of one config, from spec 004's repeat run (`specs/004-exp-more-passages/experiment.md`, section 7). The keyword side gives the same lists for the same texts every time; the difference that the repeat run measures comes from the dense side and from the answers, and it applies here in the same way. No repeat run is made for this experiment.
 - **Kept, not measured:** the dense list and the keyword list before fusion of every question. No retrieval metric is computed on them, and no part of them is reported as a list of the pipeline (constitution, Principle II): they are kept so that the fusion can be recomputed and examined.
 - **Not measured:** answer quality. No judge exists before spec 4. A fall in `no_answer` would mean that the model answered more often, not that it answered correctly. Both records keep every context and every answer, so the judge of spec 4 can score them later.
@@ -112,6 +114,8 @@ For more lost questions, *p* is computed by the formula. The decision records ga
 
 **Chance.** The golden set is one draw of questions, and a small difference between gained and lost can come from which questions happen to be in it: 3 gained and 0 lost give *p* = 0.25. The test bounds that risk only for this draw. The difference between two runs of one config is measured by spec 004's repeat run and is read next to the verdict; the test does not cover it.
 
+**The choice of *N* on the same questions.** The number of candidates is chosen from the depth check on `golden-001`, the questions on which this rule then decides. The choice is one value from three, on retrieval alone, before any answer is generated, but it may still favour the experiment on these questions. The verdict says so (spec, FR-028). No held-out set is used for the choice (constitution, Principle III).
+
 **Cost and latency** are reported next to the result and are not part of the rule. The estimate of section 2 is about the cost of the baseline, at most about 1.5 times it. A change that the rule adopts at a higher cost or a longer latency is named as such in the decision.
 
 **What an adoption means.** Each experiment of row 5a is compared with the baseline run, and an adopted change does not become the starting point of the next experiment (`PROJECT.md`, "Decided", 2026-11-30). An adoption here records that `hybrid-rrf-v1`, with its fixed values, finds more gold articles in the first five passages than dense search at the measured cost. It says nothing about any other recipe: another number of candidates, another constant or another ranking is another method and needs its own run.
@@ -123,9 +127,11 @@ The decision is the owner's. The rule gives a verdict; the owner records the dec
 | Run | Identifier | Config | Status |
 |---|---|---|---|
 | Baseline | `20261129T223523Z-baseline` | `baseline-001` | Recorded; accepted by the owner on 2026-11-30 |
-| Experiment | not made yet | `exp-hybrid` | Not made |
+| Depth check (diagnostic, not a run) | not made yet | none | Not made |
+| Experiment | not made yet | `exp-hybrid` | Not made; waits for the owner's choice of *N* |
 | Repeat of the baseline (spec 004) | as recorded in `specs/004-exp-more-passages/experiment.md` | `baseline-001` | Made by spec 004 |
 
+- Depth check: not made yet
 - Experiment run: not made yet
 - Compared with: `20261129T223523Z-baseline`
 
@@ -135,7 +141,7 @@ Every attempt, also one that failed or stopped at its budget, is listed here wit
 
 Not measured yet: the run has not been made.
 
-When it is, this section holds the tables of the comparison and of both runs side by side, as the experiment template gives them, the measured difference of spec 004's repeat run copied from its experiment document with the identifier of the repeat run, and the verdict of the rule of section 5.
+When it is, this section holds the tables of the comparison and of both runs side by side, as the experiment template gives them, the measured difference of spec 004's repeat run copied from its experiment document with the identifier of the repeat run, and the verdict of the rule of section 5, with the note that *N* was chosen on `golden-001`.
 
 ## 8. Decision
 
