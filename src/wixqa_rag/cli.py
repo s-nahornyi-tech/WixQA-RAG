@@ -499,7 +499,9 @@ def build_parser() -> argparse.ArgumentParser:
         "--name", required=True, metavar="NAME", help="the name in the identifier of the result"
     )
     depth.add_argument(
-        "--budget-usd", metavar="X", help="the budget in US dollars; without it, 1.00"
+        "--budget-usd",
+        metavar="X",
+        help="the budget in US dollars, not above 1.00; without it, 1.00",
     )
     depth.add_argument(
         "--stand-in",

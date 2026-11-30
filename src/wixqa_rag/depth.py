@@ -193,9 +193,10 @@ def _summary_of_breakdown(entries: Sequence[dict]) -> dict:
         "dense_first_5_all_found_share": _share(dense_first, questions),
         "by_candidates": by_candidates,
         "gold_without_stem": without_stem,
-        # data-model.md, "`summary.json`": every share but that of `gold_in_fused_first_5`
-        # is divided by the `questions` of the breakdown.
-        "gold_without_stem_share": _share(without_stem, questions),
+        # data-model.md, "`summary.json`", as amended on 2026-11-30: `gold_without_stem`
+        # counts gold articles, so its share is of the gold articles of the listed questions
+        # of the breakdown (the `gold_articles` of each N), not of the questions.
+        "gold_without_stem_share": _share(without_stem, len(golds)),
     }
 
 
@@ -332,6 +333,9 @@ def command(
     started = datetime.now(UTC).replace(microsecond=0)
     began = time.monotonic()
     results_dir = DIAGNOSTICS_DIR if out_dir is None else Path(out_dir)
+    # contracts/cli.md, step 1a: `evals/diagnostics` under any spelling, both paths read from
+    # the repository root, the current directory, with symbolic links followed, by the rule of
+    # `run make` for `evals/runs`; a directory inside it is another directory. Step 3 uses it.
     for_the_study = results_dir.resolve() == DIAGNOSTICS_DIR.resolve()
 
     # Step 1: the name and the budget have their form.
@@ -343,6 +347,23 @@ def command(
     budget = Fraction(typed) if _BUDGET.fullmatch(typed) else Fraction(0)
     if budget <= 0:
         return _stop(f"{typed} is not a budget", "not carried out")
+
+    # Step 1a: the limits of the spec (FR-026, FR-028; constitution, Principle III), the first
+    # that does not hold, in this order. The limit of the budget is that of `run make`.
+    limit = making.LARGEST_BUDGET_USD
+    if budget > Fraction(repr(limit)):
+        return _stop(f"the budget {typed} is above the limit {limit:.2f}", "refused")
+    if for_the_study and stand_in is not None:
+        return _stop(
+            f"a depth check with stand-ins is not written to {DIAGNOSTICS_DIR.as_posix()}",
+            "refused",
+        )
+    if for_the_study and data_dir is not None:
+        return _stop(
+            "a depth check on other data than the pinned dataset is not written to "
+            f"{DIAGNOSTICS_DIR.as_posix()}",
+            "refused",
+        )
     cli.result("depth", check_id)
     if stand_in is not None:
         cli.result("stand-ins", Path(stand_in).as_posix())
@@ -388,6 +409,15 @@ def command(
     the_set = checked.question_set
     cli.result("question set", f"{the_set.version} ({the_set.role})")
     cli.result("questions", len(the_set.questions))
+
+    # Step 5a: for the study's directory, the question set has the role golden (FR-028: no
+    # held-out set is used for the choice of N); the store is not yet reached.
+    if for_the_study and the_set.role != "golden":
+        return _stop(
+            f"a depth check on the held-out set {question_set} is not written to "
+            f"{DIAGNOSTICS_DIR.as_posix()}",
+            "refused",
+        )
 
     # Step 6: the audit gate of the index with the question set.
     cli.result("index", index_name)
@@ -543,7 +573,14 @@ def command(
     # entries, and only then moved into place (FR-024).
     writing = results_dir.with_name(results_dir.name + ".writing")
     written = writing / check_id
-    written.mkdir(parents=True)
+    try:
+        written.mkdir(parents=True)
+    except FileExistsError:
+        # A folder left by an earlier attempt with this identifier: reported, not replaced.
+        return _stop(
+            f"the folder {written.as_posix()} of an earlier attempt exists; nothing is written",
+            "not carried out",
+        )
     _write_json(written / DEPTH_FILE, document)
     (written / PLACES_FILE).write_text(
         "".join(json.dumps(entry, ensure_ascii=False) + "\n" for entry in entries),
