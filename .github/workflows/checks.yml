@@ -77,9 +77,8 @@ jobs:
       # the workflow "acceptance". The tests marked "baseline" read the record of the baseline
       # run, which is on the branch, and run here (specs/003-end-to-end-skeleton/research.md,
       # section 16). The tests marked "experiment" read the recorded runs of an experiment and its
-      # experiment document. They are left out until the run of spec 007 and its result are on
-      # the branch, and are run here again from then on (specs/007-exp-reranker/plan.md, "Points
-      # the spec leaves open", 7; tasks T004 and T048). The tests marked "reranker" need the
+      # experiment document, which are on the branch, and run here (specs/007-exp-reranker/plan.md,
+      # "Points the spec leaves open", 7; task T048). The tests marked "reranker" need the
       # runtime of the reranker and its model files, and run only in the job of the label
       # "rerank:check" of the workflow "acceptance" (specs/007-exp-reranker/research.md,
       # section 10). The report is written outside the repository.
@@ -87,7 +86,7 @@ jobs:
         id: tests
         if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         run: >-
-          uv run pytest -m "not provider and not real_data and not paid and not experiment and not reranker"
+          uv run pytest -m "not provider and not real_data and not paid and not reranker"
           --junit-xml="${RUNNER_TEMP}/junit-checks.xml"
 
       - name: Publish the test results as annotations
