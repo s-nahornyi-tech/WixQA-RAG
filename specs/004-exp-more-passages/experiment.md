@@ -4,7 +4,7 @@
 
 **Created**: 2026-11-30
 
-**Status**: Run recorded
+**Status**: Decided
 
 Experiment 1 of the owner's plan of 2026-11-30 (`PROJECT.md`, "Decided"; row 5a of "Spec order"). Sections 1 to 6 are approved with the spec, before the run, and are not changed after it except by an amendment that the owner approves. Sections 7 and 8 are written after the run.
 
@@ -198,7 +198,7 @@ The retrieved list has the same numbers as the generation list in both runs, sin
 
 The decision names the experiment run, the baseline run and the repeat run.
 
-Not decided yet.
+**Adopted**, by the owner on 2026-11-30 (the owner's words: "Принимаем 10 фрагментов вместо 5", "we adopt 10 passages instead of 5"). k = 10 is adopted on the evidence of the experiment run `20261130T004700Z-exp-k10`, compared with the baseline run `20261129T223523Z-baseline` (gained 23, lost 0, sign test p = 2/2^23), read next to the repeat run `20261130T003933Z-baseline-repeat` (gained 0, lost 0). The cost of answering rises from 0.03684222 to 0.06530682 US dollar for the 200 questions. Answer quality was not measured. By Principle VI and the owner's decision of 2026-11-30, the adopted change does not become the starting point of the other experiments; it enters the combination run.
 
 ## Amendments
 
