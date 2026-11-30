@@ -34,7 +34,12 @@ Covers:
 - data-model.md, "`summary.json`", as amended on 2026-11-30: next to each count `<name>`
   stands `<name>_share`, the count divided by the `questions` of the breakdown, or, for
   `gold_in_fused_first_5`, by `gold_articles`; computed exactly as a fraction and written once
-  as a floating-point number; `null` when the denominator is 0.
+  as a floating-point number; `null` when the denominator is 0;
+- the same paragraph as amended again on 2026-11-30 after the code review of `f9cd878` (tasks.md,
+  T057): `gold_without_stem_share` is `gold_without_stem` divided by the number of gold
+  articles of the listed questions of the breakdown, the `gold_articles` of each *N*, so that
+  no share is above 1, and `null` when that number is 0; `questions`, `left_out` and
+  `gold_articles` have no share.
 
 **Readings these tests rest on.** `summary_of(entries)` takes the entries as the dictionaries
 of `places.jsonl` and returns the summary as `summary.json` holds it, with the breakdowns as
@@ -42,9 +47,12 @@ its keys `all`, `single` and `multi`. "Within the first *N* places" is a place o
 "reaches the first five places" is a fused place of at most 5. A question is single-article
 when its entry lists one gold article. The shares are checked for the question counts
 (`dense_first_5_all_found`, `all_in_dense`, `all_in_keyword`, `all_in_either`,
-`all_in_both`, `all_in_fused_first_5`) and for `gold_in_fused_first_5`; for
-`gold_without_stem`, a count of gold articles, the amendment names the divisor `questions`
-literally, and these tests leave its share unchecked. `entry_of` takes no token count, so the
+`all_in_both`, `all_in_fused_first_5`), for `gold_in_fused_first_5` and for
+`gold_without_stem`, the last two against the gold articles of the breakdown; "a share above 1"
+is shown on entries written by hand where the gold articles without a stem outnumber the listed
+questions, the case that the earlier divisor `questions` got wrong. "Has no share" is read as:
+no key `<name>_share` for those three counts, neither in a breakdown nor in an entry of
+`by_candidates`. `entry_of` takes no token count, so the
 field `tokens` of its line is not checked here; the expected places of `entry_of` are worked
 out by hand in the comments, as exact fractions.
 
@@ -324,6 +332,97 @@ def test_a_breakdown_without_questions_has_null_shares():
     assert found["multi"]["by_candidates"]["20"]["all_in_dense_share"] is None
     assert found["multi"]["by_candidates"]["20"]["gold_in_fused_first_5_share"] is None
     assert found["all"]["by_candidates"]["20"]["all_in_dense_share"] == 1.0
+
+
+# --- The share of the gold articles without a stem (data-model.md, as amended after the code
+# review of `f9cd878`; tasks.md, T057) ----------------------------------------------------------
+
+# The gold articles of the listed questions of each breakdown of ENTRIES: a b c d e f in all,
+# a b in single, c d e f in multi; the `gold_articles` of each N in EXPECTED.
+GOLD_ARTICLES = {"all": 6, "single": 2, "multi": 4}
+
+
+@pytest.mark.parametrize("breakdown", ["all", "single", "multi"])
+def test_the_share_of_the_gold_articles_without_a_stem_is_of_the_gold_articles(breakdown):
+    """`gold_without_stem_share` is `gold_without_stem` divided by the gold articles of the
+    listed questions: all 1 of 6, single 1 of 2, multi 0 of 4; the float of the exact
+    fraction. Divided by `questions` instead, all would be 1 of 4."""
+    found = summary()[breakdown]
+    assert found["gold_without_stem_share"] == share(
+        WITHOUT_STEM[breakdown], GOLD_ARTICLES[breakdown]
+    ), f"{breakdown}: {WITHOUT_STEM[breakdown]} of {GOLD_ARTICLES[breakdown]} gold articles"
+    assert type(found["gold_without_stem_share"]) is float
+
+
+@pytest.mark.parametrize("breakdown", ["all", "single", "multi"])
+def test_the_divisor_of_the_share_without_a_stem_is_the_gold_articles_of_each_n(breakdown):
+    """data-model.md: the divisor "is the `gold_articles` of each *N* (the same for 20, 50
+    and 100)"."""
+    found = summary()[breakdown]
+    for n in CANDIDATES:
+        assert found["by_candidates"][n]["gold_articles"] == GOLD_ARTICLES[breakdown], n
+        assert found["gold_without_stem_share"] == share(
+            found["gold_without_stem"], found["by_candidates"][n]["gold_articles"]
+        ), n
+
+
+# A multi-article question none of whose three gold articles holds a stem, a single-article
+# question whose gold article holds one, and a left-out multi-article question whose two gold
+# articles are not counted. gold_without_stem: all 3, single 0, multi 3; gold articles of the
+# listed questions: all 4, single 1, multi 3; listed questions: all 2, single 1, multi 1.
+# Divided by the questions, as before the amendment, all would be 3/2 and multi 3/1.
+NO_STEM_ENTRIES = [
+    listed(
+        "q-101",
+        gold("h", 40, None, False, (None, 12, 12)),
+        gold("i", None, None, False, (None, None, None)),
+        gold("j", 120, None, False, (None, None, 30)),
+    ),
+    listed("q-102", gold("k", 1, 1, True, (1, 1, 1))),
+    left_out("q-103", "l", "m"),
+]
+NO_STEM_SHARES = {"all": (3, 4), "single": (0, 1), "multi": (3, 3)}
+
+
+@pytest.mark.parametrize("breakdown", ["all", "single", "multi"])
+def test_the_share_without_a_stem_is_not_above_1_when_such_articles_outnumber_the_questions(
+    breakdown,
+):
+    """The finding of the code review: gold articles without a stem outnumber the listed
+    questions. The share is all 3 of 4 (0.75), single 0 of 1 (0.0), multi 3 of 3 (1.0), and
+    never above 1; the earlier divisor gave 1.5 and 3.0."""
+    found = depth().summary_of(copy.deepcopy(NO_STEM_ENTRIES))[breakdown]
+    without, articles = NO_STEM_SHARES[breakdown]
+    assert found["gold_without_stem"] == without
+    assert found["by_candidates"]["20"]["gold_articles"] == articles
+    assert found["gold_without_stem_share"] == share(without, articles), (
+        f"{breakdown}: {without} of {articles} gold articles, "
+        f"got {found['gold_without_stem_share']}"
+    )
+    assert found["gold_without_stem_share"] <= 1
+
+
+def test_the_share_without_a_stem_is_null_without_a_gold_article():
+    """ "`null` when the denominator is 0": only a left-out question, so no gold article of a
+    listed question; and the breakdown `multi` of one single-article question."""
+    found = depth().summary_of([left_out("q-005", "g")])["all"]
+    assert found["gold_without_stem"] == 0
+    assert found["gold_without_stem_share"] is None
+    only_single = depth().summary_of([listed("q-001", gold("a", 3, None, False, (3, 3, 3)))])
+    assert only_single["multi"]["gold_without_stem_share"] is None
+    assert only_single["all"]["gold_without_stem_share"] == 1.0
+
+
+def test_the_questions_the_left_out_and_the_gold_articles_have_no_share():
+    """data-model.md: "`questions`, `left_out` and `gold_articles` have no share"."""
+    for entries in (ENTRIES, NO_STEM_ENTRIES, [left_out("q-005", "g")]):
+        found = depth().summary_of(copy.deepcopy(entries))
+        for breakdown in ("all", "single", "multi"):
+            for field in ("questions_share", "left_out_share", "gold_articles_share"):
+                assert field not in found[breakdown], (breakdown, field)
+            for n in CANDIDATES:
+                for field in ("questions_share", "left_out_share", "gold_articles_share"):
+                    assert field not in found[breakdown]["by_candidates"][n], (breakdown, n, field)
 
 
 # --- depth.entry_of (contracts/records.md, "Python names") --------------------------------------
