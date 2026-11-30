@@ -116,11 +116,15 @@ CONFIG_NAMES = (
     "harness-other-embedding",
     "example-provider",
 )
+# The configs that spec 4 adds to the same directory (specs/004-exp-more-passages/spec.md,
+# "Acceptance Checks", the table of configs); tests/unit/test_exp_k4_example_data.py tests
+# their content.
+CONFIG_NAMES_OF_SPEC_4 = ("harness-k4", "harness-k4-two-changes", "harness-budget-k4")
 EXPECTED_FILES = sorted(
     [
         "stand-in/embedding.json",
         "stand-in/generation.json",
-        *(f"configs/{name}.json" for name in CONFIG_NAMES),
+        *(f"configs/{name}.json" for name in (*CONFIG_NAMES, *CONFIG_NAMES_OF_SPEC_4)),
         *(
             f"harness-one-more-article/{name}"
             for name in ("hx.jsonl", "hxa.jsonl", "hxb.jsonl", "hxc.jsonl", "manifest.json")
@@ -144,7 +148,7 @@ def test_the_example_data_of_spec_3_is_these_files_and_no_other():
         if file.is_file()
     )
     assert found == EXPECTED_FILES
-    assert len(found) == 2 + 5 + 5 + 3 * 7
+    assert len(found) == 2 + 5 + 3 + 5 + 3 * 7
 
 
 @pytest.mark.parametrize("name", EXPECTED_FILES)
@@ -588,7 +592,7 @@ PRICE_FIELDS = ["model", "usd_per_million_input_tokens", "usd_per_million_output
 def test_the_configs_directory_holds_the_five_configs():
     """tasks.md, T008: the five configs, one file `<name>.json` each."""
     names = sorted(entry.name for entry in CONFIGS.iterdir())
-    assert names == sorted(f"{name}.json" for name in CONFIG_NAMES)
+    assert names == sorted(f"{name}.json" for name in (*CONFIG_NAMES, *CONFIG_NAMES_OF_SPEC_4))
 
 
 @pytest.mark.parametrize("name", CONFIG_NAMES)
