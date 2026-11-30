@@ -21,7 +21,7 @@ The rule of spec 3's data-model.md for this field changes; every other field of 
 
 | Field | Type | Rule | `baseline-001` | `exp-rerank-n50` |
 |---|---|---|---|---|
-| `reranking.enabled` | `false` or string | `false`: no reranker. A string: the name of a recipe, lower-case letters, digits and single hyphens. Which names are known is decided at step 4b, not by the form | `false` | `"ce-minilm-l6-n50"` |
+| `reranking.enabled` | `false` or string | `false`: no reranker. A string: the name of a recipe, lower-case letters, digits and single hyphens, and neither `false` nor `true`, so that a boolean written as text is not sound, as spec 3's rule has it. Which names are known is decided at step 4b, not by the form | `false` | `"ce-minilm-l6-n50"` |
 
 The meaning of two fields is read as FR-005 says, with the same values: `retrieval.top_k` is the number of passages passed to generation, and the number of candidates when there is no recipe; `context.passages` `all-retrieved` is every passage that retrieval hands on: the retrieved list without a recipe, the first k of the reranked order with one.
 
@@ -75,7 +75,7 @@ Rules:
 }
 ```
 
-The texts are those of `hxa-001` and `hxa-002` in `tests/data/harness/`. A stand-in recipe has no files and no runtime: it scores a pair from the table, by the question's text and the candidate's article id; a pair that the table does not name gets 6 minus the candidate's position in the retrieved list, counted from 0. It makes no model call and costs nothing. Its recipe record in `run.json` is the object of its row, with `"stand_in": true`.
+The texts are those of `hxa-001` and `hxa-002` in `tests/data/harness/`. A stand-in recipe has no files and no runtime: it scores a pair from the table, by the question's text and the candidate's article id; a pair that the table does not name, or that comes without an article id (as in `rerank check`, which scores texts), gets 6 minus the position of the pair, counted from 0: in a run its position in the retrieved list, in `rerank check` its place among the passages it scores. It makes no model call and costs nothing. Its recipe record in `run.json` is the object of its row, with `"stand_in": true`.
 
 ## The steps before a run
 
@@ -83,8 +83,8 @@ Two steps are added to spec 3's "The steps before a run" (and to step 10a of spe
 
 | Step | Holds when | Verdict otherwise | Reason line |
 |---|---|---|---|
-| 4b, after 4 | `reranking.enabled` names a known recipe (with `--stand-in`: a recipe of the stand-in file; without: a file of `evals/rerankers/`), the recipe record follows its rules, and `retrieval.top_k` is not above its `candidates` | Refused | `the config <FILE> has a reranking.enabled that names no reranking recipe: <name>`; `the reranking recipe <name> is not sound: <what>`; `the config <FILE> has a reranking.enabled whose recipe <name> has <N> candidates, fewer than k = <k>` |
-| 10b, after 10a | For a recipe that is not a stand-in: the runtime is installed; every file of the recipe is in the models directory and matches its `bytes` and `sha256`; the runtime opens the model with the settings of the recipe | Not carried out | `the runtime of the reranker is not installed: uv sync --extra rerank`; `the file <path> of the reranking recipe <name> is missing in <models directory>`; `the file <path> of the reranking recipe <name> does not match its recorded digest`; `the reranker <name> could not be opened (<type of the error>)` |
+| 4b, after 4 | `reranking.enabled` names a known recipe (with `--stand-in`: a recipe of the stand-in file; without: a file of `evals/rerankers/` under the current directory, as `evals/runs/` is), the recipe record follows its rules, and `retrieval.top_k` is not above its `candidates` | Refused | `the config <FILE> has a reranking.enabled that names no reranking recipe: <name>`; `the reranking recipe <name> is not sound: <what>`; `the config <FILE> has a reranking.enabled whose recipe <name> has <N> candidates, fewer than k = <k>` |
+| 10b, after 10a | For a recipe that is not a stand-in: the runtime is installed; every file of the recipe is in the models directory and matches its `bytes` and `sha256`; the runtime opens the model with the settings of the recipe | Not carried out | `the runtime of the reranker is not installed: uv sync --extra rerank`; `the file <path> of the reranking recipe <name> is missing in <models directory>`, where the models directory is the one given with `--models-dir`, or `data/models`, as typed; `the file <path> of the reranking recipe <name> does not match its recorded digest`; `the reranker <name> could not be opened (<type of the error>)` |
 
 When step 10b holds, the command prints `reranking: <name>, <N> candidates, first <k> to generation` after `index:` and its other lines (contracts/cli.md).
 
@@ -95,7 +95,7 @@ Spec 3's table "How a question ends", with one step between "Search the index" a
 | Step | Way out | Status | What the entry holds |
 |---|---|---|---|
 | Search the index | As in spec 3; it asks for `candidates` passages instead of `top_k` | | |
-| Rerank the candidates | The time limit passes before the last pair is scored | `timeout` | The retrieved list and `retrieved` without scores; no generation list, no context, no `reranked` |
+| Rerank the candidates | The time limit passes before the last pair is scored; the reason is `the time limit of <T> seconds passed during the reranking of the candidates` | `timeout` | The retrieved list and `retrieved` without scores; no generation list, no context, no `reranked` |
 | | The runtime fails for a pair | `error` | The same, and a reason |
 | | Every pair is scored | Go on | The scores, the reranked order; the first `top_k` are the passages of the request |
 | Compose the context, send the request | As in spec 3, with the first `top_k` of the reranked order | | `reranked` is set when the generation list comes into being |

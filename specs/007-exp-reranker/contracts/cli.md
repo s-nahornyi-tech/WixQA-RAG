@@ -14,7 +14,7 @@ python -m wixqa_rag run make --config FILE --set V --name NAME [--baseline ID] [
 |---|---|
 | `--models-dir DIR` | Where the files of a recipe are, one directory per recipe: `DIR/<recipe>/<path>`. Default `data/models`. Not read for a stand-in recipe or a config without a recipe |
 
-Steps 4b and 10b of [../data-model.md](../data-model.md) are added. When the config names a recipe, the line `reranking:` is printed when step 10b holds, after `audit outcome:` and, for an experiment run, after `changed parameter:`, before the bounds.
+Steps 4b and 10b of [../data-model.md](../data-model.md) are added. When the config names a recipe, the line `reranking:` is printed when step 10b holds, after `audit outcome:` and, for an experiment run, after `changed parameter:`, before the bounds. This is how the spec's "follows the line `index:`" is read: it comes after that line, not right after it. The recipes are read from `evals/rerankers/` under the current directory, as the registry `evals/runs/` is.
 
 Output of the experiment run of AC-001, the lines up to the bounds (the identifiers are illustrations):
 
@@ -75,6 +75,8 @@ python -m wixqa_rag rerank check --config FILE --set V [--models-dir DIR] [--sta
 ```
 
 The free check of FR-019 (research.md, section 8). In order: the config is sound with steps 4 and 4b; the reranker is ready by step 10b; the dataset and the question set pass their checks; `DATABASE_URL` is set and the index can be read. Then the longest question of the set and the N passages of the index with the most bytes are read, and the N pairs are scored one by one, twice. No provider is called; `OPENAI_API_KEY` is not read.
+
+The line `model files: matched` is printed for a recipe with files only; a stand-in recipe has none, and the line is absent. A config whose `reranking.enabled` is `false` is refused at step 4b with `reason: the config <FILE> names no reranking recipe: reranking.enabled is false` and `rerank check: refused`, exit code 2.
 
 ```text
 config: exp-rerank-n50

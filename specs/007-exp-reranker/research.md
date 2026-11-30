@@ -156,7 +156,7 @@ This section is an estimate, not a measurement.
 
 | Point | Confirmed by |
 |---|---|
-| The SHA-256 of `onnx/model.onnx` and `tokenizer.json` at the revision | The job of `rerank:digests` (T005), recorded by T006 |
+| The SHA-256 of `onnx/model.onnx` and `tokenizer.json` at the revision | Done in T005: workflow run 46366349832 on commit `282f6ec` printed the revision `233902d25c440f23af6f7d6e94d2946bac0bee0a`, `onnx/model.onnx` 91,011,230 bytes, SHA-256 `5d3e70fd0c9ff14b9b5169a51e957b7a9c74897afd0a35ce4bd318150c1d4d4a`, `tokenizer.json` 711,396 bytes, SHA-256 `d241a60d5e8f04cc1b2b3e9ef7a4921b27bf526d9f6050ab90f9267a1f9e5c66`, and agreement with the Hugging Face API for both; T006 writes them into the recipe file |
 | The names of the inputs and the output of `onnx/model.onnx` (expected `input_ids`, `attention_mask`, `token_type_ids`; `logits`) | The runtime unit tests in the job of `rerank:check` (T043) |
 | The time of 50 pairs on the runner, and whether two rounds give equal scores | AC-007 (T043) |
 | Whether `onnxruntime` gives the same scores on two runners with different processors | Not measured by this feature |
