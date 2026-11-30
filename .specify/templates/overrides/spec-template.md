@@ -8,6 +8,14 @@
 
 **Input**: User description: "$ARGUMENTS"
 
+<!--
+  An experiment feature (rows 5a and 5b of "Spec order" in PROJECT.md) has, next to this spec,
+  an experiment document: `experiment.md` in the same directory, written from the template
+  that `.specify/scripts/bash/resolve-template.sh experiment-template` gives (PROJECT.md,
+  "Process", addition 4). Write its sections 1 to 6 together with this spec; the owner approves
+  both together. Every other feature has no experiment document.
+-->
+
 ## User Scenarios & Testing *(mandatory)*
 
 <!--

@@ -97,15 +97,26 @@ is used on.
 
 ### VI. One Change, One Run
 
-The config of a run MUST be stored next to its results. An experiment run MUST differ from the
+The config of a run MUST be stored next to its results. An experiment run MUST differ from its
 baseline run in exactly one config parameter, and its record names that parameter with the old
 and the new value. The baseline run of an experiment MUST be a complete run (Principle VII).
 
-TODO(REFERENCE_AFTER_ADOPTION): whether experiments that follow an adopted change start from the
-baseline or from the configuration that includes the adopted change is not decided; the owner
-decides before the first experiment's decision is recorded.
+The baseline run of every experiment is the run that `PROJECT.md` names as the baseline. A change
+that an experiment adopts does not become the starting point of later experiments (owner's
+decision of 2026-11-30).
 
-Rationale: when two parameters change together, the effect of each cannot be separated.
+A *combination run* is a run whose config differs from the baseline run in two or more
+parameters, each of which has been measured alone by a complete experiment run against the same
+baseline run on the same question set. Its record names the baseline run and, for each parameter,
+the old value, the new value and the experiment run that measured it. A combination run is
+compared pairwise with the baseline run. It justifies a decision about the changes taken together
+and no decision about any one of them; each of those rests on its own experiment run. A run that
+differs in two or more parameters, not all of them measured alone, is neither an experiment run
+nor a combination run, and no decision cites it.
+
+Rationale: when two parameters change together, the effect of each cannot be separated. A
+combination run does not try to separate them: each was separated in its own experiment, and the
+combination shows whether the changes still help when used together.
 
 ### VII. Failures Are Separate Categories
 
@@ -287,7 +298,9 @@ files in JSON or JSON Lines. A run record MUST contain:
   its version and whether it is the golden set or a held-out set, the index used, each model's
   identifier, the prompts, the retrieval and reranking settings, the context size, the limits,
   the seeds, the concurrency setting, and the price list used for cost. An experiment run also
-  names the baseline run and the one parameter that differs.
+  names the baseline run and the one parameter that differs; a combination run names the
+  baseline run and, for each parameter that differs, its two values and the experiment run that
+  measured it.
 - **Results, one entry per question of the run's question set:** the question identifier; the
   status; the retrieved list and the generation list as ordered article ids; the context passed
   to the generator in a form from which its exact text can be restored; the answer and its hash
@@ -325,7 +338,8 @@ each experiment is its own feature. No experiment starts before the baseline run
 3. The coding agent writes the implementation until the acceptance tests pass. The coding agent
    MUST NOT change an acceptance test; a test that is wrong goes back to the testing agent.
 4. For a spec that changes what the pipeline retrieves or answers, an evaluation run is recorded
-   in the run registry and compared pairwise with the previous run.
+   in the run registry and compared pairwise with the previous run; an experiment run and a
+   combination run are compared with the baseline run (Principle VI).
 5. The code review agent checks the diff against the spec and this constitution. A gap in the
    spec is closed by amending the spec with the owner's approval, never by departing from it.
 
@@ -385,4 +399,4 @@ been measured yet. A public text claims only what the repository contains at tha
   review agent checks every pull request against the principles. A violation blocks the merge
   until the change is corrected or the constitution is amended.
 
-**Version**: 1.3.0 | **Ratified**: 2026-11-23 | **Last Amended**: 2026-11-29
+**Version**: 1.4.0 | **Ratified**: 2026-11-23 | **Last Amended**: 2026-11-30

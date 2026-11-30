@@ -48,25 +48,28 @@ Measurement first, pipeline second: without the evaluation harness, no decision 
 
 Row 0 is the Spec Kit constitution. Each later row is one Spec Kit feature, and each experiment is its own feature.
 
+The rows are listed in the order of work. A row keeps its number, because other documents cite it: the constitution calls the judge "spec 4". A spec directory is numbered in the order in which the specs are written, so the directory of the first experiment is `specs/004-exp-more-passages`. By the owner's decision of 2026-11-30 the retrieval experiments (row 5a) come before the judge (row 4); see "Decided".
+
 | # | Spec | What it fixes | Acceptance |
 |---|---|---|---|
 | 0 | Constitution | Non-goals, stack, exact metric definitions, run file format, task-tracking convention | Owner approval |
 | 1 | Corpus and audit | Corpus loading, index, audit per invariant 1 | Test: zero mismatches |
 | 2 | Evaluation harness | Golden set, retrieval metrics, run registry | Tests on a small example with a known answer |
 | 3 | End-to-end skeleton | Dense retrieval → generation → answer with sources; the first full run becomes baseline | Test: the run completes and the run file is valid |
+| 5a | Retrieval experiments | Four experiments, one spec each, each one change against the baseline, then one run that combines the four; see "Decided" | The decision rule of each experiment document, relative to the baseline |
 | 4 | Judge and calibration | Rubric for step-by-step answers, human label format, judge, TPR and TNR | Tests; the owner sets the calibration threshold after the first labelling |
-| 5 | Experiments | One spec per experiment | Threshold relative to baseline |
+| 5b | Further experiments | One spec per experiment; an experiment that needs answer quality, such as the generation model, needs row 4 | The decision rule of each experiment document, relative to the baseline |
 | 6 | Application | API and UI: answer, sources, cost, latency | Tests |
 
-Experiment candidates; the owner picks the order after baseline, cheapest first:
+Experiment candidates. On 2026-11-30 the owner chose four of them for row 5a, marked below; the others wait for row 5b:
 
 - generation model;
 - context size;
-- hybrid retrieval, dense + keyword search; the keyword side (built-in Postgres full-text ranking or a BM25 extension) is chosen in that experiment's spec;
+- hybrid retrieval, dense + keyword search; the keyword side (built-in Postgres full-text ranking or a BM25 extension) is chosen in that experiment's spec; chosen for row 5a, with the built-in full-text ranking (experiment 3);
 - embedding model; a change means re-indexing the whole corpus;
-- reranker;
-- article title at the start of each chunk;
-- multi-article questions: larger k, query decomposition with a call limit;
+- reranker; chosen for row 5a (experiment 4);
+- article title at the start of each chunk; chosen for row 5a (experiment 2);
+- multi-article questions: larger k, query decomposition with a call limit; larger k chosen for row 5a (experiment 1);
 - filter or boost by `article_type`.
 
 ## Process: GitHub Spec Kit with our additions
@@ -80,7 +83,7 @@ Our seven additions, adopted by the owner on 2026-11-19:
 | 1 | Measurement rules | The nine measurement invariants bind every feature | Constitution principles |
 | 2 | Order of work | Measurement first, then the pipeline, then improvements; see "Spec order" | Constitution; one Spec Kit feature per row of the spec order |
 | 3 | Machine-run acceptance checks | Next to the Given/When/Then scenarios, every spec lists checks of the form "command → observable result"; each check is red before implementation | Spec template, in a section of its own |
-| 4 | Experiment document | A separate form for experiments: hypothesis, one changed parameter, decision rule relative to baseline | A project experiment template |
+| 4 | Experiment document | A separate form for experiments: hypothesis, one changed parameter, decision rule relative to baseline | A project experiment template, `.specify/templates/overrides/experiment-template.md` |
 | 5 | Separate agents | The implement step is split: the testing agent writes the tests first, the coding agent implements, the code review agent checks the diff against the spec, the DevOps agent owns CI/CD | Constitution; tasks ordered tests-first |
 | 6 | Owner's hand labelling as a gate | The owner labels a sample of answers on every labelled run; the judge's numbers count only after calibration against those labels (invariants 4–5) | Constitution; a gate before a run's judge scores are reported |
 | 7 | Run registry as evidence | Every decision cites the run that justified it; numeric targets appear only after baseline (invariant 6) | Constitution; an "Evidence" section in the spec template |
@@ -88,7 +91,7 @@ Our seven additions, adopted by the owner on 2026-11-19:
 Notes for whoever wires these in:
 
 - Spec Kit keeps a spec technology-agnostic. The checks of addition 3 name commands, so they sit in their own section, apart from the user scenarios and success criteria.
-- Spec Kit offers presets, project-local template overrides, and extensions for changes like these. Additions 3, 5 and 7 are carried by project-local overrides in `.specify/templates/overrides/`: `spec-template.md` adds the "Acceptance Checks" and "Evidence" sections, and `tasks-template.md` makes tests required and first. Spec Kit reads an override in place of its own template, which stays unchanged. The constitution (version 1.3.0) states the rules of additions 1, 2, 5, 6 and 7. The experiment template of addition 4 is not implemented yet; its mechanism is chosen when it is implemented.
+- Spec Kit offers presets, project-local template overrides, and extensions for changes like these. Additions 3, 5 and 7 are carried by project-local overrides in `.specify/templates/overrides/`: `spec-template.md` adds the "Acceptance Checks" and "Evidence" sections, and `tasks-template.md` makes tests required and first. Spec Kit reads an override in place of its own template, which stays unchanged. The constitution (version 1.4.0) states the rules of additions 1, 2, 5, 6 and 7. Addition 4 is carried by a project-local template of its own, `.specify/templates/overrides/experiment-template.md`, which has no counterpart among Spec Kit's stock templates: an experiment feature has its spec, written from `spec-template.md`, and next to it an experiment document, `specs/<NNN-short-name>/experiment.md`, written from the experiment template. The spec template says when the second document is written. The template can be read with Spec Kit's own resolver, `.specify/scripts/bash/resolve-template.sh experiment-template`.
 
 ## Roles and cycle
 
@@ -104,7 +107,7 @@ Cycle for one spec:
 1. The owner approves the spec.
 2. The testing agent writes the acceptance tests; they are red.
 3. The coding agent writes the implementation until the tests are green.
-4. The evaluation run is recorded in the run registry and compared pairwise with the previous one.
+4. The evaluation run is recorded in the run registry and compared pairwise with the previous one; an experiment run and a combination run are compared with the baseline run.
 5. The code review agent checks the diff against the spec. If the implementation exposed a gap, the spec is amended.
 
 ## Decisions
@@ -114,8 +117,8 @@ Cycle for one spec:
 - Dataset: WixQA.
 - Approach: spec-driven development with GitHub Spec Kit, plus the seven additions listed under "Process".
 - Spec Kit version 1.4.2, initialised for Claude Code with shell scripts; its files live in `.specify/` and `.claude/skills/`.
-- Templates: the spec and tasks templates in `.specify/templates/overrides/` are this project's versions, made from the Spec Kit 1.4.2 templates. After a Spec Kit upgrade they are compared with the new stock templates.
-- Constitution: version 1.3.0, in `.specify/memory/constitution.md`. Version 1.0.0 was approved by the owner on 2026-11-23; the amendment of 2026-11-25 records the Python tooling; the amendment of 2026-11-27 adds the rules for held-out sets; the amendment of 2026-11-29 adds the status `not_asked` and the incomplete run, and records the generation model of the baseline and the budget of a run.
+- Templates: the spec and tasks templates in `.specify/templates/overrides/` are this project's versions, made from the Spec Kit 1.4.2 templates. After a Spec Kit upgrade they are compared with the new stock templates. The experiment template in the same folder is the project's own and has no stock counterpart.
+- Constitution: version 1.4.0, in `.specify/memory/constitution.md`. Version 1.0.0 was approved by the owner on 2026-11-23; the amendment of 2026-11-25 records the Python tooling; the amendment of 2026-11-27 adds the rules for held-out sets; the amendment of 2026-11-29 adds the status `not_asked` and the incomplete run, and records the generation model of the baseline and the budget of a run; the amendment of 2026-11-30 records that every experiment starts from the baseline run and defines the combination run.
 - Implementation language: Python.
 - Language of specs, README, and UI: English.
 - Source code: GitHub. Task tracking: a GitHub Project, one issue per spec; a spec's tasks stay in its `tasks.md`.
@@ -126,6 +129,9 @@ Cycle for one spec:
 - Budget for one full evaluation run (owner's decision of 2026-11-29): at most 1 US dollar. A run that would spend more stops. The limit is raised only by a new decision of the owner, for example for an experiment with a more expensive model.
 - Baseline run: `20261129T223523Z-baseline`, accepted by the owner on 2026-11-30.
 - Cost of the baseline run (as its record states): 0.03684222 US dollar spent for the 200 questions of `golden-001`, of a budget of 1.00; 0.00018421 per question, for the embedding of the question and the answer of `gpt-6-luna`. The index `wixqa-001` was built once before, for 0.0589.
+- Order of work after the baseline (owner's decision of 2026-11-30): the retrieval experiments (row 5a of "Spec order") come before the judge and its calibration (row 4). The reason: a retrieval metric is computed on article ids against the gold articles of each question (invariant 2) and needs no judge, while answer quality needs the judge. The comparison of generation models waits for the judge.
+- Reference of the experiments (owner's decision of 2026-11-30; it answers open decision 6): each of the four retrieval experiments starts from the baseline. Its config differs from that of the baseline run in its one parameter, and its run is compared with the baseline run. A change that is adopted does not become the starting point of the next experiment. A fifth run combines the four changes and is compared with the baseline run as well. The constitution records this decision in Principle VI since version 1.4.0, approved by the owner on 2026-11-30, and defines the fifth run there as a combination run.
+- Plan of the retrieval experiments (owner's decision of 2026-11-30): five runs, each on `golden-001` with the budget of one run, each measured against the baseline run, and each with its own spec, branch and pull request: (1) more passages, k above 5 (`specs/004-exp-more-passages`); (2) the article title at the start of each passage, with a new index that is embedded again; (3) hybrid retrieval, dense search together with PostgreSQL's built-in full-text ranking, the two lists fused by Reciprocal Rank Fusion; (4) a reranker over a wider set of candidates; (5) one run that combines the four. The owner gave the go-ahead for the paid runs and the paid tests of this plan on 2026-11-30.
 - Vector store: PostgreSQL with the pgvector extension.
 - Python tooling: Python 3.14; uv manages the environment and the dependencies, and `uv.lock` is the lock file; tests run with pytest; CI runs on GitHub Actions.
 - Where the commands run (owner's decision of 2026-11-24): every command that needs the dataset host or the embedding provider runs on GitHub Actions, started by hand, with the provider key stored as a repository secret.
@@ -141,7 +147,6 @@ The owner decides. Answers move to "Decided".
 | 1 | Hand labelling: how many questions of the golden set are hand-labelled | 4 |
 | 4 | Judge model | 4 |
 | 5 | Application scope: API only, or also UI and deployment | 6 |
-| 6 | After an experiment's change is adopted: later experiments start from the baseline, or from the configuration that includes the change | 5 |
 
 ## Glossary
 

@@ -1,0 +1,212 @@
+{
+  "run_id": "20261130T003933Z-baseline-repeat",
+  "question_set": {
+    "version": "golden-001",
+    "role": "golden",
+    "fingerprint": "c5c7e3997778cd85cfb824c4605e771354a9c929ec061e5c06a3b62ebb71a2fa"
+  },
+  "questions": 200,
+  "audit": {
+    "index": "wixqa-001",
+    "dataset": {
+      "name": "Wix/WixQA",
+      "revision": "d662dc42479c14e202eccd832f8c4b66a035c4cc"
+    },
+    "question_set": {
+      "description": "question set golden-001 (golden)",
+      "parts": [
+        "wixqa_expertwritten",
+        "wixqa_simulated"
+      ],
+      "questions": 200,
+      "version": "golden-001",
+      "role": "golden",
+      "fingerprint": "c5c7e3997778cd85cfb824c4605e771354a9c929ec061e5c06a3b62ebb71a2fa"
+    },
+    "articles_in_corpus": 6221,
+    "articles_in_index": 6221,
+    "missing_from_index": [],
+    "not_in_corpus": [],
+    "unknown_references": [],
+    "questions_without_article_ids": 0,
+    "outcome": "passed",
+    "audited_at": "2026-11-30T00:39:34Z"
+  },
+  "breakdowns": {
+    "all": {
+      "questions": 200,
+      "status": {
+        "answered": 169,
+        "no_answer": 31,
+        "error": 0,
+        "timeout": 0,
+        "call_limit": 0
+      },
+      "generation_list": {
+        "questions": 200,
+        "mean_share_found": 0.6316666666666667,
+        "all_found": 118,
+        "share_all_found": 0.59
+      },
+      "retrieved_list": {
+        "questions": 200,
+        "mean_share_found": 0.6316666666666667,
+        "all_found": 118,
+        "share_all_found": 0.59
+      },
+      "cost_usd": {
+        "total": 0.03710172,
+        "per_question": 0.0001855086
+      },
+      "latency_seconds": {
+        "median": 1.6803304240000045,
+        "p95": 2.4686390070000073
+      }
+    },
+    "single_article": {
+      "questions": 159,
+      "status": {
+        "answered": 138,
+        "no_answer": 21,
+        "error": 0,
+        "timeout": 0,
+        "call_limit": 0
+      },
+      "generation_list": {
+        "questions": 159,
+        "mean_share_found": 0.660377358490566,
+        "all_found": 105,
+        "share_all_found": 0.660377358490566
+      },
+      "retrieved_list": {
+        "questions": 159,
+        "mean_share_found": 0.660377358490566,
+        "all_found": 105,
+        "share_all_found": 0.660377358490566
+      },
+      "cost_usd": {
+        "total": 0.02906772,
+        "per_question": 0.00018281584905660377
+      },
+      "latency_seconds": {
+        "median": 1.6663092180000092,
+        "p95": 2.5085716450000177
+      }
+    },
+    "multi_article": {
+      "questions": 41,
+      "status": {
+        "answered": 31,
+        "no_answer": 10,
+        "error": 0,
+        "timeout": 0,
+        "call_limit": 0
+      },
+      "generation_list": {
+        "questions": 41,
+        "mean_share_found": 0.5203252032520326,
+        "all_found": 13,
+        "share_all_found": 0.3170731707317073
+      },
+      "retrieved_list": {
+        "questions": 41,
+        "mean_share_found": 0.5203252032520326,
+        "all_found": 13,
+        "share_all_found": 0.3170731707317073
+      },
+      "cost_usd": {
+        "total": 0.008034,
+        "per_question": 0.00019595121951219513
+      },
+      "latency_seconds": {
+        "median": 1.7238054079999756,
+        "p95": 2.405253997999978
+      }
+    }
+  },
+  "retrieval_misses": [
+    "wixqa_expertwritten-004",
+    "wixqa_expertwritten-006",
+    "wixqa_expertwritten-012",
+    "wixqa_expertwritten-016",
+    "wixqa_expertwritten-028",
+    "wixqa_expertwritten-037",
+    "wixqa_expertwritten-038",
+    "wixqa_expertwritten-044",
+    "wixqa_expertwritten-050",
+    "wixqa_expertwritten-051",
+    "wixqa_expertwritten-067",
+    "wixqa_expertwritten-070",
+    "wixqa_expertwritten-072",
+    "wixqa_expertwritten-077",
+    "wixqa_expertwritten-079",
+    "wixqa_expertwritten-089",
+    "wixqa_expertwritten-098",
+    "wixqa_expertwritten-102",
+    "wixqa_expertwritten-103",
+    "wixqa_expertwritten-104",
+    "wixqa_expertwritten-112",
+    "wixqa_expertwritten-114",
+    "wixqa_expertwritten-117",
+    "wixqa_expertwritten-125",
+    "wixqa_expertwritten-127",
+    "wixqa_expertwritten-128",
+    "wixqa_expertwritten-131",
+    "wixqa_expertwritten-132",
+    "wixqa_expertwritten-135",
+    "wixqa_expertwritten-163",
+    "wixqa_expertwritten-169",
+    "wixqa_expertwritten-176",
+    "wixqa_expertwritten-177",
+    "wixqa_expertwritten-183",
+    "wixqa_expertwritten-186",
+    "wixqa_expertwritten-187",
+    "wixqa_expertwritten-198",
+    "wixqa_expertwritten-200",
+    "wixqa_simulated-001",
+    "wixqa_simulated-003",
+    "wixqa_simulated-014",
+    "wixqa_simulated-019",
+    "wixqa_simulated-022",
+    "wixqa_simulated-028",
+    "wixqa_simulated-037",
+    "wixqa_simulated-041",
+    "wixqa_simulated-045",
+    "wixqa_simulated-058",
+    "wixqa_simulated-062",
+    "wixqa_simulated-066",
+    "wixqa_simulated-068",
+    "wixqa_simulated-070",
+    "wixqa_simulated-074",
+    "wixqa_simulated-075",
+    "wixqa_simulated-078",
+    "wixqa_simulated-086",
+    "wixqa_simulated-089",
+    "wixqa_simulated-093",
+    "wixqa_simulated-095",
+    "wixqa_simulated-105",
+    "wixqa_simulated-107",
+    "wixqa_simulated-110",
+    "wixqa_simulated-112",
+    "wixqa_simulated-113",
+    "wixqa_simulated-115",
+    "wixqa_simulated-117",
+    "wixqa_simulated-128",
+    "wixqa_simulated-136",
+    "wixqa_simulated-141",
+    "wixqa_simulated-144",
+    "wixqa_simulated-145",
+    "wixqa_simulated-152",
+    "wixqa_simulated-154",
+    "wixqa_simulated-156",
+    "wixqa_simulated-163",
+    "wixqa_simulated-171",
+    "wixqa_simulated-174",
+    "wixqa_simulated-176",
+    "wixqa_simulated-180",
+    "wixqa_simulated-184",
+    "wixqa_simulated-195",
+    "wixqa_simulated-197"
+  ],
+  "questions_without_gold_articles": 0
+}
