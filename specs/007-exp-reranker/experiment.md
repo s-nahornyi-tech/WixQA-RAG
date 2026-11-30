@@ -4,7 +4,7 @@
 
 **Created**: 2026-11-30
 
-**Status**: Planned
+**Status**: Run recorded
 
 Experiment 4 of the owner's plan of 2026-11-30 (`PROJECT.md`, "Decided"; row 5a of "Spec order"). Sections 1 to 6 are approved with the spec, before the run, and are not changed after it except by an amendment that the owner approves. Sections 7 and 8 are written after the run.
 
@@ -157,18 +157,82 @@ The decision is the owner's. The rule gives a verdict; the owner records the dec
 | Run | Identifier | Config | Status |
 |---|---|---|---|
 | Baseline | `20261129T223523Z-baseline` | `baseline-001` | Recorded; accepted by the owner on 2026-11-30 |
-| Experiment | not made yet | `exp-rerank-n50` | Not made |
+| Experiment | `20261130T080441Z-exp-rerank-n50` | `exp-rerank-n50` | Recorded, complete (200 of 200 questions asked), passes its check as an experiment run on `20261129T223523Z-baseline` (`reranking.enabled`, `false` -> `"ce-minilm-l6-n50"`); GitHub Actions workflow run 46378554147 on commit fc7236c, recorded in commit d2336d7; spent 0.04083912 of its budget of 1.00 |
 
-- Experiment run: not made yet
+- Experiment run: `20261130T080441Z-exp-rerank-n50`
 - Compared with: `20261129T223523Z-baseline`
 
-Every attempt, also one that failed or stopped at its budget, is listed here with its identifier and its outcome. The check of FR-019 is not a run; its outcome, the two times and whether the scores were equal, is listed here once it is made, with the workflow run that made it.
+Every attempt, also one that failed or stopped at its budget, is listed here with its identifier and its outcome. The run was made in one attempt; no attempt failed or stopped at its budget. The job log of the run printed `reranking: ce-minilm-l6-n50, 50 candidates, first 5 to generation`, `changed parameter: reranking.enabled, false -> "ce-minilm-l6-n50"`, `bound of a question: 0.00527526`, `audit outcome: passed`, `spent_usd: 0.04083912`, `record check: passed` and `run make: done`.
+
+**The timing check of FR-019** (not a run; no provider called, nothing spent). Each was started by the label `rerank:check` and scored the 50 longest passages of `wixqa-001` against the longest question of `golden-001` twice on the runner, after `rerank fetch` had printed `model files: matched`:
+
+| Workflow run | Commit | Pairs | Longest question | Passages | Round 1 | Round 2 | Scores equal | Tests marked `reranker` |
+|---|---|---|---|---|---|---|---|---|
+| 46372635520 | 7141bb6 | 50 | 257 bytes | 2018 to 2145 bytes | 2.342 seconds | 2.455 seconds | yes | 5 passed, 0 failed |
+| 46376762288 | fc7236c, the commit of the run, after the change to the download | 50 | 257 bytes | 2018 to 2145 bytes | 2.144 seconds | 2.043 seconds | yes | 5 passed, 0 failed |
+
+Both ended with `rerank check: done`. No round took more than 30 seconds, half the time limit, so no line `above half the time limit: yes` was printed. The labels `acceptance:example` (workflow run 46376934414) and `acceptance:full` (workflow run 46377677710) were green on fc7236c as well.
 
 ## 7. Result
 
-Not measured yet: the run has not been made.
+Every number below is copied from the output of these commands, typed on the branch with the record (head d2336d7): `python -m wixqa_rag run check` (`runs: 4`, `failed runs: 0`, `runs on held-out sets: 0`, `run check: passed`), `run check --run 20261130T080441Z-exp-rerank-n50` (`question set: golden-001 (golden)`, `questions: 200`, `baseline: 20261129T223523Z-baseline`, `run check: passed`), `run compare --first 20261129T223523Z-baseline --second 20261130T080441Z-exp-rerank-n50`, and `run report --run <id>` and `run report --run <id> --per-question` for both runs. Numbers are written as `run report` prints them.
 
-When it is, this section holds the tables of the comparison and of both runs side by side, with the numbers of both lists, and the verdict of the rule of section 5.
+`run compare` compares the generation lists only. What it does not print was counted from the two records, exactly, by reading `results.jsonl` of both runs and the gold articles of each question in `evals/golden/golden-001.json`: a question has `all_found` = 1 on a list when every gold article of the question is among the article ids of that list. For each of the 200 questions of both runs, the status, the count of gold articles, the count found and `all_found` on both lists counted this way are equal to those that `--per-question` printed, and the gained and lost on the generation list are the identifiers that `run compare` printed. Counted this way: gained and lost among the single-article and the multi-article questions, the comparison on the retrieved lists, the questions whose status differs, the answers cut off, the retrieved positions of the passages sent to generation, and the tokens.
+
+The section holds, in this order: 1. the measured difference between two runs of one config; 2. the result of the reranker.
+
+### 7.1 The measured difference between two runs of one config
+
+From spec 004, section 7.1: the repeat run `20261130T003933Z-baseline-repeat` is the config `baseline-001`, unchanged, on `golden-001`. `run compare --first 20261129T223523Z-baseline --second 20261130T003933Z-baseline-repeat`, typed again on this branch, prints `compared: 200`, `left out: 0`, `gained: 0`, `lost: 0` and `run compare: done`. Spec 004 records that the generation list, the retrieved list and the context of each question are equal in both runs, that 20 of the 200 questions changed status (9 from `answered` to `no_answer`, 11 the other way), that the cost of answering was 0.00025950 US dollar higher and the median latency 0.235 seconds higher. The rule of section 5 is not changed by it.
+
+### 7.2 The result of the reranker
+
+**Comparison on the generation list**, the outcome the rule rests on (`python -m wixqa_rag run compare --first 20261129T223523Z-baseline --second 20261130T080441Z-exp-rerank-n50`):
+
+| | All questions | Single-article | Multi-article |
+|---|---|---|---|
+| Compared | 200 | 159 | 41 |
+| Left out | 0 | 0 | 0 |
+| Gained | 18: `wixqa_expertwritten-028`, `wixqa_expertwritten-037`, `wixqa_expertwritten-038`, `wixqa_expertwritten-077`, `wixqa_expertwritten-117`, `wixqa_expertwritten-135`, `wixqa_expertwritten-163`, `wixqa_expertwritten-176`, `wixqa_simulated-028`, `wixqa_simulated-045`, `wixqa_simulated-086`, `wixqa_simulated-093`, `wixqa_simulated-095`, `wixqa_simulated-141`, `wixqa_simulated-154`, `wixqa_simulated-171`, `wixqa_simulated-174`, `wixqa_simulated-184` | 15 | 3: `wixqa_expertwritten-028`, `wixqa_simulated-045`, `wixqa_simulated-154` |
+| Lost | 26: `wixqa_expertwritten-013`, `wixqa_expertwritten-026`, `wixqa_expertwritten-030`, `wixqa_expertwritten-034`, `wixqa_expertwritten-040`, `wixqa_expertwritten-059`, `wixqa_expertwritten-078`, `wixqa_expertwritten-080`, `wixqa_expertwritten-090`, `wixqa_expertwritten-116`, `wixqa_expertwritten-136`, `wixqa_expertwritten-143`, `wixqa_expertwritten-147`, `wixqa_expertwritten-191`, `wixqa_expertwritten-193`, `wixqa_simulated-021`, `wixqa_simulated-033`, `wixqa_simulated-040`, `wixqa_simulated-053`, `wixqa_simulated-076`, `wixqa_simulated-081`, `wixqa_simulated-102`, `wixqa_simulated-104`, `wixqa_simulated-139`, `wixqa_simulated-143`, `wixqa_simulated-182` | 21 | 5: `wixqa_expertwritten-013`, `wixqa_expertwritten-040`, `wixqa_expertwritten-059`, `wixqa_expertwritten-090`, `wixqa_simulated-040` |
+
+**Comparison on the retrieved list** (counted from the records; not decided on). The baseline's retrieved list is its five passages, the experiment's the 50 candidates:
+
+| | All questions | Single-article | Multi-article |
+|---|---|---|---|
+| Compared | 200 | 159 | 41 |
+| Gained | 68 | 48 | 20 |
+| Lost | 0 | 0 | 0 |
+
+The first five candidates of the experiment run are the five passages of the baseline run, article and passage number in the same order, for all 200 questions, as section 2 expected. So 68 of the 82 questions that the baseline missed have every gold article among the 50 candidates (48 single-article, 20 multi-article), and 14 do not. Every one of the 26 lost questions still has every gold article among its 50 candidates: the reranker placed one below the fifth place.
+
+**Both runs side by side** (from `run report`):
+
+| Number | Baseline | Experiment |
+|---|---|---|
+| `all_found` on the generation list, all / single / multi | 118 of 200 (0.5900) / 105 of 159 (0.6604) / 13 of 41 (0.3171) | 110 of 200 (0.5500) / 99 of 159 (0.6226) / 11 of 41 (0.2683) |
+| Mean `share_found` on the generation list, all / single / multi | 0.6317 / 0.6604 / 0.5203 | 0.6033 / 0.6226 / 0.5285 |
+| `all_found` on the retrieved list, all / single / multi | 118 of 200 (0.5900) / 105 of 159 (0.6604) / 13 of 41 (0.3171) | 186 of 200 (0.9300) / 153 of 159 (0.9623) / 33 of 41 (0.8049) |
+| Mean `share_found` on the retrieved list, all / single / multi | 0.6317 / 0.6604 / 0.5203 | 0.9483 / 0.9623 / 0.8943 |
+| Status counts, all questions | answered 167, no_answer 33, error 0, timeout 0, call_limit 0 | answered 162, no_answer 38, error 0, timeout 0, call_limit 0 |
+| Answers cut off | 0 | 0 |
+| Cost of answering, total and per question (US dollars) | 0.03684222; 0.00018421 | 0.04083912; 0.00020420 |
+| What the run spent, of its budget (US dollars) | 0.03684222 of 1.00 | 0.04083912 of 1.00 |
+| Latency, median and 95th percentile (seconds) | 1.445; 2.047 | 2.951; 3.957 |
+
+Among the single-article questions the status counts are answered 138, no_answer 21 in the baseline run and answered 130, no_answer 29 with the reranker; among the multi-article questions answered 29, no_answer 12 and answered 32, no_answer 9. The cost of answering is 0.02900122 (single-article) and 0.00784100 (multi-article) US dollar in the baseline run, 0.03206702 and 0.00877210 with the reranker. The latency, median and 95th percentile, is 1.421 and 2.100 seconds (single-article) and 1.486 and 1.990 (multi-article) in the baseline run, 2.924 and 4.131, and 3.108 and 3.553 with the reranker.
+
+**What the reranker did with the candidates** (counted from `reranked` in the records). Of the 1,000 passages sent to generation (5 for each of 200 questions), 440 were among the first five of the search, 182 at places 6 to 10, 170 at places 11 to 20 and 208 at places 21 to 50. The count of gold articles found on the generation list rose for 24 questions (15 single-article, 9 multi-article) and fell for 30 (21 single-article, 9 multi-article). Among the multi-article questions, mean `share_found` rose from 0.5203 to 0.5285 while `all_found` fell from 13 to 11.
+
+**Cost, tokens and latency.** The cost of answering is 1.11 times that of the baseline run (0.04083912 ÷ 0.03684222), 0.00399690 US dollar more, against the expectation of about the same cost in section 2. The embedding tokens are the same, 3,596; the input tokens of `gpt-6-luna` rose from 286,543 to 330,062 and its output tokens fell from 16,232 to 15,522: the passages the reranker chose are longer, the contexts holding 1,480,405 bytes against 1,273,524. The bound of a question that the run records is 0.00527526 US dollar, as in the baseline; no call was counted at its bound. The median latency is 1.506 seconds higher, below the 2 to 6 seconds per question that section 2 estimated for the reranker and below the 2.0 to 2.5 seconds that the timing check measured for the 50 longest passages (section 6); no question timed out.
+
+**Questions whose status differs** (from `--per-question` of both runs): 37 of the 200, 21 from `answered` to `no_answer` and 16 from `no_answer` to `answered`. Of the 18 gained questions, 15 are `answered` in the experiment run and 3 `no_answer`; of the 26 lost, 18 `answered` and 8 `no_answer`.
+
+**The sign test.** *n* = gained + lost = 18 + 26 = 44. *p* = min(1, 2 × Σ C(44, *i*) ÷ 2^44, *i* = 0 to 18) = 2 × 2,561,556,310,142 ÷ 17,592,186,044,416 = 1,280,778,155,071 ÷ 4,398,046,511,104 ≈ 0.2912, not below 0.05. The test is not needed for the verdict, since gained is not greater than lost; it is recorded as section 5 asks.
+
+**Verdict of the rule of section 5:** not adopted by the rule, because neither condition holds: over all questions gained (18) is not greater than lost (26), and the sign test gives *p* ≈ 0.2912, not below 0.05; among the multi-article questions lost (5) is greater than gained (3). The decision is the owner's (section 8).
+
+**Read next to the verdict.** Between two runs of one config no list changed (7.1), so on this evidence the 18 gained and the 26 lost questions come from the order the reranker gives, not from a difference between two runs. Of the two readings section 1 gave for a wrong hypothesis, the retrieved list rules out the second for most questions: 68 of the 82 baseline misses have every gold article among the 50 candidates, and the reranker brought 18 of them into the five, while it pushed a gold article out of the five for 26 questions the baseline had. The rise of `no_answer` from 33 to 38 is not decided on: between two runs of one config 20 statuses already changed (7.1), and no judge has scored any answer.
 
 ## 8. Decision
 
