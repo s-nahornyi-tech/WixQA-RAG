@@ -963,3 +963,51 @@ def baseline_record_of() -> Callable[[Path], BaselineRecord]:
     """The function `read_baseline_record`, for the test of AC-034 and for the unit tests of
     the reading itself (tests/unit/test_baseline_line.py)."""
     return read_baseline_record
+
+
+# --- The example of spec 5 (specs/005-exp-title-in-passage, "Acceptance Checks") ---------------
+
+TITLED_DATA = REPOSITORY_ROOT / "tests" / "data" / "titled"
+
+# The indexes that the acceptance checks of spec 5 build from `tests/data/titled`, or try to
+# build: `titled-a` with `line-pack-v1`, `titled-b` with `title-line-pack-v1`, and `titled-x`,
+# which AC-002 names with a rule that does not exist.
+TITLED_INDEXES = ("titled-a", "titled-b", "titled-x")
+
+
+def _remove_titled_indexes() -> None:
+    import psycopg
+
+    address = os.environ.get("DATABASE_URL", "")
+    if not address:
+        pytest.fail("a test marked `store` needs the environment variable DATABASE_URL")
+    try:
+        connection = psycopg.connect(address, autocommit=True, connect_timeout=15)
+    except psycopg.Error as error:
+        pytest.fail(
+            f"the store cannot be reached through DATABASE_URL ({type(error).__name__})",
+            pytrace=False,
+        )
+    with connection:
+        for index in TITLED_INDEXES:
+            schema = "idx_" + index.replace("-", "_")
+            connection.execute(f"DROP SCHEMA IF EXISTS {schema} CASCADE")
+    for index in TITLED_INDEXES:
+        shutil.rmtree(REPOSITORY_ROOT / "data" / "indexes" / index, ignore_errors=True)
+
+
+@pytest.fixture
+def titled_indexes_absent():
+    """The indexes `titled-a`, `titled-b` and `titled-x` are absent before the test, and
+    removed after it: neither their schemas in the store that `DATABASE_URL` names nor their
+    build records `data/indexes/<index>/` exist.
+
+    The spec of spec 5 says of its checks: "Every check starts with the directories under
+    `data/` that it names absent or empty, and with a store that holds no index of the names
+    it builds." These names belong to the example of spec 5 and to nothing else: no index of
+    the study has them, and no other schema is touched. `data/` is ignored by Git. The value
+    of `DATABASE_URL` and the text of a connection error are never shown.
+    """
+    _remove_titled_indexes()
+    yield
+    _remove_titled_indexes()

@@ -458,7 +458,8 @@ def test_the_example_data_has_the_same_bytes_after_every_command_of_this_feature
     before", and no file is added: the commands that pass, fail, are refused and are not
     carried out, each ending with the exit code of its outcome."""
     before = example_files(repository_root)
-    assert len(before) == 5 + 10 + 3 * (4 + 9)
+    # + 1: the question set `titled` of spec 5 (specs/005-exp-title-in-passage/tasks.md, T005).
+    assert len(before) == 5 + 10 + 1 + 3 * (4 + 9)
 
     outcomes = {}
     for arguments, exit_code in ON_THE_EXAMPLE_DATA:

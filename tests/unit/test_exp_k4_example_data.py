@@ -111,13 +111,18 @@ CONFIGS_OF_SPEC_3 = (
     "harness-other-embedding",
     "example-provider",
 )
+# The configs of spec 5 (specs/005-exp-title-in-passage/tasks.md, T005);
+# tests/unit/test_titled_example_data.py tests their content.
+CONFIGS_OF_SPEC_5 = ("titled-a", "titled-b")
 
 
 def test_the_configs_directory_holds_the_configs_of_spec_3_and_the_three_of_spec_4():
     """tasks.md, T005: three files more in `tests/data/configs/`, and nothing else changes
     there."""
     names = sorted(entry.name for entry in CONFIGS.iterdir())
-    assert names == sorted(f"{name}.json" for name in (*CONFIGS_OF_SPEC_3, *CONFIG_ROWS))
+    assert names == sorted(
+        f"{name}.json" for name in (*CONFIGS_OF_SPEC_3, *CONFIG_ROWS, *CONFIGS_OF_SPEC_5)
+    )
 
 
 @pytest.mark.parametrize("name", CONFIG_ROWS)
