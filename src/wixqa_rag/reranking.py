@@ -11,6 +11,7 @@ stand-in it checks the files and opens the runtime, and only there are `onnxrunt
 """
 
 import hashlib
+import http.client
 import importlib.metadata
 import json
 import os
@@ -333,6 +334,32 @@ def _what(error: BaseException) -> str:
     return str(error) or type(error).__name__
 
 
+def _fetch_one(address: str, target: Path, item: RecipeFile, opener: Callable):
+    """Fetch one file into a temporary file next to `target` and move it into place when its
+    bytes and its SHA-256 are those of the record; return None then. Otherwise return the
+    size and the SHA-256 of what arrived; reading stops once more bytes than recorded have
+    arrived. The temporary file never stays behind. A failure of the fetch is raised."""
+    target.parent.mkdir(parents=True, exist_ok=True)
+    handle, name = tempfile.mkstemp(dir=target.parent, prefix=f".{target.name}.", suffix=".part")
+    temporary = Path(name)
+    try:
+        digest, size = hashlib.sha256(), 0
+        with (
+            os.fdopen(handle, "wb") as written,
+            opener(address, timeout=_FETCH_TIMEOUT_SECONDS) as response,
+        ):
+            while size <= item.bytes and (chunk := response.read(_CHUNK)):
+                written.write(chunk)
+                digest.update(chunk)
+                size += len(chunk)
+        if (size, digest.hexdigest()) != (item.bytes, item.sha256):
+            return size, digest.hexdigest()
+        os.replace(temporary, target)
+        return None
+    finally:
+        temporary.unlink(missing_ok=True)
+
+
 def fetch(recipe: Recipe, models_dir: Path | None, opener: Callable) -> int:
     """The work of `rerank fetch` (contracts/cli.md): fetch every file of the recipe into
     `<models_dir>/<recipe>/<path>`, each first into a temporary file of the same directory,
@@ -356,34 +383,19 @@ def fetch(recipe: Recipe, models_dir: Path | None, opener: Callable) -> int:
             address = _FETCH_URL.format(
                 repository=recipe.repository, revision=recipe.revision, path=item.path
             )
-            target.parent.mkdir(parents=True, exist_ok=True)
-            handle, name = tempfile.mkstemp(
-                dir=target.parent, prefix=f".{target.name}.", suffix=".part"
-            )
-            temporary = Path(name)
-            digest, size = hashlib.sha256(), 0
             try:
-                with (
-                    os.fdopen(handle, "wb") as written,
-                    opener(address, timeout=_FETCH_TIMEOUT_SECONDS) as response,
-                ):
-                    while chunk := response.read(_CHUNK):
-                        written.write(chunk)
-                        digest.update(chunk)
-                        size += len(chunk)
-            except (OSError, ValueError) as error:
-                temporary.unlink(missing_ok=True)
+                fetched = _fetch_one(address, target, item, opener)
+            except (OSError, ValueError, http.client.HTTPException) as error:
                 cli.reason(f"the file {item.path} could not be fetched: {_what(error)}")
                 return cli.verdict(FETCH, "not carried out")
-            if (size, digest.hexdigest()) != (item.bytes, item.sha256):
-                temporary.unlink(missing_ok=True)
+            if fetched is not None:
+                size, hexdigest = fetched
                 cli.difference(
-                    f"{item.path}: {size} bytes, sha256 {digest.hexdigest()}; recorded "
+                    f"{item.path}: {size} bytes, sha256 {hexdigest}; recorded "
                     f"{item.bytes} bytes, sha256 {item.sha256}"
                 )
                 matched = False
                 continue
-            os.replace(temporary, target)
         cli.result("file", f"{item.path}, {item.bytes} bytes, sha256 {item.sha256}")
     if not matched:
         cli.result("model files", "not matched")
