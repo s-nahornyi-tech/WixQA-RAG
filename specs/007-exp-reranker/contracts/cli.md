@@ -65,7 +65,7 @@ rerank fetch: done
 |---|---|---|
 | Every file fetched or present, and matched | 0 | As above |
 | A fetched file does not match | 1 | `difference: <path>: <bytes> bytes, sha256 <hex>; recorded <bytes> bytes, sha256 <hex>`, then `model files: not matched`, `rerank fetch: failed`; the file is not kept |
-| The recipe is unknown, or a stand-in, or records no digest for a file | 2 | `reason: …`, `rerank fetch: refused` |
+| The recipe is unknown, not sound, or a stand-in | 2 | `reason: …`, `rerank fetch: refused`. A record without a digest for a file, or with a value that is not a digest, is not sound by rule 6 of data-model.md, "The recipe record", so it is refused here as a recipe that is not sound, with the reason `the reranking recipe <name> is not sound: …`, before anything is fetched |
 | The host cannot be reached, or a fetch fails | 2 | `reason: the file <path> could not be fetched: <what>`, `rerank fetch: not carried out` |
 
 ## `rerank check`

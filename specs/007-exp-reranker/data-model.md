@@ -54,9 +54,12 @@ The meaning of two fields is read as FR-005 says, with the same values: `retriev
 
 Rules:
 
-1. Every field is required; no other field. A record that breaks a rule makes the config that names it not sound at step 4b, and the reason names the record.
+1. Every field is required; no other field, at any level and in any file object. A record that breaks a rule of this list makes the config that names it not sound at step 4b, and the reason starts with `the reranking recipe <name> is not sound: ` and names the field. `name` is the name of the file without `.json`.
 2. A recipe record is never changed once a run has used it (FR-002). A change is a new file with a new name.
-3. `candidates` is at least 1; a config whose `retrieval.top_k` is above `candidates` is not sound (FR-001; AC-004).
+3. `candidates` is a whole number of 1 or more; a config whose `retrieval.top_k` is above `candidates` is not sound (FR-001; AC-004).
+4. The fields that the code carries out in one way only accept that one value, exactly as the table gives it: `reranker.kind` `cross-encoder`, `runtime.name` `onnxruntime`, `runtime.execution_provider` `CPUExecutionProvider`, `runtime.execution_mode` `sequential`, `runtime.graph_optimization` `all`, `runtime.pairs_per_pass` 1, `input.order` `question, passage`, `input.passage_text` `as-indexed`, `input.truncation` `only_second`, `score` `logits[0]`, `ties` `earlier-retrieved-first`, `to_generation` `first-top_k`. Any other value is not sound: the record would state a recipe that no run follows.
+5. `reranker.repository` is a text that is not empty; `reranker.revision` is 40 lower-case hexadecimal characters; `runtime.intra_op_threads`, `runtime.inter_op_threads` and `input.max_tokens` are whole numbers of 1 or more.
+6. `reranker.files` is a list of file objects with exactly the four fields `path`, `role`, `bytes`, `sha256`: `path` a relative path, each path once; `role` `model` or `tokenizer`, with exactly one file of each role; `bytes` a whole number of 1 or more; `sha256` 64 lower-case hexadecimal characters. So a record without a digest, or with a placeholder in its place, is not sound.
 
 ## The stand-in reranker
 
