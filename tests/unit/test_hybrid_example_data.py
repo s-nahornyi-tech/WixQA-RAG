@@ -294,9 +294,8 @@ def test_hxb_002_with_the_keyword_list_that_t007_found():
     """Task T007 found the keyword list `hx-006`, `hx-002` on PostgreSQL 16 (rank values
     0.0065 and 0.0024): `hx-002` scores 1/62 + 1/62 = 1/31, `hx-006` 1/66 + 1/61 =
     127/4026, `hx-003` 1/61. data-model.md, "An entry of `results.jsonl`": `fused_score` is
-    the `float` of the exact score. (The illustration of contracts/records.md writes
-    0.03154495777446872 for `hx-006`, the sum 1/66 + 1/61 in floating point; the `float` of
-    127/4026 is 0.03154495777446597. The contract calls its values illustrations.)"""
+    the `float` of the exact score; contracts/records.md, "An entry of `results.jsonl` of a
+    hybrid run", gives it for `hx-006`: 0.03154495777446597, the float of 127/4026."""
     result = dict(fused(DENSE["hxb-002"], ["hx-006", "hx-002"]))
     assert result["hx-002"] == Fraction(1, 31)
     assert result["hx-006"] == Fraction(127, 4026)

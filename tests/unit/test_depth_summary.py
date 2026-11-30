@@ -1,5 +1,6 @@
-"""The summary of a depth check (task T028 of specs/006-exp-hybrid-search/tasks.md):
-`depth.summary_of` of `src/wixqa_rag/depth.py`, on entries written by hand.
+"""The places and the summary of a depth check (task T028 of
+specs/006-exp-hybrid-search/tasks.md): `depth.entry_of` and `depth.summary_of` of
+`src/wixqa_rag/depth.py`, on lists and entries written by hand.
 
 Covers:
 
@@ -23,24 +24,36 @@ Covers:
   denominator is the `questions` of the breakdown;
 - data-model.md, "`places.jsonl`": the form of an entry, which these tests write by hand.
 
+- contracts/records.md, "Python names": `depth.entry_of(question_id, gold, dense, keyword,
+  has_stem)` makes the line of `places.jsonl` of one listed question from its gold article
+  ids, its two lists to 200 places as `(article_id, passage_no)` and a mapping of `has_stem`;
+  the place of an article is that of its best passage (spec.md, edge case "a gold article has
+  several passages"); a gold article without a passage in a list has the place `null`
+  ("beyond 200"); the fused place for each *N* is its place in the fused list of the first
+  *N* places of each list, or `null`;
+- data-model.md, "`summary.json`", as amended on 2026-11-30: next to each count `<name>`
+  stands `<name>_share`, the count divided by the `questions` of the breakdown, or, for
+  `gold_in_fused_first_5`, by `gold_articles`; computed exactly as a fraction and written once
+  as a floating-point number; `null` when the denominator is 0.
+
 **Readings these tests rest on.** `summary_of(entries)` takes the entries as the dictionaries
 of `places.jsonl` and returns the summary as `summary.json` holds it, with the breakdowns as
 its keys `all`, `single` and `multi`. "Within the first *N* places" is a place of at most *N*;
 "reaches the first five places" is a fused place of at most 5. A question is single-article
-when its entry lists one gold article.
-
-**Not tested here, a gap of the documents.** data-model.md says "a share is written next to
-[each count] as a number of 4 decimals", but names no field for a share; only the counts and
-the denominators are checked. The places of one entry ("places of articles with several
-passages", tasks.md, T028) are made by a function that no contract names; the rule "the place
-of an article is the smallest place of its passages" is tested on `hybrid.article_place`
-(tests/unit/test_hybrid_fuse.py) and on the example by AC-010.
+when its entry lists one gold article. The shares are checked for the question counts
+(`dense_first_5_all_found`, `all_in_dense`, `all_in_keyword`, `all_in_either`,
+`all_in_both`, `all_in_fused_first_5`) and for `gold_in_fused_first_5`; for
+`gold_without_stem`, a count of gold articles, the amendment names the divisor `questions`
+literally, and these tests leave its share unchecked. `entry_of` takes no token count, so the
+field `tokens` of its line is not checked here; the expected places of `entry_of` are worked
+out by hand in the comments, as exact fractions.
 
 The tests fail while `src/wixqa_rag/depth.py` does not exist.
 """
 
 import copy
 import importlib
+from fractions import Fraction
 
 import pytest
 
@@ -242,3 +255,163 @@ def test_a_summary_with_only_left_out_questions_counts_them():
     found = depth().summary_of([left_out("q-005", "g")])["all"]
     assert (found["questions"], found["left_out"]) == (0, 1)
     assert found["by_candidates"]["20"]["gold_articles"] == 0
+
+
+# --- The shares (data-model.md, "`summary.json`", as amended) -------------------------------------
+
+QUESTION_COUNTS = (
+    "all_in_dense",
+    "all_in_keyword",
+    "all_in_either",
+    "all_in_both",
+    "all_in_fused_first_5",
+)
+
+
+def share(numerator: int, denominator: int):
+    return None if denominator == 0 else float(Fraction(numerator, denominator))
+
+
+@pytest.mark.parametrize("breakdown", ["all", "single", "multi"])
+@pytest.mark.parametrize("n", CANDIDATES)
+def test_the_share_of_each_count_by_number_of_candidates(breakdown, n):
+    """`<name>_share`: the count divided by the `questions` of the breakdown; for
+    `gold_in_fused_first_5`, by `gold_articles`; the float of the exact fraction."""
+    found = summary()[breakdown]["by_candidates"][n]
+    counts = dict(zip(COUNTS, EXPECTED[breakdown][n], strict=True))
+    questions = QUESTIONS[breakdown][0]
+    for field in QUESTION_COUNTS:
+        assert found[f"{field}_share"] == share(counts[field], questions), (breakdown, n, field)
+        assert type(found[f"{field}_share"]) is float
+    assert found["gold_in_fused_first_5_share"] == share(
+        counts["gold_in_fused_first_5"], counts["gold_articles"]
+    ), (breakdown, n)
+
+
+@pytest.mark.parametrize("breakdown", ["all", "single", "multi"])
+def test_the_share_of_the_questions_with_every_gold_article_in_the_dense_first_5(breakdown):
+    found = summary()[breakdown]
+    assert found["dense_first_5_all_found_share"] == share(
+        DENSE_FIRST_5[breakdown], QUESTIONS[breakdown][0]
+    )
+
+
+def test_a_share_is_the_float_of_the_exact_fraction():
+    """ "computed exactly as a fraction and written once as a floating-point number": 5 of 6
+    gold articles in the fused first five at N = 20 is float(5/6), 0.8333333333333334, not a
+    rounded number."""
+    found = summary()["all"]["by_candidates"]["20"]
+    assert found["gold_in_fused_first_5_share"] == 0.8333333333333334
+
+
+def test_a_share_with_a_denominator_of_0_is_null():
+    """data-model.md: "`null` when the denominator is 0": no listed question, so no
+    question and no gold article to divide by."""
+    found = depth().summary_of([left_out("q-005", "g")])["all"]
+    assert found["dense_first_5_all_found_share"] is None
+    for n in CANDIDATES:
+        for field in QUESTION_COUNTS:
+            assert found["by_candidates"][n][f"{field}_share"] is None, (n, field)
+        assert found["by_candidates"][n]["gold_in_fused_first_5_share"] is None
+
+
+def test_a_breakdown_without_questions_has_null_shares():
+    """Only single-article questions: the breakdown `multi` has 0 questions, and its shares
+    are `null`; those of `all` are numbers."""
+    entries = [listed("q-001", gold("a", 3, None, False, (3, 3, 3)))]
+    found = depth().summary_of(entries)
+    assert found["multi"]["questions"] == 0
+    assert found["multi"]["by_candidates"]["20"]["all_in_dense_share"] is None
+    assert found["multi"]["by_candidates"]["20"]["gold_in_fused_first_5_share"] is None
+    assert found["all"]["by_candidates"]["20"]["all_in_dense_share"] == 1.0
+
+
+# --- depth.entry_of (contracts/records.md, "Python names") --------------------------------------
+
+
+def test_an_entry_has_the_fields_of_a_line_of_places_jsonl():
+    """data-model.md, "`places.jsonl`": `question_id`, `status` `listed`, `reason` `null`,
+    `gold` in the order of the gold articles, each with its five fields."""
+    line = depth().entry_of(
+        "q-001", ["b", "a"], [("a", 0), ("b", 0)], [("b", 0)], {"a": True, "b": False}
+    )
+    assert line["question_id"] == "q-001"
+    assert line["status"] == "listed"
+    assert line["reason"] is None
+    assert [item["article_id"] for item in line["gold"]] == ["b", "a"]
+    for item in line["gold"]:
+        assert set(item) == {
+            "article_id",
+            "dense_place",
+            "keyword_place",
+            "has_stem",
+            "fused_place",
+        }
+        assert sorted(item["fused_place"]) == sorted(CANDIDATES)
+
+
+def test_the_place_of_an_article_with_several_passages_is_that_of_its_best_passage():
+    """Edge case "a gold article has several passages". dense: (b, 0), (a, 2), (a, 0),
+    (c, 0); keyword: (a, 1), (c, 0). a: dense 2, keyword 1; c: dense 4, keyword 2. Fused
+    (all four passages are within every N): (c, 0) 1/64 + 1/62 = 63/1984; (b, 0) 1/61 and
+    (a, 1) 1/61, (b, 0) first by its dense place; (a, 2) 1/62; (a, 0) 1/63. So c is first
+    and a third, by its passage (a, 1)."""
+    line = depth().entry_of(
+        "q-001",
+        ["a", "c"],
+        [("b", 0), ("a", 2), ("a", 0), ("c", 0)],
+        [("a", 1), ("c", 0)],
+        {"a": True, "c": True},
+    )
+    a, c = line["gold"]
+    assert (a["dense_place"], a["keyword_place"]) == (2, 1)
+    assert (c["dense_place"], c["keyword_place"]) == (4, 2)
+    assert a["fused_place"] == {"20": 3, "50": 3, "100": 3}
+    assert c["fused_place"] == {"20": 1, "50": 1, "100": 1}
+
+
+def test_an_article_without_a_passage_in_a_list_is_beyond_200():
+    """FR-022: "or 'beyond 200' when no passage of it is within 200 places": `null`; and an
+    article in neither list has no fused place."""
+    line = depth().entry_of("q-001", ["z"], [("a", 0)], [("b", 0)], {"z": False})
+    (z,) = line["gold"]
+    assert (z["dense_place"], z["keyword_place"]) == (None, None)
+    assert z["fused_place"] == {"20": None, "50": None, "100": None}
+    assert z["has_stem"] is False
+
+
+def test_the_fused_place_of_each_n_uses_the_first_n_places_of_each_list():
+    """FR-022: "for each *N* of 20, 50 and 100, its place in the fused list made ... from the
+    first *N* places of each list". Gold g is at dense place 30 of 100 and keyword place 1.
+    N = 20: g is in the keyword list only, 1/61, equal to x001 (dense 1), which comes first:
+    g is second. N = 50 and 100: g scores 1/90 + 1/61, above 1/61: g is first."""
+    dense = [(f"x{number:03d}", 0) for number in range(1, 101)]
+    dense[29] = ("g", 0)
+    line = depth().entry_of("q-001", ["g"], dense, [("g", 0)], {"g": True})
+    (g,) = line["gold"]
+    assert (g["dense_place"], g["keyword_place"]) == (30, 1)
+    assert g["fused_place"] == {"20": 2, "50": 1, "100": 1}
+    assert Fraction(1, 90) + Fraction(1, 61) > Fraction(1, 61)
+
+
+def test_has_stem_is_taken_from_the_mapping():
+    line = depth().entry_of("q-001", ["a", "b"], [("a", 0), ("b", 0)], [], {"a": True, "b": False})
+    assert [item["has_stem"] for item in line["gold"]] == [True, False]
+    assert [item["keyword_place"] for item in line["gold"]] == [None, None]
+
+
+def test_an_entry_of_entry_of_is_summarised_as_one_written_by_hand():
+    """`summary_of` reads what `entry_of` writes: the line of the test above with several
+    passages gives one multi-article question with both gold articles in the fused first
+    five."""
+    line = depth().entry_of(
+        "q-001",
+        ["a", "c"],
+        [("b", 0), ("a", 2), ("a", 0), ("c", 0)],
+        [("a", 1), ("c", 0)],
+        {"a": True, "c": True},
+    )
+    found = depth().summary_of([line])
+    assert found["multi"]["questions"] == 1
+    assert found["multi"]["by_candidates"]["20"]["all_in_fused_first_5"] == 1
+    assert found["multi"]["by_candidates"]["20"]["gold_in_fused_first_5"] == 2

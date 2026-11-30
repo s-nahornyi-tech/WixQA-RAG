@@ -1,46 +1,45 @@
-"""The entry of one question when the search is a hybrid search (task T021 of
+"""The entry of one question when the run retrieves with the hybrid recipe (task T021 of
 specs/006-exp-hybrid-search/tasks.md): `answer` of `src/wixqa_rag/pipeline.py`, with doubles
-for the embedder, the generator, the search, the wait and the clock.
+for the embedder, the generator, the two retrieval functions, the wait and the clock.
 
 Covers:
 
-- contracts/records.md, "Python names": `Settings.search` becomes `search(question, vector,
-  top_k, time_left)` returning a `Retrieval` of `passages` and `candidates` (`None` for dense);
-  `Passage` gains `dense_place`, `keyword_place`, `fused_score`, all `None` for dense, and an
-  entry writes them only when they are not `None`;
+- contracts/records.md, "Python names": `Settings.search` is unchanged, `search(vector, top_k,
+  time_left)` returning `Passage` values (spec 3), and a dense run sets only it;
+  `Settings.retrieve` is new, with the default `None`: `retrieve(question, vector, top_k,
+  time_left)` returning a `Retrieval` of `passages` and `candidates`; a hybrid run sets it and
+  the pipeline calls it in place of `search`; when it is `None`, the pipeline calls `search`
+  and writes the entry as today; `Passage` gains `dense_place`, `keyword_place`,
+  `fused_score`, all `None` for dense, and an entry writes them only when they are not `None`;
 - spec.md, FR-008 and FR-009, and contracts/records.md, "An entry of `results.jsonl` of a
-  hybrid run": for a hybrid search, the entry has `candidates` (the dense and the keyword list
-  before fusion) and, in each item of `retrieved`, `dense_place`, `keyword_place` and
-  `fused_score`, in this order after spec 3's three fields; `fused_score` is the `float` of the
-  exact score (data-model.md, "An entry of `results.jsonl`");
-- FR-011: for a dense search the entry is byte for byte that of spec 3: no `candidates`, no
+  hybrid run": the entry of a hybrid run has `candidates` and, in each item of `retrieved`,
+  `dense_place`, `keyword_place` and `fused_score`, in this order after spec 3's three fields;
+  `fused_score` is the `float` of the exact score (for `hx-006` of `hxb-002`, 127/4026,
+  0.03154495777446597);
+- FR-011: for a dense run the entry is byte for byte that of spec 3: no `candidates`, no
   places;
 - FR-010 and the edge cases "the embedding of a question fails" and "either search fails or
-  does not answer in time": after a failed embedding no search is called; a failed or
-  timed-out search ends the question as spec 3's "Search the index" does, with no lists, and
-  in a hybrid run `candidates` is `null` (data-model.md: "`null` exactly when `retrieved` is
-  `null`"; AC-001: "the entry of `hxa-005` has `candidates` `null`").
+  does not answer in time": after a failed embedding neither function is called; a failed or
+  timed-out `retrieve` ends the question as spec 3's "Search the index" does, with no lists,
+  and `candidates` is `null` (data-model.md: "`null` exactly when `retrieved` is `null`";
+  AC-001: "the entry of `hxa-005` has `candidates` `null`").
 
 **Readings these tests rest on.** `Retrieval` is made with the keywords `passages` and
-`candidates`; the `candidates` of a hybrid `Retrieval` is given in the form that the entry
-records (`{"dense": [...], "keyword": [...]}`, contracts/records.md) and the entry holds it
-as given. The pipeline knows that a run is hybrid from its config, `retrieval.method`, also
-for a question whose search never returned: the config is `tests/data/configs/
-harness-hybrid.json`, read with `hybrid.CANDIDATES_PER_LIST` set by `monkeypatch`, as it will
-be read once the owner's value is in the code. `Passage` takes the three new fields as
-keywords and has them `None` when they are not given.
+`candidates`; the `candidates` of a `Retrieval` is given in the form that the entry records
+(`{"dense": [...], "keyword": [...]}`, contracts/records.md) and the entry holds it as given.
+Whether an entry carries `candidates` follows from `Settings.retrieve` being set, as the
+contract says, and not from the config: these tests use the config `harness.json` (k = 3, a
+time limit of 2 seconds) for both kinds of run, so they need neither `wixqa_rag.hybrid` nor a
+value of *N*. `Passage` takes the three new fields as keywords.
 
-**A gap that these tests do not close.** The doubles of spec 3's unit tests
-(tests/unit/test_pipeline_answer.py, tests/unit/test_making_abandoned.py) are
-`search(vector, top_k, time_left)` returning a list of `Passage`. The new signature of the
-contract breaks them; the tests of specs 1 to 004 are not changed here. See the report of
-task T022.
-
-The documents named are in specs/006-exp-hybrid-search/ unless another spec is named.
+The tests of spec 3 that use `search` (tests/unit/test_pipeline_answer.py,
+tests/unit/test_making_abandoned.py) are not changed (tasks.md, T021). The documents named are
+in specs/006-exp-hybrid-search/ unless another spec is named.
 """
 
 import importlib
 import json
+from dataclasses import dataclass
 from fractions import Fraction
 
 import pytest
@@ -153,7 +152,22 @@ def dense_passages():
 
 
 class Search:
-    """The function that searches: `search(question, vector, top_k, time_left)`."""
+    """Spec 3's function that searches: `search(vector, top_k, time_left)` -> passages."""
+
+    def __init__(self, clock, result=None, fails=None) -> None:
+        self.clock, self.result, self.fails = clock, result, fails
+        self.calls: list[tuple] = []
+
+    def __call__(self, vector, top_k, time_left):
+        self.calls.append((list(vector), top_k, time_left))
+        if self.fails is not None:
+            raise self.fails
+        return list(self.result)
+
+
+class Retrieve:
+    """The function of a hybrid run: `retrieve(question, vector, top_k, time_left)` ->
+    `Retrieval`."""
 
     def __init__(self, clock, result=None, fails=None, seconds: float = 0.0) -> None:
         self.clock, self.result, self.fails, self.seconds = clock, result, fails, seconds
@@ -205,36 +219,47 @@ class Generator:
         )
 
 
-@pytest.fixture
-def n_set(monkeypatch):
-    monkeypatch.setattr("wixqa_rag.hybrid.CANDIDATES_PER_LIST", 50)
-
-
-def config_of(name: str):
+def config_of(name: str = "harness"):
     return importlib.import_module("wixqa_rag.pipelineconfig").read(CONFIGS / f"{name}.json")
 
 
-def ask(config_name: str, search_of, embedder=None):
-    """`answer` of `hxb-002` with the doubles; returns the entry, the search and the
-    generator."""
+@dataclass
+class Asked:
+    entry: dict
+    search: Search
+    retrieve: Retrieve | None
+    generator: Generator
+
+
+def ask(*, retrieve_of=None, embedder=None, give_retrieve=True) -> Asked:
+    """`answer` of `hxb-002`. Without `retrieve_of` the run is dense: `search` alone, and
+    `retrieve` given as `None` (or not given at all when `give_retrieve` is false)."""
     clock = FakeClock()
-    search = search_of(clock)
+    search = Search(clock, dense_passages())
+    retrieve = None if retrieve_of is None else retrieve_of(clock)
     generator = Generator()
     module = pipeline()
-    settings = module.Settings(
-        config=config_of(config_name),
-        embedder=embedder or Embedder(),
-        generator=generator,
-        search=search,
-        sleep=clock.sleep,
-        clock=clock,
-    )
-    outcome = module.answer(QUESTION_ID, question(), settings)
-    return outcome.entry, search, generator
+    parts = {
+        "config": config_of(),
+        "embedder": embedder or Embedder(),
+        "generator": generator,
+        "search": search,
+        "sleep": clock.sleep,
+        "clock": clock,
+    }
+    if give_retrieve or retrieve is not None:
+        parts["retrieve"] = retrieve
+    outcome = module.answer(QUESTION_ID, question(), module.Settings(**parts))
+    return Asked(outcome.entry, search, retrieve, generator)
 
 
 def retrieval(passages, candidates):
     return pipeline().Retrieval(passages=passages, candidates=candidates)
+
+
+def hybrid(clock, **keywords):
+    keywords.setdefault("result", retrieval(hybrid_passages(), CANDIDATES))
+    return Retrieve(clock, **keywords)
 
 
 # --- The new types ------------------------------------------------------------------------------
@@ -248,36 +273,38 @@ def test_a_passage_of_dense_search_has_no_places_and_no_fused_score():
 
 
 def test_a_retrieval_holds_passages_and_candidates():
-    made = retrieval(dense_passages(), None)
-    assert [item.article_id for item in made.passages] == ["hx-003", "hx-002", "hx-001"]
-    assert made.candidates is None
+    made = retrieval(hybrid_passages(), CANDIDATES)
+    assert [item.article_id for item in made.passages] == ["hx-002", "hx-006", "hx-003"]
+    assert made.candidates == CANDIDATES
 
 
-# --- A dense search -----------------------------------------------------------------------------
-
-
-def test_the_search_gets_the_question_the_vector_k_and_the_time_left():
-    """contracts/records.md: `search(question, vector, top_k, time_left)`: the question as
-    published, its vector, k of the config and the time that is left."""
-    entry, search, _ = ask(
-        "harness", lambda clock: Search(clock, retrieval(dense_passages(), None))
+def test_retrieve_is_none_when_it_is_not_given():
+    """contracts/records.md: `Settings.retrieve` is new, "with the default `None`"."""
+    clock = FakeClock()
+    settings = pipeline().Settings(
+        config=config_of(),
+        embedder=Embedder(),
+        generator=Generator(),
+        search=Search(clock, dense_passages()),
+        sleep=clock.sleep,
+        clock=clock,
     )
-    assert entry["status"] == "answered"
-    assert len(search.calls) == 1
-    asked, vector, top_k, time_left = search.calls[0]
-    assert asked == question()
-    assert vector == VECTOR
-    assert top_k == 3
-    assert 0 < time_left <= 2
+    assert settings.retrieve is None
 
 
-def test_a_dense_entry_is_that_of_spec_3():
-    """FR-011: for a dense search the entry is byte for byte that of spec 3: the sixteen
-    fields in their order, no `candidates`, and each item of `retrieved` with its three
-    fields only."""
-    entry, _, generator = ask(
-        "harness", lambda clock: Search(clock, retrieval(dense_passages(), None))
-    )
+# --- A dense run --------------------------------------------------------------------------------
+
+
+@pytest.mark.parametrize("give_retrieve", [True, False], ids=["retrieve-none", "not-given"])
+def test_a_dense_entry_is_that_of_spec_3(give_retrieve):
+    """FR-011; contracts/records.md: with `retrieve` `None`, the pipeline calls `search`
+    (spec 3's signature) and writes the entry as today: the sixteen fields in their order,
+    no `candidates`, each item of `retrieved` with its three fields only."""
+    asked = ask(give_retrieve=give_retrieve)
+    entry = asked.entry
+    assert len(asked.search.calls) == 1
+    vector, top_k, time_left = asked.search.calls[0]
+    assert vector == VECTOR and top_k == 3 and 0 < time_left <= 2
     assert list(entry) == SPEC_3_ENTRY_KEYS, "no field of spec 006 in a dense entry"
     assert entry["retrieved_list"] == entry["generation_list"] == ["hx-003", "hx-002", "hx-001"]
     assert entry["retrieved"] == [
@@ -286,38 +313,59 @@ def test_a_dense_entry_is_that_of_spec_3():
         {"article_id": "hx-001", "passage_no": 0, "similarity": 0.2672612419124244},
     ]
     assert entry["context"] == pipeline().compose_context(dense_passages())
-    assert generator.messages == [pipeline().compose_message(entry["context"], question())]
+    assert asked.generator.messages == [pipeline().compose_message(entry["context"], question())]
     json.dumps(entry)
 
 
-@pytest.mark.parametrize(
-    "fails", ["unreachable", "other"], ids=["store unreachable", "another error"]
-)
+@pytest.mark.parametrize("fails", ["unreachable", "other"], ids=["store-unreachable", "other"])
 def test_a_failed_dense_search_is_ended_as_today_without_candidates(fails):
     """FR-010 and FR-011: as spec 3's "Search the index": status `error`, no lists, and no
-    field `candidates` in a dense run."""
+    field `candidates`, with `retrieve` given as `None`."""
     error = store().Unreachable() if fails == "unreachable" else RuntimeError("broken")
-    entry, search, generator = ask("harness", lambda clock: Search(clock, fails=error))
-    assert [call[0] for call in search.calls] == [question()], "the search was called once"
+    clock = FakeClock()
+    search = Search(clock, fails=error)
+    module = pipeline()
+    settings = module.Settings(
+        config=config_of(),
+        embedder=Embedder(),
+        generator=Generator(),
+        search=search,
+        sleep=clock.sleep,
+        clock=clock,
+        retrieve=None,
+    )
+    entry = module.answer(QUESTION_ID, question(), settings).entry
+    assert len(search.calls) == 1
     assert list(entry) == SPEC_3_ENTRY_KEYS
     assert entry["status"] == "error"
     assert entry["retrieved"] is None and entry["retrieved_list"] is None
-    assert generator.messages == []
 
 
-# --- A hybrid search ----------------------------------------------------------------------------
+# --- A hybrid run -------------------------------------------------------------------------------
 
 
-def test_a_hybrid_entry_has_candidates_and_the_places_of_each_passage(n_set):
-    """FR-009; contracts/records.md, "An entry of `results.jsonl` of a hybrid run": the lists
-    of the first k fused passages, `candidates` as the search gave it, and in each item of
-    `retrieved` the three fields of spec 3 followed by `dense_place`, `keyword_place` and
+def test_retrieve_gets_the_question_the_vector_k_and_the_time_left_and_search_is_not_called():
+    """contracts/records.md: `retrieve(question, vector, top_k, time_left)`, "called in place
+    of `search`": the question as published, its vector, k of the config and the time left."""
+    asked = ask(retrieve_of=hybrid)
+    assert asked.entry["status"] == "answered"
+    assert asked.search.calls == [], "the pipeline calls `retrieve` in place of `search`"
+    assert len(asked.retrieve.calls) == 1
+    asked_question, vector, top_k, time_left = asked.retrieve.calls[0]
+    assert asked_question == question()
+    assert vector == VECTOR
+    assert top_k == 3
+    assert 0 < time_left <= 2
+
+
+def test_a_hybrid_entry_has_candidates_and_the_places_of_each_passage():
+    """FR-009; contracts/records.md, "An entry of `results.jsonl` of a hybrid run": the
+    lists of the first k fused passages, `candidates` as `retrieve` gave it, and in each item
+    of `retrieved` the three fields of spec 3 followed by `dense_place`, `keyword_place` and
     `fused_score`."""
-    entry, search, generator = ask(
-        "harness-hybrid", lambda clock: Search(clock, retrieval(hybrid_passages(), CANDIDATES))
-    )
+    asked = ask(retrieve_of=hybrid)
+    entry = asked.entry
     assert entry["status"] == "answered"
-    assert search.calls[0][2] == 3, "the search is asked for k passages"
     assert entry["retrieved_list"] == ["hx-002", "hx-006", "hx-003"]
     assert entry["generation_list"] == ["hx-002", "hx-006", "hx-003"], (
         "FR-008: the generation list is the retrieved list, passed whole and in that order"
@@ -333,13 +381,18 @@ def test_a_hybrid_entry_has_candidates_and_the_places_of_each_passage(n_set):
     for item in entry["retrieved"]:
         assert type(item["fused_score"]) is float
         assert item["fused_score"] == float(SCORES[item["article_id"]])
+    assert [item["fused_score"] for item in entry["retrieved"]] == [
+        0.03225806451612903,
+        0.03154495777446597,
+        0.01639344262295082,
+    ], "contracts/records.md, the entry of hxb-002: the float of each exact score"
     assert entry["context"] == pipeline().compose_context(hybrid_passages())
-    assert generator.messages == [pipeline().compose_message(entry["context"], question())]
+    assert asked.generator.messages == [pipeline().compose_message(entry["context"], question())]
     assert set(SPEC_3_ENTRY_KEYS) | {"candidates"} == set(entry)
     json.dumps(entry)
 
 
-def test_a_hybrid_entry_with_an_empty_keyword_list_keeps_it(n_set):
+def test_a_hybrid_entry_with_an_empty_keyword_list_keeps_it():
     """User Story 1, scenario 3: a question that shares no word with any passage has an
     empty keyword list, and its record keeps it as such."""
     candidates = {"dense": CANDIDATES["dense"], "keyword": []}
@@ -366,56 +419,48 @@ def test_a_hybrid_entry_with_an_empty_keyword_list_keeps_it(n_set):
             fused_score=Fraction(1, 63),
         ),
     ]
-    entry, _, _ = ask(
-        "harness-hybrid", lambda clock: Search(clock, retrieval(passages, candidates))
-    )
-    assert entry["candidates"] == {"dense": CANDIDATES["dense"], "keyword": []}
-    assert [item["keyword_place"] for item in entry["retrieved"]] == [None, None, None]
+    asked = ask(retrieve_of=lambda clock: hybrid(clock, result=retrieval(passages, candidates)))
+    assert asked.entry["candidates"] == {"dense": CANDIDATES["dense"], "keyword": []}
+    assert [item["keyword_place"] for item in asked.entry["retrieved"]] == [None, None, None]
 
 
-def test_after_a_failed_embedding_no_search_is_made(n_set):
+def test_after_a_failed_embedding_neither_function_is_called():
     """FR-010 and the edge case "the embedding of a question fails": "Neither search is
     made"; the entry is that of spec 3 with `candidates` `null`."""
     failing = Embedder(fails=providers().FailureForGood("the stand-in fails for good"))
-    entry, search, generator = ask(
-        "harness-hybrid",
-        lambda clock: Search(clock, retrieval(hybrid_passages(), CANDIDATES)),
-        embedder=failing,
-    )
-    assert search.calls == []
-    assert generator.messages == []
-    assert entry["status"] == "error"
-    assert entry["retrieved"] is None and entry["retrieved_list"] is None
-    assert "candidates" in entry and entry["candidates"] is None
+    asked = ask(retrieve_of=hybrid, embedder=failing)
+    assert asked.retrieve.calls == [] and asked.search.calls == []
+    assert asked.generator.messages == []
+    assert asked.entry["status"] == "error"
+    assert asked.entry["retrieved"] is None and asked.entry["retrieved_list"] is None
+    assert "candidates" in asked.entry and asked.entry["candidates"] is None
 
 
-@pytest.mark.parametrize(
-    "fails", ["unreachable", "other"], ids=["store unreachable", "another error"]
-)
-def test_a_failed_hybrid_search_ends_the_question_as_error_with_candidates_null(n_set, fails):
+@pytest.mark.parametrize("fails", ["unreachable", "other"], ids=["store-unreachable", "other"])
+def test_a_failed_retrieve_ends_the_question_as_error_with_candidates_null(fails):
     """FR-010: "when either search fails ... the question ends as it does today when the
     search fails", `error`, without lists; data-model.md: `candidates` "`null` exactly when
     `retrieved` is `null`"."""
     error = store().Unreachable() if fails == "unreachable" else RuntimeError("broken")
-    entry, search, generator = ask("harness-hybrid", lambda clock: Search(clock, fails=error))
-    assert [call[0] for call in search.calls] == [question()], "the search was called once"
+    asked = ask(retrieve_of=lambda clock: hybrid(clock, fails=error))
+    entry = asked.entry
+    assert [call[0] for call in asked.retrieve.calls] == [question()]
+    assert asked.search.calls == []
     assert entry["status"] == "error"
     assert entry["reason"].startswith("the search of the index failed")
     for field in ("retrieved", "retrieved_list", "generation_list", "context"):
         assert entry[field] is None, field
     assert "candidates" in entry and entry["candidates"] is None
-    assert generator.messages == []
+    assert asked.generator.messages == []
 
 
-def test_a_hybrid_search_that_passes_the_time_limit_ends_as_timeout_with_candidates_null(n_set):
+def test_a_retrieve_that_passes_the_time_limit_ends_as_timeout_with_candidates_null():
     """FR-010: "when ... the time of the question passes during the searches, the question
     ends as it does today when ... the time passes, without lists"."""
-    entry, _, generator = ask(
-        "harness-hybrid",
-        lambda clock: Search(clock, retrieval(hybrid_passages(), CANDIDATES), seconds=5.0),
-    )
+    asked = ask(retrieve_of=lambda clock: hybrid(clock, seconds=5.0))
+    entry = asked.entry
     assert entry["status"] == "timeout"
     for field in ("retrieved", "retrieved_list", "generation_list", "context"):
         assert entry[field] is None, field
     assert "candidates" in entry and entry["candidates"] is None
-    assert generator.messages == []
+    assert asked.generator.messages == []

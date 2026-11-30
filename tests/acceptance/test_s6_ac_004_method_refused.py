@@ -12,11 +12,15 @@
 
 (one line)
 
-→ exit code 0; each refused command prints a `reason:` line that names `retrieval.method`, and
-`run make: refused`, and no line that starts with `status,`; `data/runs/` holds exactly one
-directory.
+→ exit code 0; the first refused command prints the line `reason: retrieval.method: dense is
+the method of a config without this setting; write no setting for it`, the second the line
+`reason: retrieval.method: "hybrid-rrf-v2" is not a method; the one method that is written is
+hybrid-rrf-v1`; each then prints `run make: refused` and no line that starts with `status,`;
+`data/runs/` holds exactly one directory. Before this feature both configs are refused too,
+for a field that a config does not have, with other reason lines, so the check fails then.
 
-Covers US1, FR-001 and SC-003.
+Covers US1, FR-001 and SC-003. The check as amended on 2026-11-30 (spec.md, "Clarifications";
+the check as first written passed before the feature, as the testing agent reported).
 
 That each refused run ends with exit code 2 is part of the command: `test $? -eq 2`. The
 second test reads the two refusals against data-model.md, "The setting `retrieval.method`":
@@ -86,18 +90,17 @@ def the_refusals(result) -> tuple[list[str], list[str]]:
 
 
 def test_ac_004_a_written_dense_and_an_unknown_method_are_refused(run_command, made_runs):
-    """AC-004: each refusal names `retrieval.method`, prints `run make: refused` and no status
-    line; `data/runs/` holds the dense run alone."""
+    """AC-004: each refusal prints its reason line, `run make: refused` and no status line;
+    `data/runs/` holds the dense run alone."""
     result = run_command(COMMAND)
 
     assert result.exit_code == 0, (
         f"AC-004: exit code 0 expected, got {result.exit_code}: each refused run ends with exit "
         f"code 2. Standard output:\n{result.stdout}\nStandard error:\n{result.stderr}"
     )
-    for lines in the_refusals(result):
-        reasons = [line[len("reason: ") :] for line in lines if line.startswith("reason: ")]
-        assert [reason for reason in reasons if "retrieval.method" in reason], (
-            f"AC-004: a `reason:` line names `retrieval.method`; got {lines}"
+    for lines, reason in zip(the_refusals(result), (DENSE_REASON, UNKNOWN_REASON), strict=True):
+        assert f"reason: {reason}" in lines, (
+            f"AC-004: the refused command prints the line `reason: {reason}`; got {lines}"
         )
         assert lines[-1] == "run make: refused"
         assert not [line for line in lines if line.startswith("status,")], (
@@ -111,9 +114,9 @@ def test_ac_004_a_written_dense_and_an_unknown_method_are_refused(run_command, m
 
 
 def test_ac_004_the_refusals_are_those_of_the_data_model(run_command, made_runs):
-    """data-model.md, "The setting `retrieval.method`": the reason texts of its table; a
-    config that is not sound is refused before anything is retrieved, so no line of the
-    store, the audit or a bound comes before the reason."""
+    """data-model.md, "The setting `retrieval.method`": the reason line is the only line
+    before the verdict; a config that is not sound is refused before anything is retrieved,
+    so no line of the store, the audit or a bound comes before the reason."""
     result = run_command(COMMAND)
     assert result.exit_code == 0, result.stdout + result.stderr
     written_dense, unknown = the_refusals(result)
