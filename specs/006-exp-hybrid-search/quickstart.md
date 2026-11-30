@@ -2,7 +2,7 @@
 
 **Feature**: `006-exp-hybrid-search` | **Date**: 2026-11-30 | **Plan**: [plan.md](plan.md)
 
-Nothing below has been run yet: the method, the keyword side and the depth check do not exist. The steps are written against the contracts of this feature, and need spec 004 merged.
+What has run: steps 1 to 5 of part A were run on 2026-11-30 with the code of commit `4408ac1` (*N* = 50) in a workspace with a PostgreSQL, with the outcomes written below; step 6 is the workspace tier, green in `checks` run 46388887572 on that commit (3483 passed). Part B was made on GitHub: the depth check `20261130T090238Z-depth` (workflow run 46386798759), the owner's *N* = 50, and the experiment run `20261130T093313Z-exp-hybrid` (workflow run 46391508178); the result and the owner's decision are in sections 7 and 8 of experiment.md. Step 7 of part B (AC-005 with AC-008, AC-009 and AC-012 in a tier) waits for T053.
 
 ## Part A: without a key, nothing spent
 
@@ -11,7 +11,7 @@ In a checkout with a PostgreSQL with pgvector, `DATABASE_URL` set and `OPENAI_AP
 1. Build the example index: `python -m wixqa_rag index build --data-dir tests/data/harness --index harness --stand-in tests/data/stand-in`.
 2. The depth check on the example: `python -m wixqa_rag retrieval depth --data-dir tests/data/harness --sets-dir tests/data/sets --set harness --index harness --stand-in tests/data/stand-in --out-dir data/diagnostics --name depth`. It prints `keyword side: hybrid-rrf-v1, 6 passages, configuration english`, `left out: 1` (`hxa-005`) and `depth check: done`, and writes `data/diagnostics/<id>-depth/` with three files.
 3. A dense run and a hybrid run on it (only once *N* is set, research.md, section 5): `python -m wixqa_rag run make --config tests/data/configs/harness.json --data-dir tests/data/harness --sets-dir tests/data/sets --set harness --stand-in tests/data/stand-in --runs-dir data/runs --name dense`, then the same with `--config tests/data/configs/harness-hybrid.json --name hybrid --baseline "$(ls data/runs | grep -- '-dense$')"`. The second prints `changed parameter: retrieval.method, null -> "hybrid-rrf-v1"`.
-4. Compare: `python -m wixqa_rag run compare --runs-dir data/runs --sets-dir tests/data/sets --first <dense> --second <hybrid>` lists `hxa-004` and `hxb-002` under `gained:` and `hxa-005` under `left out:`.
+4. Compare: `python -m wixqa_rag run compare --runs-dir data/runs --sets-dir tests/data/sets --first <dense> --second <hybrid>` prints `compared: 7`, `hxa-005` under `left out:`, `hxa-002`, `hxa-004` and `hxb-002` under `gained:`, `hxa-003` under `lost:`, and `run compare: done`.
 5. The refusals of AC-004 end with `run make: refused` and leave `data/runs/` as it was.
 6. `python -m pytest -m "not real_data and not paid and not experiment"` passes.
 

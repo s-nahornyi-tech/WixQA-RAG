@@ -4,7 +4,7 @@
 
 **Created**: 2026-11-30
 
-**Status**: Run recorded
+**Status**: Decided by the owner on 2026-11-30
 
 Experiment 3 of the owner's plan of 2026-11-30 (`PROJECT.md`, "Decided"; row 5a of "Spec order"). Sections 1 to 6 are approved with the spec, before the run, and are not changed after it except by an amendment that the owner approves. Sections 7 and 8 are written after the run.
 
@@ -207,7 +207,9 @@ Among the single-article questions the status counts are answered 138, no_answer
 
 The decision names the experiment run, the baseline run and spec 004's repeat run.
 
-Not decided yet.
+**Not adopted**, by the owner on 2026-11-30, as the rule of section 5 gives. The recipe `hybrid-rrf-v1` with *N* = 50 (`retrieval.method`, `null` -> `"hybrid-rrf-v1"`) is not adopted on the evidence of the experiment run `20261130T093313Z-exp-hybrid` (GitHub Actions workflow run 46391508178), compared with the baseline run `20261129T223523Z-baseline` (gained 12, lost 24, sign test *n* = 36, *p* ≈ 0.0652; among the multi-article questions gained 2, lost 6), read next to the repeat run `20261130T003933Z-baseline-repeat` of spec 004 (gained 0, lost 0). *N* = 50 was chosen by the owner on `golden-001` from the depth check `20261130T090238Z-depth`, before the run (FR-028). The cost of answering was 0.03669842 US dollar for the 200 questions, against 0.03684222 in the baseline run, and the median latency 1.829 seconds, against 1.445. Answer quality was not measured. The baseline stays `20261129T223523Z-baseline`.
+
+**An observation for later work**, not part of the decision: the depth check `20261130T090238Z-depth`, which calls no generation model and spent 0.00007192 US dollar, forecast the result of the run question by question. For 50 candidates it placed every gold article in the fused first five for 106 of the 200 questions (97 single-article, 9 multi-article), and these are exactly the 106 questions with `all_found` = 1 in the experiment run (section 7.2). So, for a change of retrieval alone, a depth check on the recorded lists showed the outcome on `all_found` before the paid run was made. Why the fused lists hold fewer gold articles in the first five than the dense lists is not measured by this experiment: no other constant, ranking or *N* was run. A later experiment, with a recipe of its own, can start from this observation.
 
 ## Amendments
 
