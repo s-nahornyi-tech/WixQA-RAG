@@ -91,16 +91,16 @@ Rules learned from spec 3:
 - [x] T013 [P] [US1] Acceptance test for check AC-006 in `tests/acceptance/test_s4_ac_006_refused_incomplete_baseline.py` (marker `store`)
 - [x] T014 [P] [US1] Unit tests in `tests/unit/test_experiment_against.py` for `runs.experiment_against` (contracts/records.md, "Python names"): one reason line for each row a to g of data-model.md, "Step 10a", in the order of the table and with the wording of the table; every reason that can be examined is returned; the leaves under `question_set` are not counted when the sets differ; the experiment block has the four fields in the order of data-model.md, "The experiment block", with the values as JSON values (5, not "5")
 - [x] T015 [P] [US1] Unit tests in `tests/unit/test_run_make_baseline_option.py`: `run make` has the option `--baseline` (contracts/cli.md); without it the run's `config.experiment` is `null` and no line `baseline:` or `changed parameter:` is printed
-- [ ] T016 [US1] Run the tests of User Story 1 and confirm that each fails because the option and the function are missing, in the workspace with a PostgreSQL and in `checks`; report the identifier of the `checks` run
+- [x] T016 [US1] Run the tests of User Story 1 and confirm that each fails because the option and the function are missing, in the workspace with a PostgreSQL and in `checks`; report the identifier of the `checks` run
 
 **Checkpoint (red)**: Every test of User Story 1 exists and fails
 
 ### Implementation for User Story 1
 
-- [ ] T017 [US1] Implement `runs.experiment_against` in `src/wixqa_rag/runs.py` (data-model.md, "Step 10a" and "The experiment block"; contracts/records.md, "Python names"), with one helper for the parameters that differ, used also by `_differences_of_an_experiment`, so that the command and the check count the same parameters; `runs.py` imports neither the store nor a provider
-- [ ] T018 [US1] Add step 10a to `src/wixqa_rag/making.py`: after step 10, only with a baseline; the reason lines of `experiment_against`, then `run make: refused`; otherwise the lines `baseline:` and `changed parameter:` (values with `json.dumps`) and the experiment block in `run.json` in place of `null` (contracts/cli.md; data-model.md, "Step 10a"; depends on T017)
-- [ ] T019 [US1] Add `--baseline ID` to `run make` in `src/wixqa_rag/cli.py` and pass it as the keyword `baseline` of `making.command` (contracts/cli.md; contracts/records.md, "Python names"; depends on T018)
-- [ ] T020 [US1] Run the tests of User Story 1 and every test of specs 1 to 3 of the workspace tier, and confirm that each passes with no acceptance test changed; confirm the same in `checks` and report its identifier (SC-003)
+- [x] T017 [US1] Implement `runs.experiment_against` in `src/wixqa_rag/runs.py` (data-model.md, "Step 10a" and "The experiment block"; contracts/records.md, "Python names"), with one helper for the parameters that differ, used also by `_differences_of_an_experiment`, so that the command and the check count the same parameters; `runs.py` imports neither the store nor a provider
+- [x] T018 [US1] Add step 10a to `src/wixqa_rag/making.py`: after step 10, only with a baseline; the reason lines of `experiment_against`, then `run make: refused`; otherwise the lines `baseline:` and `changed parameter:` (values with `json.dumps`) and the experiment block in `run.json` in place of `null` (contracts/cli.md; data-model.md, "Step 10a"; depends on T017)
+- [x] T019 [US1] Add `--baseline ID` to `run make` in `src/wixqa_rag/cli.py` and pass it as the keyword `baseline` of `making.command` (contracts/cli.md; contracts/records.md, "Python names"; depends on T018)
+- [x] T020 [US1] Run the tests of User Story 1 and every test of specs 1 to 3 of the workspace tier, and confirm that each passes with no acceptance test changed; confirm the same in `checks` and report its identifier (SC-003)
 
 **Checkpoint (green)**: User Story 1 is done; nothing changed for a run without a baseline
 
@@ -116,13 +116,13 @@ Rules learned from spec 3:
 
 - [x] T021 [P] [US2] Acceptance test for check AC-008 in `tests/acceptance/test_s4_ac_008_exp_k10_config.py` (no marker)
 - [x] T022 [P] [US2] Acceptance test for check AC-010 in `tests/acceptance/test_s4_ac_010_experiment_run_record.py` (marker `experiment`)
-- [ ] T023 [US2] Run both tests and confirm that each fails: AC-008 because the config is missing, AC-010 because `experiment.md` names no run
+- [x] T023 [US2] Run both tests and confirm that each fails: AC-008 because the config is missing, AC-010 because `experiment.md` names no run
 
 **Checkpoint (red)**
 
 ### Implementation for User Story 2
 
-- [ ] T024 [US2] Create `evals/configs/exp-k10.json`: the bytes of `evals/configs/baseline-001.json` with `"name": "exp-k10"` and `"top_k": 10` (contracts/records.md, "`evals/configs/exp-k10.json`"); `diff` of the two files shows two lines
+- [x] T024 [US2] Create `evals/configs/exp-k10.json`: the bytes of `evals/configs/baseline-001.json` with `"name": "exp-k10"` and `"top_k": 10` (contracts/records.md, "`evals/configs/exp-k10.json`"); `diff` of the two files shows two lines
 - [ ] T025 [US2] Run T021 and confirm that it passes, and that `python -m wixqa_rag run make --config evals/configs/exp-k10.json --set golden-001 --name exp-k10 --baseline 20261129T223523Z-baseline` without `OPENAI_API_KEY` ends as `run make: not carried out` with the reason that names the key, writing nothing; AC-010 stays red until T034
 
 **Checkpoint**: The config exists; the paid run waits for the review

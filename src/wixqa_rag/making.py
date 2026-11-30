@@ -198,9 +198,12 @@ def command(
     data_dir: Path | None = None,
     sets_dir: Path | None = None,
     runs_dir: Path | None = None,
+    baseline: str | None = None,
 ) -> int:
     """The command `run make`: prints the lines and the verdict and returns the exit code 0,
-    2 or 3. `budget_usd` is the budget as it was typed, or None for the default."""
+    2 or 3. `budget_usd` is the budget as it was typed, or None for the default. `baseline`
+    is the identifier given with `--baseline`, or None for a run that names no baseline
+    (specs/004-exp-more-passages, contracts/records.md, "Python names")."""
     # The start time, and with it the run identifier, is taken once, before step 1.
     started = datetime.now(UTC).replace(microsecond=0)
     config_file = Path(config_file)
@@ -377,6 +380,36 @@ def command(
                 "refused",
             )
 
+        # The `config` of the record (spec 3, contracts/records.md).
+        recorded_config = {
+            "dataset": {"name": manifest.name, "revision": manifest.revision},
+            "question_set": {
+                "version": the_set.version,
+                "role": the_set.role,
+                "fingerprint": the_set.fingerprint,
+            },
+            **config.document,
+            "experiment": None,
+        }
+
+        # Step 10a: the baseline of an experiment run, only when one is named
+        # (specs/004-exp-more-passages, data-model.md, "Step 10a").
+        if baseline is not None:
+            experiment, refusals = runs.experiment_against(
+                recorded_config, baseline, registry, sets
+            )
+            if experiment is None:
+                for text in refusals:
+                    cli.reason(text)
+                return cli.verdict(NAME, "refused")
+            cli.result("baseline", experiment["baseline"])
+            cli.result(
+                "changed parameter",
+                f"{experiment['parameter']}, {json.dumps(experiment['baseline_value'])} -> "
+                f"{json.dumps(experiment['value'])}",
+            )
+            recorded_config["experiment"] = experiment
+
         # The bounds, from the config, the index, the corpus file and the question set.
         prices = {price["model"]: price for price in config.prices}
         corpus = next(part for part in manifest.parts if part.role == "corpus")
@@ -482,16 +515,7 @@ def command(
         "calls_at_bound": budget_of_the_run.calls_at_bound,
         "calls_above_bound": budget_of_the_run.calls_above_bound,
         "replies_off_price": replies_off_price,
-        "config": {
-            "dataset": {"name": manifest.name, "revision": manifest.revision},
-            "question_set": {
-                "version": the_set.version,
-                "role": the_set.role,
-                "fingerprint": the_set.fingerprint,
-            },
-            **config.document,
-            "experiment": None,
-        },
+        "config": recorded_config,
     }
     summary = runs.summary_document(run_document, the_set, entries, audited.to_document())
 
@@ -504,7 +528,12 @@ def command(
         encoding="utf-8",
     )
     _write_json(written / runs.SUMMARY_FILE, summary)
-    differences = list(runs.examine(run_id, writing, sets).differences)
+    # The baseline of an experiment run stands in the registry, not next to it.
+    if baseline is None:
+        of_the_record = runs.examine(run_id, writing, sets)
+    else:
+        of_the_record = runs.examine(run_id, writing, sets, baselines_dir=registry)
+    differences = list(of_the_record.differences)
 
     # Step 15: the result lines and the verdict.
     of_status = summary["breakdowns"]["all"]["status"]

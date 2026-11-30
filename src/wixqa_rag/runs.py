@@ -853,6 +853,36 @@ def _differences_of_a_breakdown(name: str, stated: object, computed: dict | None
     return found
 
 
+def _differences_of_the_baseline_set(baseline: str, of_baseline: dict, config: dict) -> list[str]:
+    """Difference 14, and row e of step 10a of `run make`: the line that says that the
+    baseline is on another question set, or on another record of the same one; empty when
+    both configs name the same version with the same fingerprint."""
+    other, recorded = _question_set_of(of_baseline), _question_set_of(config)
+    if other.get("version") != recorded.get("version"):
+        return [
+            f"the baseline {baseline} is on the question set {other.get('version')}, "
+            f"the run is on {recorded.get('version')}"
+        ]
+    if other.get("fingerprint") != recorded.get("fingerprint"):
+        return [
+            f"the baseline {baseline} is on another record of the question set "
+            f"{recorded.get('version')}"
+        ]
+    return []
+
+
+def _parameters_that_differ(of_baseline: dict, config: dict, on_another_set: bool) -> list[str]:
+    """The parameters in which a config differs from the config of its baseline, sorted, as
+    the check of an experiment run and step 10a of `run make` count them: those of
+    `config_differences`, without the leaves under `question_set` when the two are on
+    another question set, which difference 14 reports on its own."""
+    return [
+        path
+        for path in config_differences(of_baseline, config)
+        if not (on_another_set and path.startswith("question_set."))
+    ]
+
+
 def _differences_of_an_experiment(
     name: str,
     config: dict,
@@ -892,32 +922,20 @@ def _differences_of_an_experiment(
         return found
 
     # Difference 14: the question set of the baseline.
-    other = _question_set_of(of_baseline)
-    on_another_set = False
-    if other.get("version") != recorded.get("version"):
-        on_another_set = True
-        found.append(
-            f"the baseline {baseline} is on the question set {other.get('version')}, "
-            f"the run is on {recorded.get('version')}"
-        )
-    elif other.get("fingerprint") != recorded.get("fingerprint"):
-        on_another_set = True
-        found.append(
-            f"the baseline {baseline} is on another record of the question set "
-            f"{recorded.get('version')}"
-        )
+    of_the_set = _differences_of_the_baseline_set(baseline, of_baseline, config)
+    found.extend(of_the_set)
+    on_another_set = bool(of_the_set)
 
     # Difference 16: exactly the one parameter differs, with the two recorded values.
     if not isinstance(parameter, str):
         return found
-    differing = config_differences(of_baseline, config)
     found.extend(
         f"the config differs from the baseline {baseline} in {path}, "
         "which is not the parameter the experiment names"
-        for path in differing
-        if path != parameter and not (on_another_set and path.startswith("question_set."))
+        for path in _parameters_that_differ(of_baseline, config, on_another_set)
+        if path != parameter
     )
-    if parameter not in differing:
+    if parameter not in config_differences(of_baseline, config):
         found.append(f"the config does not differ from the baseline {baseline} in {parameter}")
     if "baseline_value" in experiment:
         in_baseline = _leaves(of_baseline).get(parameter)
@@ -937,13 +955,20 @@ def _differences_of_an_experiment(
 
 
 def _examine(
-    name: str, runs: Path, sets: Path, *, with_experiment: bool = True, any_name: bool = False
+    name: str,
+    runs: Path,
+    sets: Path,
+    *,
+    with_experiment: bool = True,
+    any_name: bool = False,
+    baselines: Path | None = None,
 ) -> RunExamination:
     """The check of the record in the directory `name` of the registry. A file that cannot
     be read stops the examination of what depends on it; every difference that can still be
     found is reported. `with_experiment` is False for the record of a baseline, which is
     checked by the differences 1 to 12 only. `any_name` lets the check of the registry
-    examine a directory whose name is not a run identifier."""
+    examine a directory whose name is not a run identifier. `baselines` is the runs
+    directory in which the baseline of an experiment run is looked for; without it, `runs`."""
     directory = runs / name
     differences: list[str] = []
 
@@ -1070,7 +1095,11 @@ def _examine(
 
     # Differences 13 to 16 and 20: an experiment run.
     if with_experiment and config is not None and isinstance(config.get("experiment"), dict):
-        differences.extend(_differences_of_an_experiment(name, config, question_set, runs, sets))
+        differences.extend(
+            _differences_of_an_experiment(
+                name, config, question_set, runs if baselines is None else baselines, sets
+            )
+        )
 
     # The entries that were asked; counted when every line could be read.
     asked = sum(1 for entry in entries if entry.get("status") != metrics.NOT_ASKED)
@@ -1087,14 +1116,86 @@ def _examine(
     )
 
 
-def examine(run: str, runs_dir: Path | None = None, sets_dir: Path | None = None) -> RunExamination:
+def examine(
+    run: str,
+    runs_dir: Path | None = None,
+    sets_dir: Path | None = None,
+    *,
+    baselines_dir: Path | None = None,
+) -> RunExamination:
     """The check of `run check` for one record, without printing. Without `runs_dir`, in
-    `evals/runs`; without `sets_dir`, with the sets of `evals/golden`. Raises `RunNotFound`
-    when the text is not a run identifier or the registry has no directory of that name."""
+    `evals/runs`; without `sets_dir`, with the sets of `evals/golden`. The baseline of an
+    experiment run is looked for in `baselines_dir`, or without it in the runs directory:
+    `run make` checks a new record next to the registry, against a baseline in the registry.
+    Raises `RunNotFound` when the text is not a run identifier or the registry has no
+    directory of that name."""
     runs = _runs_directory(runs_dir)
     if not is_valid_run_id(run) or not (runs / run).is_dir():
         raise RunNotFound(run, runs)
-    return _examine(run, runs, _sets_directory(sets_dir))
+    baselines = None if baselines_dir is None else Path(baselines_dir)
+    return _examine(run, runs, _sets_directory(sets_dir), baselines=baselines)
+
+
+def experiment_against(
+    config: dict, baseline: str, runs_dir: Path | None = None, sets_dir: Path | None = None
+) -> tuple[dict | None, list[str]]:
+    """Step 10a of `run make` (specs/004-exp-more-passages, data-model.md): `config` is the
+    `config` object that the run will record, `baseline` the identifier given with
+    `--baseline`. Returns the experiment block and an empty list, or None and every reason
+    line of the step that can be examined, in the order of its table. Reads files only."""
+    runs, sets = _runs_directory(runs_dir), _sets_directory(sets_dir)
+    reasons: list[str] = []
+
+    # Row a: the baseline is a run of the runs directory of this run.
+    examination = None
+    if is_valid_run_id(baseline) and (runs / baseline).is_dir():
+        examination = _examine(baseline, runs, sets, with_experiment=False)
+    else:
+        reasons.append(f"the baseline {baseline} does not exist in {runs.as_posix()}")
+
+    # Rows b and c: the baseline passes its check, as the check of an experiment run
+    # examines it (differences 1 to 12), and is complete.
+    if examination is not None:
+        if examination.differences:
+            reasons.append(f"the baseline {baseline} does not pass its check")
+        if examination.incomplete:
+            reasons.append(f"the baseline {baseline} is {_incomplete(examination)}")
+
+    # Row d: the question set of the run is a golden set.
+    recorded = _question_set_of(config)
+    role = recorded.get("role")
+    if role != "golden":
+        reasons.append(
+            f"the run is an experiment on the {role} set {recorded.get('version')}; "
+            "an experiment run is made on a golden set"
+        )
+
+    # Rows e to g: the question set of the baseline, and exactly one parameter.
+    of_baseline = None if examination is None else _config_of(examination.run_document)
+    differing: list[str] = []
+    if of_baseline is not None:
+        of_the_set = _differences_of_the_baseline_set(baseline, of_baseline, config)
+        reasons.extend(of_the_set)
+        differing = _parameters_that_differ(of_baseline, config, bool(of_the_set))
+        if not differing:
+            reasons.append(
+                f"the config does not differ from the baseline {baseline} in any parameter"
+            )
+        elif len(differing) > 1:
+            reasons.append(
+                f"the config differs from the baseline {baseline} in {len(differing)} "
+                f"parameters: {', '.join(differing)}; an experiment run differs in exactly one"
+            )
+
+    if reasons:
+        return None, reasons
+    parameter = differing[0]
+    return {
+        "baseline": baseline,
+        "parameter": parameter,
+        "baseline_value": _leaves(of_baseline).get(parameter),
+        "value": _leaves(config).get(parameter),
+    }, []
 
 
 # --- The three commands -------------------------------------------------------------------------

@@ -229,6 +229,7 @@ def _run_make(arguments: argparse.Namespace) -> int:
         arguments.data_dir,
         arguments.sets_dir,
         arguments.runs_dir,
+        baseline=arguments.baseline,
     )
 
 
@@ -458,6 +459,11 @@ def build_parser() -> argparse.ArgumentParser:
         type=Path,
         metavar="DIR",
         help="the data directory; without it, the default data directory",
+    )
+    make.add_argument(
+        "--baseline",
+        metavar="ID",
+        help="the identifier of the baseline run; with it, the run is an experiment run",
     )
     _add_registry(make)
     return parser
