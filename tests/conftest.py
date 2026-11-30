@@ -44,6 +44,11 @@ VERDICT_LINE = re.compile(
     r"(dataset fetch|dataset check|index build|audit|set build|set check"
     r"|run report|run check|run compare): (done|passed|failed|refused|not carried out)"
     r"|run make: (done|stopped|refused|not carried out)"
+    # The commands of spec 009 (specs/009-judge-and-calibration/contracts/cli.md): `judge make`
+    # alone has the verdict word `stopped`, for a judging that stopped at its budget.
+    r"|(calibration build|calibration check|judge check|judge report):"
+    r" (done|passed|failed|refused|not carried out)"
+    r"|judge make: (done|stopped|refused|not carried out)"
 )
 
 HARNESS_DATA = REPOSITORY_ROOT / "tests" / "data" / "harness"
@@ -1011,3 +1016,52 @@ def titled_indexes_absent():
     _remove_titled_indexes()
     yield
     _remove_titled_indexes()
+
+
+# --- The example of spec 009 (specs/009-judge-and-calibration, "Acceptance Checks") -------------
+
+# What the acceptance checks of spec 009 write under `data/` of the checkout, typed at the
+# repository root: the calibration sets they build (`data/calibration`, and
+# `data/calibration-other` for AC-009), the copy of the example runs (`data/runs-judge`), the
+# files the commands of the checks write (`data/first.json`, `data/before.txt`), the requests
+# the stand-in judge receives (`data/stand-in-requests`) and the judgings that fail their check
+# (`data/rejected-judgings`); and the copies of AC-009 (`data/runs-invalid-003`).
+JUDGE_CHECK_PATHS = tuple(
+    REPOSITORY_ROOT / "data" / name
+    for name in (
+        "calibration",
+        "calibration-other",
+        "runs-judge",
+        "runs-judge.writing",
+        "runs-invalid-003",
+        "first.json",
+        "before.txt",
+        "stand-in-requests",
+        "rejected-judgings",
+    )
+)
+
+
+def _remove_judge_check_paths() -> None:
+    for path in JUDGE_CHECK_PATHS:
+        assert REPOSITORY_ROOT / "data" in path.parents, "only a path under data/ is removed"
+        if path.is_dir():
+            shutil.rmtree(path)
+        elif path.exists():
+            path.unlink()
+
+
+@pytest.fixture
+def judge_check_data():
+    """The paths under `data/` that the checks of spec 009 name, absent before the test and
+    removed after it.
+
+    The spec says: "Every check starts with `data/` absent". The checks are typed at the
+    repository root and their command lines are not changed, so a file left by another test
+    or an operator would change what `ls`, `cp -r` and `cmp` see. `data/` is ignored by Git;
+    the fixture removes exactly the paths of `JUDGE_CHECK_PATHS` and nothing else under it,
+    so the dataset copy and the files of other checks stay (never `evals/`).
+    """
+    _remove_judge_check_paths()
+    yield REPOSITORY_ROOT / "data"
+    _remove_judge_check_paths()

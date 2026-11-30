@@ -1,0 +1,30 @@
+{
+  "name": "harness-same-model",
+  "model": "example-model",
+  "layout": "judge-v1",
+  "rubric": {
+    "correct": "Judge whether the answer resolves the question as the reference answer does. Reply with the verdict accept or reject and a short reason.",
+    "grounded": "Judge whether every statement of the answer is supported by the context. Reply with the verdict accept or reject and a short reason."
+  },
+  "reply_format": "verdict-reason-v1",
+  "request": {
+    "reasoning_effort": "none",
+    "max_output_tokens": 200,
+    "temperature": null,
+    "prompt_cache": "off",
+    "service_tier": "default"
+  },
+  "limits": {
+    "timeout_seconds": 20,
+    "max_calls": 2,
+    "retry_wait_seconds": 0
+  },
+  "concurrency": 1,
+  "prices": [
+    {
+      "model": "example-model",
+      "usd_per_million_input_tokens": 1.0,
+      "usd_per_million_output_tokens": 2.0
+    }
+  ]
+}
