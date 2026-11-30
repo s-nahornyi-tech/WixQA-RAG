@@ -14,6 +14,11 @@ Covers:
   passes only when every combination run in it passes"; "A run that is not a combination run
   MUST be checked exactly as before this feature"; research.md, section 13, point 5: a
   record with no key `combination` is not examined by difference 22;
+- data-model.md, "The measuring run of a changed parameter", step 3: "A run is never
+  examined again inside its own check, so two records that name each other cannot make the
+  check loop": the check ends, with the lines of the contract, when two combination records
+  name each other, or one names itself, as a measuring run (added after the code, at the
+  request of the code review of d3cc37b);
 - data-model.md, "The combination entry", rule 3: `combination` is not a parameter:
   `runs.config_differences` and the leaves of a config leave it out, as they leave out
   `experiment`;
@@ -51,6 +56,7 @@ from _combination_helpers import (
     as_made,
     change_run,
     change_summary,
+    copy_run,
     copy_with_a_combination_entry,
     read_run,
 )
@@ -594,3 +600,124 @@ def test_the_check_of_the_registry_with_the_combination_run_passes(registry, cap
     lines = capsys.readouterr().out.splitlines()
     assert exit_code == 0, lines
     assert "failed runs: 0" in lines and lines[-1] == "run check: passed"
+
+
+# =============================================================================================
+# Records that name each other, or themselves, as measuring runs
+# =============================================================================================
+#
+# Added after the code (commit 50268ec), as extra coverage that the code review of d3cc37b
+# asked for; they were not written red before it. The project has no pytest timeout: a check
+# that examined a run again inside its own check would recurse until Python raises
+# `RecursionError`, and the test would fail on it rather than finish.
+
+
+def a_second_combination_record(registry: Registry) -> str:
+    """A copy of `comb` under an identifier of its own: a second combination record that
+    passes its check as `comb` does, until a test changes it."""
+    return copy_run(registry.directory, registry.comb, f"{registry.comb}-twin")
+
+
+def names_as_measuring_run(registry: Registry, run: str, measuring: str) -> None:
+    """The record `run` names `measuring` as the measuring run of `retrieval.top_k`."""
+    change_run(
+        registry.directory,
+        run,
+        lambda document: the_change(document["config"]["combination"], "retrieval.top_k").update(
+            experiment_run=measuring
+        ),
+    )
+
+
+def not_a_measuring_run(registry: Registry, run: str) -> str:
+    return (
+        f"{run} is not an experiment run that measured retrieval.top_k from 3 to 4 on the "
+        f"baseline {registry.base}"
+    )
+
+
+def test_two_combination_records_that_name_each_other_end_their_check(registry, capsys):
+    """data-model.md, "The measuring run of a changed parameter", step 3: "A run is never
+    examined again inside its own check, so two records that name each other cannot make the
+    check loop"; contracts/cli.md, "The lines of difference 22", "The measuring run".
+
+    Added after the code (commit 50268ec), as extra coverage that the code review of d3cc37b
+    asked for.
+
+    `comb` names its copy `twin` as the measuring run of `retrieval.top_k`, and `twin` names
+    `comb`. The check of `comb` examines `twin`; inside it, `comb` is not examined again and
+    only its `run.json` is compared: `comb` has no experiment entry, so `twin` fails its
+    check. Each record is reported with the two lines of the measuring run, and with no
+    other line; the check of one run and the check of the registry end with `failed`."""
+    comb = registry.comb
+    twin = a_second_combination_record(registry)
+    names_as_measuring_run(registry, comb, twin)
+    names_as_measuring_run(registry, twin, comb)
+
+    for run, other in ((comb, twin), (twin, comb)):
+        assert sorted(registry.differences(run)) == sorted(
+            [
+                f"the experiment run {other} of retrieval.top_k does not pass its check",
+                not_a_measuring_run(registry, other),
+            ]
+        ), run
+
+    capsys.readouterr()
+    exit_code = runs().check(comb, registry.directory, registry.pool.sets)
+    lines = capsys.readouterr().out.splitlines()
+    assert exit_code == 1, lines
+    including(
+        lines, f"difference: the experiment run {twin} of retrieval.top_k does not pass its check"
+    )
+    including(lines, f"difference: {not_a_measuring_run(registry, twin)}")
+    assert lines[-1] == "run check: failed", lines
+
+    exit_code = runs().check(None, registry.directory, registry.pool.sets)
+    lines = capsys.readouterr().out.splitlines()
+    assert exit_code == 1, lines
+    assert "failed runs: 2" in lines, lines
+    for run, other in ((comb, twin), (twin, comb)):
+        including(
+            lines,
+            f"difference: {run}: the experiment run {other} of retrieval.top_k does not pass "
+            "its check",
+        )
+        including(lines, f"difference: {run}: {not_a_measuring_run(registry, other)}")
+    assert lines[-1] == "run check: failed", lines
+
+
+def test_a_combination_record_that_names_itself_ends_its_check(registry, capsys):
+    """data-model.md, "The measuring run of a changed parameter", step 3: "A run is never
+    examined again inside its own check"; contracts/cli.md, "The lines of difference 22",
+    "The measuring run".
+
+    Added after the code (commit 50268ec), as extra coverage that the code review of d3cc37b
+    asked for.
+
+    `comb` names itself as the measuring run of `retrieval.top_k`. It is not examined again
+    inside its own check, so it gets no line `does not pass its check` for itself; its
+    `run.json` has no experiment entry, so it is reported with the one line `<comb> is not an
+    experiment run that measured ...`. The check of the run and the check of the registry end
+    with `failed`."""
+    comb = registry.comb
+    names_as_measuring_run(registry, comb, comb)
+
+    assert registry.differences() == [not_a_measuring_run(registry, comb)]
+
+    capsys.readouterr()
+    exit_code = runs().check(comb, registry.directory, registry.pool.sets)
+    lines = capsys.readouterr().out.splitlines()
+    assert exit_code == 1, lines
+    assert [line for line in lines if line.startswith("difference: ")] == [
+        f"difference: {not_a_measuring_run(registry, comb)}"
+    ], lines
+    assert lines[-1] == "run check: failed", lines
+
+    exit_code = runs().check(None, registry.directory, registry.pool.sets)
+    lines = capsys.readouterr().out.splitlines()
+    assert exit_code == 1, lines
+    assert "failed runs: 1" in lines, lines
+    assert [line for line in lines if line.startswith("difference: ")] == [
+        f"difference: {comb}: {not_a_measuring_run(registry, comb)}"
+    ], lines
+    assert lines[-1] == "run check: failed", lines
