@@ -170,3 +170,51 @@ def test_a_run_label_not_of_the_form_run_name_is_refused(typed, label):
     assert [line for line in done.stdout.splitlines() if line.startswith("::error")], (
         f"an `::error` line is printed; got {done.stdout!r}"
     )
+
+
+# --- The two free labels of spec 7 (specs/007-exp-reranker/contracts/workflow.md, "Labels":
+# "Each label is removed when its job has ended, as the existing labels are") ----------------
+
+
+@pytest.mark.parametrize("label", ["rerank:digests", "rerank:check"])
+def test_a_rerank_label_is_removed_with_one_call(typed, label):
+    done, calls = typed(label)
+    assert done.returncode == 0, done.stdout + done.stderr
+    word = label.removeprefix("rerank:")
+    assert calls == [f"api --method DELETE repos/owner/repository/issues/17/labels/rerank%3A{word}"]
+
+
+@pytest.mark.parametrize(
+    "label",
+    [
+        "rerank:other",
+        "rerank:",
+        "rerank:digests/../x",
+        "rerank:check ",
+        "rerank:Check",
+        "rerank:digests?x=1",
+        "rerank:check%2F",
+    ],
+    ids=["other", "empty", "dots", "trailing-space", "capital", "query", "encoded-slash"],
+)
+def test_a_rerank_label_that_is_not_one_of_the_two_is_refused(typed, label):
+    """The two labels `rerank:*` are fixed texts: any other label of the group reaches no API
+    call, and the step fails with an `::error` line."""
+    done, calls = typed(label)
+    assert calls == [], f"the label {label!r} reaches no API call; gh was called with {calls}"
+    assert done.returncode != 0, "the step fails for a label it refuses"
+    assert [line for line in done.stdout.splitlines() if line.startswith("::error")], (
+        f"an `::error` line is printed; got {done.stdout!r}"
+    )
+
+
+def test_the_job_waits_for_the_two_rerank_jobs_and_runs_for_their_labels():
+    """The job removes a label after the job that the label started: `needs` names
+    `rerank-digests` and `rerank-check`, and its `if` names both labels."""
+    job = the_job()
+    (needs,) = [line for line in job if line.strip().startswith("needs:")]
+    named = [name.strip() for name in needs.split(":", 1)[1].strip().strip("[]").split(",")]
+    assert "rerank-digests" in named and "rerank-check" in named, needs
+    text = "\n".join(job)
+    condition = text[text.index("if:") : text.index("runs-on:")]
+    assert "'rerank:digests'" in condition and "'rerank:check'" in condition, condition

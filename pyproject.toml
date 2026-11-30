@@ -8,6 +8,16 @@ dependencies = [
     "psycopg[binary]",
 ]
 
+[project.optional-dependencies]
+# The local reranker of spec 007 (specs/007-exp-reranker/research.md, sections 1 and 2). Installed
+# only with "uv sync --locked --extra rerank", by the two jobs of the workflow "acceptance" that
+# use a reranker; every other command installs without it.
+rerank = [
+    "onnxruntime>=1.32,<1.33",
+    "tokenizers>=0.23.3,<0.24",
+    "numpy>=2.5,<3",
+]
+
 [dependency-groups]
 dev = [
     "pytest",
@@ -31,6 +41,7 @@ markers = [
     "paid: calls the generation provider and spends money; runs only for the label acceptance:paid",
     "baseline: needs the recorded baseline run in evals/runs/",
     "experiment: needs the recorded runs of an experiment and its experiment document",
+    "reranker: needs the runtime of the reranker and the model files of a recipe; runs only in the job of rerank:check",
 ]
 
 [tool.ruff]

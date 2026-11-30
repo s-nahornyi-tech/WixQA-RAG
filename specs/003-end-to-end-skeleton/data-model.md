@@ -32,9 +32,9 @@ One JSON document that fixes everything the pipeline does with a question (FR-00
 | `prompts.no_answer` | string | The sentence for "cannot answer" | `I don't know.` |
 | `retrieval.similarity` | string | `cosine` | `cosine` |
 | `retrieval.search` | string | `exact` | `exact` |
-| `retrieval.top_k` | integer | At least 1 | 5 |
-| `reranking.enabled` | boolean | `false`: this feature has no reranker | `false` |
-| `context.passages` | string | `all-retrieved`: every retrieved passage, in order | `all-retrieved` |
+| `retrieval.top_k` | integer | At least 1 *(Changed on 2026-11-30 by spec 007, `specs/007-exp-reranker`, FR-005: k is the number of passages passed to generation, and also the number of candidates the search returns when no reranker is used; with a reranking recipe the search returns the recipe's N candidates.)* | 5 |
+| `reranking.enabled` | boolean | `false`: this feature has no reranker *(Changed on 2026-11-30 by spec 007, `specs/007-exp-reranker`, FR-005: the field is `false`, no reranker, or the name of a reranking recipe; see `specs/007-exp-reranker/data-model.md`, "The setting `reranking.enabled`".)* | `false` |
+| `context.passages` | string | `all-retrieved`: every retrieved passage, in order *(Changed on 2026-11-30 by spec 007, `specs/007-exp-reranker`, FR-005: "every retrieved passage" is every passage of the list that retrieval hands on: the retrieved list without a reranker, the first k of the reranked order with one. The value is unchanged.)* | `all-retrieved` |
 | `context.passage_text` | string | `whole`: the text as the index stores it | `whole` |
 | `generation.reasoning_effort` | string | Sent as it stands | `none` |
 | `generation.max_output_tokens` | integer | At least 1 | 1000 |

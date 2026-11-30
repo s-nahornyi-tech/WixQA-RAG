@@ -1,0 +1,41 @@
+{
+  "version": "titled",
+  "role": "golden",
+  "dataset": {
+    "name": "titled",
+    "revision": null,
+    "parts": [
+      {
+        "name": "ttq",
+        "rows": 2,
+        "sha256": "1b5cde1f7f02a1744b7b011dee4ec8a9f2b492be02eb770a0bd01b14fdfb9b6c"
+      }
+    ]
+  },
+  "rule": {
+    "kind": "draw",
+    "method": "sha256-order-v1",
+    "seed": 1,
+    "take": [
+      {
+        "part": "ttq",
+        "questions": 2
+      }
+    ]
+  },
+  "questions": [
+    {
+      "id": "ttq-001",
+      "article_ids": [
+        "tt-001"
+      ]
+    },
+    {
+      "id": "ttq-002",
+      "article_ids": [
+        "tt-002"
+      ]
+    }
+  ],
+  "count": 2
+}

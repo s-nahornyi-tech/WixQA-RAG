@@ -402,11 +402,10 @@ def command(
         return _stop(f"the result {check_id} exists in {results_dir.as_posix()}", "refused")
 
     # Step 5: the data directory passes the dataset check, and the question set its check.
-    checked_data = making.check_data_and_set(NAME, question_set, data_dir, sets_dir)
-    if isinstance(checked_data, int):
-        return checked_data
-    directory, manifest, _, checked = checked_data
-    the_set = checked.question_set
+    examined = making.examined_data(NAME, question_set, data_dir, sets_dir)
+    if isinstance(examined, int):
+        return examined
+    directory, manifest, the_set = examined
     cli.result("question set", f"{the_set.version} ({the_set.role})")
     cli.result("questions", len(the_set.questions))
 
@@ -469,7 +468,7 @@ def command(
         cli.result("candidates per list", ", ".join(str(n) for n in CANDIDATES))
 
         # Step 9: the bound of a question is covered by the budget.
-        texts = making._question_texts(directory, manifest)
+        texts = making.question_texts(directory, manifest)
         asked = [(question, texts[question], gold) for question, gold in the_set.questions]
         longest_question = max((len(text.encode("utf-8")) for _, text, _ in asked), default=0)
         price = _exact(price_per_million)

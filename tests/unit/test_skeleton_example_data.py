@@ -120,17 +120,44 @@ CONFIG_NAMES = (
 # "Acceptance Checks", the table of configs); tests/unit/test_exp_k4_example_data.py tests
 # their content.
 CONFIG_NAMES_OF_SPEC_4 = ("harness-k4", "harness-k4-two-changes", "harness-budget-k4")
+# The configs that spec 5 adds to the same directory (specs/005-exp-title-in-passage/spec.md,
+# "Acceptance Checks", the table of the example data); tests/unit/test_titled_example_data.py
+# tests their content.
+CONFIG_NAMES_OF_SPEC_5 = ("titled-a", "titled-b")
+# Spec 5 appends six texts to `embedding.json` and two questions to `generation.json`, after
+# those of spec 3 (specs/005-exp-title-in-passage/tasks.md, T005); the tests of this file read
+# the entries of spec 3, the first sixteen and the first nine, and
+# tests/unit/test_titled_example_data.py reads the others.
+TEXTS_OF_SPEC_3 = 16
+REPLIES_OF_SPEC_3 = 9
 # The configs that spec 006 adds to the same directory (specs/006-exp-hybrid-search/spec.md,
 # "Acceptance Checks", the table of configs); tests/unit/test_hybrid_example_data.py tests
 # their content.
 CONFIG_NAMES_OF_SPEC_6 = ("harness-hybrid", "harness-method-dense", "harness-method-unknown")
+# The stand-in file and the configs that spec 7 adds (specs/007-exp-reranker/spec.md,
+# "Acceptance Checks", "The example data"); tests/unit/test_rerank_example_data.py tests
+# their content.
+STAND_IN_FILES_OF_SPEC_7 = ("stand-in/rerank.json",)
+CONFIG_NAMES_OF_SPEC_7 = (
+    "harness-rerank",
+    "harness-rerank-k4",
+    "harness-rerank-unknown",
+    "harness-rerank-n2",
+)
 EXPECTED_FILES = sorted(
     [
         "stand-in/embedding.json",
         "stand-in/generation.json",
+        *STAND_IN_FILES_OF_SPEC_7,
         *(
             f"configs/{name}.json"
-            for name in (*CONFIG_NAMES, *CONFIG_NAMES_OF_SPEC_4, *CONFIG_NAMES_OF_SPEC_6)
+            for name in (
+                *CONFIG_NAMES,
+                *CONFIG_NAMES_OF_SPEC_4,
+                *CONFIG_NAMES_OF_SPEC_5,
+                *CONFIG_NAMES_OF_SPEC_6,
+                *CONFIG_NAMES_OF_SPEC_7,
+            )
         ),
         *(
             f"harness-one-more-article/{name}"
@@ -155,7 +182,7 @@ def test_the_example_data_of_spec_3_is_these_files_and_no_other():
         if file.is_file()
     )
     assert found == EXPECTED_FILES
-    assert len(found) == 2 + 5 + 3 + 3 + 5 + 3 * 7
+    assert len(found) == 2 + 5 + 3 + 2 + 3 + 5 + 3 * 7 + 1 + 4
 
 
 @pytest.mark.parametrize("name", EXPECTED_FILES)
@@ -253,9 +280,11 @@ def test_the_embedding_stand_in_names_its_model_its_size_and_its_price():
 def test_the_embedding_stand_in_has_sixteen_texts_and_none_twice():
     """data-model.md: "Sixteen texts": six passages and ten questions. "Stand-in directory",
     rules: "No text and no question occurs twice." """
-    texts = [entry["text"] for entry in embedding_file()["texts"]]
+    every_text = [entry["text"] for entry in embedding_file()["texts"]]
+    texts = every_text[:TEXTS_OF_SPEC_3]
     assert len(texts) == 16
     assert len(set(texts)) == 16
+    assert len(set(every_text)) == len(every_text)
     assert all(type(text) is str and text for text in texts)
 
 
@@ -280,7 +309,8 @@ def test_every_stand_in_text_of_a_passage_is_a_passage_of_the_harness():
     `tests/data/harness/`, and every passage has its text in the file: a build of the index
     `harness` with the stand-in finds a vector for each."""
     question_texts = {row["question"] for row in questions().values()}
-    of_passages = {text for text in embedding_by_text() if text not in question_texts}
+    of_spec_3 = [entry["text"] for entry in embedding_file()["texts"][:TEXTS_OF_SPEC_3]]
+    of_passages = {text for text in of_spec_3 if text not in question_texts}
     assert of_passages == {text for _, _, text in passages()}
 
 
@@ -306,7 +336,7 @@ def test_the_vector_of_a_passage_has_1_at_the_position_of_its_article(position):
 def test_the_last_ten_texts_are_the_questions_as_published_in_order():
     """data-model.md, `texts[].text`: "a question as published". The ten questions of `hxa`,
     `hxb` and `hxc` in the order of the dataset."""
-    texts = [entry["text"] for entry in embedding_file()["texts"][6:]]
+    texts = [entry["text"] for entry in embedding_file()["texts"][6:TEXTS_OF_SPEC_3]]
     assert texts == [row["question"] for row in questions().values()]
 
 
@@ -425,7 +455,7 @@ def test_the_generation_stand_in_names_its_model():
 def test_the_generation_stand_in_lists_nine_questions_in_order_and_none_twice():
     """data-model.md, the table of `generation.json`: every question of the dataset but
     `hxa-005`, which is "not listed: the embedding fails first"."""
-    listed = [entry["question"] for entry in generation_file()["questions"]]
+    listed = [entry["question"] for entry in generation_file()["questions"]][:REPLIES_OF_SPEC_3]
     assert listed == [questions()[question]["question"] for question in REPLIES]
     assert len(set(listed)) == 9
     assert questions()["hxa-005"]["question"] not in listed
@@ -600,7 +630,14 @@ def test_the_configs_directory_holds_the_five_configs():
     """tasks.md, T008: the five configs, one file `<name>.json` each."""
     names = sorted(entry.name for entry in CONFIGS.iterdir())
     assert names == sorted(
-        f"{name}.json" for name in (*CONFIG_NAMES, *CONFIG_NAMES_OF_SPEC_4, *CONFIG_NAMES_OF_SPEC_6)
+        f"{name}.json"
+        for name in (
+            *CONFIG_NAMES,
+            *CONFIG_NAMES_OF_SPEC_4,
+            *CONFIG_NAMES_OF_SPEC_5,
+            *CONFIG_NAMES_OF_SPEC_6,
+            *CONFIG_NAMES_OF_SPEC_7,
+        )
     )
 
 

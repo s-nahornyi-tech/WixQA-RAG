@@ -47,9 +47,13 @@ jobs:
       DATABASE_URL: postgresql://postgres@localhost:5432/wixqa
 
     steps:
+      # The whole history, not only the last commit: a test marked "experiment" compares the
+      # files of an index with an earlier commit that names them (AC-008 of
+      # specs/005-exp-title-in-passage/spec.md compares evals/indexes/wixqa-001 with 67e2066).
       - name: Check out the code
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          fetch-depth: 0
           persist-credentials: false
 
       # The uv version comes from the range in pyproject.toml ([tool.uv] required-version).
@@ -79,13 +83,17 @@ jobs:
       # section 16). The tests marked "experiment" read the recorded runs of an experiment and its
       # experiment document, which are on the branch, and run here
       # (specs/004-exp-more-passages/research.md, section 6;
-      # specs/006-exp-hybrid-search/research.md, section 10).
-      # The report is written outside the repository.
+      # specs/005-exp-title-in-passage/research.md, section 8;
+      # specs/006-exp-hybrid-search/research.md, section 10; specs/007-exp-reranker/plan.md,
+      # "Points the spec leaves open", 7). The tests marked "reranker" need the
+      # runtime of the reranker and its model files, and run only in the job of the label
+      # "rerank:check" of the workflow "acceptance" (specs/007-exp-reranker/research.md,
+      # section 10). The report is written outside the repository.
       - name: Tests
         id: tests
         if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         run: >-
-          uv run pytest -m "not provider and not real_data and not paid"
+          uv run pytest -m "not provider and not real_data and not paid and not reranker"
           --junit-xml="${RUNNER_TEMP}/junit-checks.xml"
 
       - name: Publish the test results as annotations

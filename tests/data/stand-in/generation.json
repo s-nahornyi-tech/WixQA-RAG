@@ -53,6 +53,18 @@
       "text": "The Basic plan includes 3 mailboxes for each domain.",
       "input_tokens": 1000,
       "output_tokens": 100
+    },
+    {
+      "question": "The other account got the email about my site. How is the transfer of the site confirmed?",
+      "text": "The other person opens the email, selects Accept transfer and signs in to the account that receives the site.",
+      "input_tokens": 1000,
+      "output_tokens": 100
+    },
+    {
+      "question": "How do I delete a site that I no longer need?",
+      "text": "Open the list of your sites, select the three dots next to the site and select Move to Trash.",
+      "input_tokens": 1000,
+      "output_tokens": 100
     }
   ]
 }

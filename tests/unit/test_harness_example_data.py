@@ -216,7 +216,8 @@ EXAMPLE_FILES = sorted(
 def test_the_example_data_of_spec_2_exists():
     """tasks.md, T005 to T008: 5 files of the data directory, 10 question-set records, and
     three files for each of the 4 + 9 run records."""
-    assert len(EXAMPLE_FILES) == 5 + 10 + 3 * (4 + 9)
+    # + 1: the question set `titled` of spec 5 (specs/005-exp-title-in-passage/tasks.md, T005).
+    assert len(EXAMPLE_FILES) == 5 + 10 + 1 + 3 * (4 + 9)
 
 
 @pytest.mark.parametrize("name", EXAMPLE_FILES)
@@ -391,7 +392,9 @@ def expected_rule(version: str) -> dict:
 def test_the_sets_directory_holds_the_ten_records():
     """tasks.md, T006: the ten question-set records, one file `<version>.json` each."""
     names = sorted(entry.name for entry in SETS.iterdir())
-    assert names == sorted(f"{version}.json" for version in VERSIONS)
+    # And the question set `titled` of spec 5 (specs/005-exp-title-in-passage/tasks.md, T005),
+    # which tests/unit/test_titled_example_data.py tests.
+    assert names == sorted(f"{version}.json" for version in (*VERSIONS, "titled"))
 
 
 @pytest.mark.parametrize("version", VERSIONS)

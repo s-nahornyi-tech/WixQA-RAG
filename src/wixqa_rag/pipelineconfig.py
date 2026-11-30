@@ -66,6 +66,9 @@ class PipelineConfig:
     prices: list[dict]
     # `dense` when the config has no `retrieval.method`, else the method it names.
     method: str = DENSE
+    # The name of the reranking recipe of `reranking.enabled`, or None for `false`
+    # (specs/007-exp-reranker, FR-001).
+    reranking: str | None = None
 
 
 def _is_text(value: object) -> bool:
@@ -92,6 +95,20 @@ def _is_index(value: object) -> bool:
     )
 
 
+def _is_reranking(value: object) -> bool:
+    """`false`, or the name of a reranking recipe: lower-case letters, digits and single
+    hyphens, and neither `false` nor `true`, so that a boolean written as text is not sound
+    (specs/007-exp-reranker, data-model.md, "The setting `reranking.enabled`"). Which names
+    are known is decided at step 4b, not here."""
+    if value is False:
+        return True
+    return (
+        isinstance(value, str)
+        and _NAME.fullmatch(value) is not None
+        and value not in ("false", "true")
+    )
+
+
 def _the_text(wanted: str):
     return lambda value: isinstance(value, str) and value == wanted
 
@@ -112,7 +129,11 @@ _FIELDS = (
         lambda value: _is_whole(value) and value >= 1,
         "a whole number of 1 or more",
     ),
-    ("reranking.enabled", lambda value: value is False, "false"),
+    (
+        "reranking.enabled",
+        _is_reranking,
+        "false or the name of a reranking recipe of lower-case letters, digits and single hyphens",
+    ),
     ("context.passages", _the_text("all-retrieved"), "all-retrieved"),
     ("context.passage_text", _the_text("whole"), "whole"),
     ("generation.reasoning_effort", _is_filled_text, "a text"),
@@ -211,6 +232,12 @@ def read(file: Path) -> PipelineConfig:
     method = DENSE
     if "method" in document["retrieval"]:
         method = _method(document["retrieval"]["method"])
+    # A method of spec 006 with a reranking recipe of spec 007: no spec defines the two
+    # together, so such a config is not sound until one does.
+    if method != DENSE and values["reranking.enabled"] is not False:
+        raise NotSound(
+            "retrieval.method and reranking.enabled together are not defined by any spec yet"
+        )
 
     # The prices: one for each of the two models, none twice.
     if "prices" not in document:
@@ -265,6 +292,7 @@ def read(file: Path) -> PipelineConfig:
         retry_wait_seconds=values["limits.retry_wait_seconds"],
         prices=ordered["prices"],
         method=method,
+        reranking=None if values["reranking.enabled"] is False else values["reranking.enabled"],
     )
 
 
