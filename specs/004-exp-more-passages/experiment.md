@@ -4,7 +4,7 @@
 
 **Created**: 2026-11-30
 
-**Status**: Planned
+**Status**: Run recorded
 
 Experiment 1 of the owner's plan of 2026-11-30 (`PROJECT.md`, "Decided"; row 5a of "Spec order"). Sections 1 to 6 are approved with the spec, before the run, and are not changed after it except by an amendment that the owner approves. Sections 7 and 8 are written after the run.
 
@@ -110,23 +110,89 @@ The decision is the owner's. The rule gives a verdict; the owner records the dec
 | Run | Identifier | Config | Status |
 |---|---|---|---|
 | Baseline | `20261129T223523Z-baseline` | `baseline-001` | Recorded; accepted by the owner on 2026-11-30 |
-| Experiment | not made yet | `exp-k10` | Not made |
-| Repeat of the baseline | not made yet | `baseline-001` | Not made |
+| Repeat of the baseline | `20261130T003933Z-baseline-repeat` | `baseline-001` | Recorded, complete (200 of 200 questions asked), passes its check; GitHub Actions workflow run 46330154427, recorded in commit 303000a; spent 0.03710172 of its budget of 1.00 |
+| Experiment | `20261130T004700Z-exp-k10` | `exp-k10` | Recorded, complete (200 of 200 questions asked), passes its check as an experiment run on `20261129T223523Z-baseline` (`retrieval.top_k`, 5 -> 10); GitHub Actions workflow run 46330899788, recorded in commit 83b36fd; spent 0.06530682 of its budget of 1.00 |
 
-- Experiment run: not made yet
+- Experiment run: `20261130T004700Z-exp-k10`
 - Compared with: `20261129T223523Z-baseline`
-- Repeat run: not made yet
+- Repeat run: `20261130T003933Z-baseline-repeat`
 
-Every attempt, also one that failed or stopped at its budget, is listed here with its identifier and its outcome.
+Every attempt, also one that failed or stopped at its budget, is listed here with its identifier and its outcome. Each run was made in one attempt; no attempt failed or stopped at its budget.
 
 ## 7. Result
 
-Not measured yet: neither run has been made.
+Every number below is copied from the output of these commands, typed on the branch with the three records (head 83b36fd): `python -m wixqa_rag run check` (`runs: 3`, `failed runs: 0`, `run check: passed`), `run check --run` for each new run (both `run check: passed`), `run compare --first 20261129T223523Z-baseline --second <run>` for each new run, and `run report --run <id>` and `run report --run <id> --per-question` for the three runs. Gained and lost among the single-article and the multi-article questions are counted from the identifiers that `run compare` printed and the number of gold articles that `--per-question` shows for each question. Numbers are written as `run report` prints them.
 
-When they are, this section holds, in this order:
+The section holds, in this order: 1. the measured difference between two runs of one config; 2. the result of k = 10.
 
-1. **The measured difference between two runs of one config**: the comparison of the baseline run with the repeat run (compared, left out, gained and lost with their questions), the questions whose status differs, and the status counts, among them `no_answer`, the cost and the latency of both runs. It is recorded before the decision.
-2. **The result of k = 10**: the tables of the comparison and of both runs side by side, and the verdict of the rule of section 5.
+### 7.1 The measured difference between two runs of one config
+
+The repeat run `20261130T003933Z-baseline-repeat` is the config `baseline-001`, unchanged, on `golden-001`; it names no baseline (`config.experiment` is `null`). It is compared with the baseline run `20261129T223523Z-baseline`, the baseline first.
+
+**Comparison** (`python -m wixqa_rag run compare --first 20261129T223523Z-baseline --second 20261130T003933Z-baseline-repeat`):
+
+| | All questions | Single-article | Multi-article |
+|---|---|---|---|
+| Compared | 200 | 159 | 41 |
+| Left out | 0 | 0 | 0 |
+| Gained | 0 | 0 | 0 |
+| Lost | 0 | 0 | 0 |
+
+**The lists.** No question changed its outcome on `all_found`, and `run report --per-question` gives the same count of gold articles found, of the same number, on the generation list and on the retrieved list for each of the 200 questions in both runs. Read from the two `results.jsonl` files, not from a command: the generation list, the retrieved list and the context of each of the 200 questions are equal in both runs, passage for passage; the recorded similarities differ in 59 of the 200 questions, by at most 0.0004, which changed no list.
+
+**The questions whose status differs** (from `run report --per-question` of both runs): 20 of the 200.
+
+- `answered` in the baseline run, `no_answer` in the repeat run (9): `wixqa_expertwritten-079`, `wixqa_expertwritten-132`, `wixqa_expertwritten-150`, `wixqa_expertwritten-198`, `wixqa_simulated-033`, `wixqa_simulated-105`, `wixqa_simulated-149`, `wixqa_simulated-164`, `wixqa_simulated-167`.
+- `no_answer` in the baseline run, `answered` in the repeat run (11): `wixqa_expertwritten-059`, `wixqa_expertwritten-176`, `wixqa_simulated-028`, `wixqa_simulated-062`, `wixqa_simulated-064`, `wixqa_simulated-070`, `wixqa_simulated-074`, `wixqa_simulated-089`, `wixqa_simulated-115`, `wixqa_simulated-174`, `wixqa_simulated-183`.
+
+So with the same lists and the same contexts, the status `no_answer` fell on a different set of questions: 20 questions changed status, 9 one way and 11 the other, and the count of `no_answer` went from 33 to 31.
+
+**Both runs side by side** (from `run report`):
+
+| Number | Baseline | Repeat |
+|---|---|---|
+| `all_found` on the generation list, all / single / multi | 118 of 200 (0.5900) / 105 of 159 / 13 of 41 | 118 of 200 (0.5900) / 105 of 159 / 13 of 41 |
+| Mean `share_found` on the generation list, all / single / multi | 0.6317 / 0.6604 / 0.5203 | 0.6317 / 0.6604 / 0.5203 |
+| Status counts, all questions | answered 167, no_answer 33, error 0, timeout 0, call_limit 0 | answered 169, no_answer 31, error 0, timeout 0, call_limit 0 |
+| Answers cut off | 0 | 0 |
+| Cost of answering, total and per question (US dollars) | 0.03684222; 0.00018421 | 0.03710172; 0.00018551 |
+| What the run spent, of its budget (US dollars) | 0.03684222 of 1.00 | 0.03710172 of 1.00 |
+| Latency, median and 95th percentile (seconds) | 1.445; 2.047 | 1.680; 2.469 |
+
+Among the single-article questions the status counts are the same in both runs (answered 138, no_answer 21); among the multi-article questions they are answered 29, no_answer 12 in the baseline run and answered 31, no_answer 10 in the repeat run.
+
+This is the measured difference between two runs of one config: on the lists, none; on the statuses, 20 of the 200 questions; on the cost, 0.00025950 US dollar more for the repeat run; on the latency, a median 0.235 seconds higher. The rule of section 5 is not changed by it.
+
+### 7.2 The result of k = 10
+
+**Comparison** (`python -m wixqa_rag run compare --first 20261129T223523Z-baseline --second 20261130T004700Z-exp-k10`):
+
+| | All questions | Single-article | Multi-article |
+|---|---|---|---|
+| Compared | 200 | 159 | 41 |
+| Left out | 0 | 0 | 0 |
+| Gained | 23: `wixqa_expertwritten-037`, `wixqa_expertwritten-044`, `wixqa_expertwritten-072`, `wixqa_expertwritten-132`, `wixqa_expertwritten-135`, `wixqa_expertwritten-163`, `wixqa_expertwritten-169`, `wixqa_simulated-022`, `wixqa_simulated-028`, `wixqa_simulated-045`, `wixqa_simulated-078`, `wixqa_simulated-086`, `wixqa_simulated-093`, `wixqa_simulated-095`, `wixqa_simulated-112`, `wixqa_simulated-113`, `wixqa_simulated-141`, `wixqa_simulated-145`, `wixqa_simulated-156`, `wixqa_simulated-171`, `wixqa_simulated-174`, `wixqa_simulated-180`, `wixqa_simulated-184` | 20 | 3: `wixqa_expertwritten-072`, `wixqa_expertwritten-169`, `wixqa_simulated-045` |
+| Lost | 0 | 0 | 0 |
+
+**Both runs side by side** (from `run report`):
+
+| Number | Baseline | Experiment |
+|---|---|---|
+| `all_found` on the generation list, all / single / multi | 118 of 200 (0.5900) / 105 of 159 / 13 of 41 | 141 of 200 (0.7050) / 125 of 159 / 16 of 41 |
+| Mean `share_found` on the generation list, all / single / multi | 0.6317 / 0.6604 / 0.5203 | 0.7525 / 0.7862 / 0.6220 |
+| Status counts, all questions | answered 167, no_answer 33, error 0, timeout 0, call_limit 0 | answered 178, no_answer 22, error 0, timeout 0, call_limit 0 |
+| Answers cut off | 0 | 0 |
+| Cost of answering, total and per question (US dollars) | 0.03684222; 0.00018421 | 0.06530682; 0.00032653 |
+| What the run spent, of its budget (US dollars) | 0.03684222 of 1.00 | 0.06530682 of 1.00 |
+| Latency, median and 95th percentile (seconds) | 1.445; 2.047 | 1.590; 2.262 |
+
+The retrieved list has the same numbers as the generation list in both runs, since nothing reorders or cuts the passages. Among the single-article questions the status counts are answered 138, no_answer 21 in the baseline run and answered 143, no_answer 16 at k = 10; among the multi-article questions answered 29, no_answer 12 and answered 35, no_answer 6. The bound of a question that the experiment run records is 0.00877476 US dollar, within the upper limit of 0.00884676 in section 2. The cost of answering is 1.77 times that of the baseline run (0.06530682 ÷ 0.03684222), within the estimate of section 2 (0.063 to 0.065 US dollar).
+
+**The sign test.** *n* = gained + lost = 23 + 0 = 23. *p* = min(1, 2 × C(23, 0) ÷ 2^23) = 2 ÷ 8,388,608 ≈ 0.00000024, below 0.05.
+
+**Verdict of the rule of section 5:** adopted by the rule, because both conditions hold: over all questions gained (23) is greater than lost (0) and the sign test gives *p* ≈ 0.00000024 < 0.05; among the multi-article questions lost (0) is not greater than gained (3). The change is adopted at a higher cost: the cost of answering rose from 0.03684222 to 0.06530682 US dollar for the 200 questions. The decision is the owner's (section 8).
+
+**Read next to the verdict.** The repeat run (7.1) changed no list, so on this evidence the 23 gained questions come from the five more passages, not from a difference between two runs of one config. The fall of `no_answer` from 33 to 22 is not decided on: between two runs of one config 20 statuses already changed (7.1), and no judge has scored any answer. As section 1 expected, no question was lost.
 
 ## 8. Decision
 

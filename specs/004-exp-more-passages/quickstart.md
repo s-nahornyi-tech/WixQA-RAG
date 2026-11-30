@@ -2,7 +2,7 @@
 
 **Feature**: `004-exp-more-passages` | **Date**: 2026-11-30 | **Plan**: [plan.md](plan.md)
 
-Nothing below has been run yet: the option `--baseline` does not exist. The steps are written against the contracts of this feature.
+Part A was run step by step on 2026-11-30 in an agent's workspace with a PostgreSQL, on the code of commit `594d7ae`, which `checks` run 46327868050 passed; each step gave the outcome written below. Part B was made on GitHub: the repeat run `20261130T003933Z-baseline-repeat` (workflow run 46330154427) and the experiment run `20261130T004700Z-exp-k10` (workflow run 46330899788) are recorded in `evals/runs/`, and their result is in section 7 of [experiment.md](experiment.md).
 
 ## Part A: without a key, nothing spent
 
@@ -12,8 +12,8 @@ In a checkout with a PostgreSQL with pgvector, `DATABASE_URL` set and `OPENAI_AP
    `python -m wixqa_rag index build --data-dir tests/data/harness --index harness --stand-in tests/data/stand-in`, then `python -m wixqa_rag run make --config tests/data/configs/harness.json --data-dir tests/data/harness --sets-dir tests/data/sets --set harness --stand-in tests/data/stand-in --runs-dir data/runs --name base`.
 2. Make the run with k = 4 on it: the same `run make` with `--config tests/data/configs/harness-k4.json --name k4 --baseline "$(ls data/runs | grep -- '-base$')"`. The output has `changed parameter: retrieval.top_k, 3 -> 4` and ends with `run make: done`.
 3. Compare: `python -m wixqa_rag run compare --runs-dir data/runs --sets-dir tests/data/sets --first <base> --second <k4>` prints `compared: 7`, `left out: 1`, `gained: 1` (`hxa-002`), `lost: 0`.
-4. The refusals of AC-003 to AC-006 each end with `run make: refused` and leave `data/runs/` as it was.
-5. `python -m pytest -m "not real_data and not paid and not experiment"` passes.
+4. The refusals of AC-003 to AC-006 each end with `run make: refused` and exit code 2, and write nothing: `data/runs/` keeps its two runs, and `data/runs-budget/` of AC-006 holds only the run that stopped at its budget.
+5. `python -m pytest -m "not provider and not real_data and not paid"` passes. The tests marked `provider` are left out because they need the key; the tests marked `experiment` read the two recorded runs and section 7 of `experiment.md`, and pass once those are on the branch.
 
 ## Part B: the paid runs on GitHub
 
