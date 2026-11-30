@@ -164,7 +164,7 @@ One pull request from `009-judge-and-calibration`, #28, open as a draft.
 | FR-001, FR-002 | `judgeconfig.read`; `judge_config` copied into `judging.json`; new name for a new value | AC-004, AC-014; unit tests (T026) |
 | FR-003 | Step 7 | AC-009 |
 | FR-004 to FR-006 | The rubric of `judge-001` (contracts/records.md) and the reply format | Review; AC-014 (the provider reads the reply) |
-| FR-007 | Layout `judge-v1`, one request per criterion, the same words for items and answers | AC-005 |
+| FR-007 | Layout `judge-v1`, one request per criterion, the same words for items and answers; no reference answer in a request of *grounded* (point 17) | AC-005 |
 | FR-008 | The record of a calibration set; written once; held-out refused | AC-001, AC-003 |
 | FR-009 | The drawing, Q/2 per part, skips | AC-001, AC-015; unit tests (T013) |
 | FR-010, FR-011 | The kinds of `known-labels-v1` | AC-001; unit tests (T013) |
@@ -214,10 +214,13 @@ The plan reads them as follows. If the owner or the code review agent reads a po
 13. **`evals/labels/`** is removed (research.md, section 10).
 14. **The constitution's line `TODO(CALIBRATION_THRESHOLD)`** keeps its words, "after the first labelling (spec 4)", because C3 says "unchanged"; the later amendment replaces the whole line (T070). The owner may prefer "after the first calibration" now: that is a change to the approved amendment.
 15. **The pull-request footer** is `Run: none`: the feature changes nothing that the pipeline retrieves or answers; the judging of the baseline run is named in the description.
+16. **"Every check starts with `data/` absent"** (spec, "Acceptance Checks", "The example data") is read as: the paths under `data/` that the checks of this feature name or write are absent: `data/calibration/`, `data/calibration-other/`, `data/runs-judge/`, `data/runs-invalid-003/`, `data/first.json`, `data/before.txt`, `data/stand-in-requests/` and `data/rejected-judgings/` (the fixture `judge_check_data` of `tests/conftest.py` removes exactly these, and `data/runs-judge.writing`, before and after each check). The rest of `data/` stays, the pinned dataset copy `data/wixqa/` above all, which the checks of other specs need. The words are made exact by amendment B of spec.md, put before the owner on 2026-11-30 (point 17); the reading does not change what is built.
+17. **The gold answer in a request of *grounded*** (FR-007; User Story 1, scenario 2; AC-005). FR-011 makes the gold answer itself the answer to check of the items of the kinds `gold_with_articles` and `other_context`, so their requests of *grounded* cannot be free of its text, as the words "not the gold answer" and "without the gold answer" ask. The plan reads them as: the gold answer is never shown to *grounded* as a reference; it occurs at most once in such a request, as the answer to check (data-model.md, "The gold answer in a request of *grounded*"); the test of AC-005 (T021) reads it the same way. This changes the words of the approved spec, so amendment A of spec.md, which says this in the three places, is put before the owner (T002a); the spec's words change only with the owner's approval.
+18. **The counts and the divisors of a judging's summary** (FR-016, "derived from the entries"): the counts are those of the entries as they stand, and the cost per question divides by the questions the run asked, as the constitution's "Cost" defines it, not by the entries (data-model.md, "What J15 recomputes"). For the judging of `tests/data/judgings-invalid/` without the entry of `hxb-003` that gives `questions.total` 7 and a cost per question over 8.
 
 ## The owner's part
 
-1. Nothing before T061.
+1. **Amendments A and B of spec.md** (points 16 and 17 above; task T002a): approve them, or read the points otherwise. Nothing else waits for the owner before T061.
 2. **Before the paid judging (T066)**: read the bound of the judging, which is above 2.00 by construction (about 16 US dollars with three calls per request; research.md, section 7), the estimate of about 1.2 to 1.45, and the gold-article lengths from the free build; the spec asks that this is reported before any paid judging. The stop at the budget keeps the spend at or below 2.00; the risk is a judging that stops before its end and cannot be reported. Confirm the paid judging, or raise the budget, or shorten the rubric.
 3. Read the Standard tab of the provider's pricing page for `gpt-6.1-terra`, if no agent can (research.md, "Not checked", 1).
 4. Set the labels when an agent cannot.

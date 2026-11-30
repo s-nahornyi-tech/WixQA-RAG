@@ -68,6 +68,8 @@ An item entry of status `not_judged` has the hashes of the calibration set, `ver
 
 **`summary.json`**: `items` (`total`, `judged`, `error`, `timeout`, `call_limit`, `not_judged`), `questions` (`total`, `judged`, `not_answered`, `error`, `timeout`, `call_limit`, `not_judged`), `complete`, `cost` (`answers_total_usd`, `answers_per_question_usd`, `calibration_total_usd`, `calibration_per_item_usd`).
 
+What each number is derived from (data-model.md, J15): `items.total` and `questions.total` and the count of each status are counts of the entries of `items.jsonl` and `questions.jsonl` as they stand; `complete` is read from the entries and the run (an `answered` run entry without an entry of its question makes it `false`); `answers_per_question_usd` divides `answers_total_usd` by the questions that the run asked (the entries of its `results.jsonl` whose status is not `not_asked`; constitution, "Cost"), not by the entries of `questions.jsonl`; `calibration_per_item_usd` divides `calibration_total_usd` by the items of the calibration set. The two divisors therefore come from the run and the calibration set, the counts from the entries. Example: `20261201T100100Z-missing-entry` of `tests/data/judgings-invalid/` has `questions.total` 7 and `judged` 3 (its entry of `hxb-003` is missing), `complete` `false`, `answers_total_usd` 0.00432 and `answers_per_question_usd` 0.00054 (0.00432 ÷ 8, the questions its run asked).
+
 ## The stand-in judge: `<stand-in dir>/judge.json`
 
 ```json
@@ -86,7 +88,9 @@ An item entry of status `not_judged` has the hashes of the calibration set, `ver
 }
 ```
 
-An entry may instead of `reply` hold `fails`: `"for good"` or `"temporarily"`, as spec 3's stand-in generator. A request without a prescription fails for good. The stand-in writes each request it receives as one line `{"criterion": …, "instructions": …, "message": …}` to `data/stand-in-requests/<judging id>.jsonl`. The values of the example: data-model.md, "The stand-in judge".
+An entry may instead of `reply` hold `fails`: `"for good"` or `"temporarily"`, as spec 3's stand-in generator, or `"for the whole judging"`, which raises `providers.RunFailure` with the reason `the stand-in prescribes a failure of the whole judging`, so that `judge make` ends as for a rejected key (contracts/cli.md). A request without a prescription fails for good. The stand-in writes each request it receives as one line `{"criterion": …, "instructions": …, "message": …}` to `data/stand-in-requests/<judging id>.jsonl`, a request that fails included. The values of the example: data-model.md, "The stand-in judge".
+
+**What a stand-in reply reports.** `model` of `judge.json` as the model of the reply (`model_reported`, and `model` of each `tokens` entry); the token counts of the prescription; and as usage the service tier of the judge config's `request.service_tier` (`default`, the one value a config may hold) and `cached_tokens`, `cache_write_tokens` and `reasoning_tokens` 0, so that no stand-in reply is off price. An entry with a `reply` may also hold `usage`, an object with any of the keys `service_tier`, `cached_tokens`, `cache_write_tokens` and `reasoning_tokens`, which replace those values for that reply; it is how a test makes a reply off price (`replies_off_price`) without the provider. The example's `judge.json` holds no `usage`. The latency of a stand-in request is measured, as for any request, and is not prescribed.
 
 ## `specs/009-judge-and-calibration/runs.json`
 
@@ -113,7 +117,7 @@ The request file of spec 004 with the two kinds of contracts/workflow.md:
 
 ## Python names
 
-The modules of the package and what the others use of them; signatures are the coding agent's, the names are fixed so that the tests can name them.
+The modules of the package and what the others use of them. The names are fixed so that the tests can name them. The signatures of the table "Signatures fixed by the tests" below are fixed too, because the unit tests call those functions directly; every other signature is the coding agent's.
 
 | Module | Names | What it does |
 |---|---|---|
@@ -122,5 +126,24 @@ The modules of the package and what the others use of them; signatures are the c
 | `wixqa_rag.providers` | `Judge` (protocol), `JudgeReply`, `OpenAIJudge` | One request per call, with the classes of failure of spec 3 |
 | `wixqa_rag.standin` | `JUDGE_FILE = "judge.json"`, the stand-in judge | As spec 3's stand-ins |
 | `wixqa_rag.judging` | `make`, `check`, `read`, `JUDGINGS = "judgings"` | The steps, the budget, the record and its check |
-| `wixqa_rag.judgereport` | `rates`, `figures`, `withheld`, `report`, `NOTE` | The report; `NOTE` is the line of FR-012 without `calibration note: ` |
+| `wixqa_rag.judgereport` | `rates`, `figures`, `ratio`, `withheld`, `report`, `NOTE` | The report; `NOTE` is the line of FR-012 without `calibration note: ` |
 | `wixqa_rag.settings` | `CALIBRATION_DIR`, `JUDGES_DIR`, `THRESHOLD_FILE`, `REJECTED_JUDGINGS_DIR`, `STAND_IN_REQUESTS_DIR` | The places of research.md, section 10 |
+
+### Signatures fixed by the tests
+
+Recorded on 2026-11-30 from the readings of the committed unit tests (`tests/unit/test_calibration_rules.py`, `test_judgeconfig.py`, `test_providers_judge.py`), and, for the last two rows, for the unit tests of T042 that cover what the example data cannot reach (research.md, section 13). A function not listed here is called by no test, only reached through a command.
+
+| Name | Signature | Returns, or raises |
+|---|---|---|
+| `calibration.choice_key` | `choice_key(seed: int, question_id: str, purpose: str, candidate: object) -> str` | The 64 lower-case hexadecimal characters of the SHA-256 of `known-labels-v1:<seed>:<question_id>:<purpose>:<candidate>`, the candidate written with `str` (a position is its decimal number) |
+| `calibration.sentences` | `sentences(text: str) -> list[str]` | The sentences of the text (data-model.md, "Sentences"), in their order, each without its list marker and without white space at its ends |
+| `judgeconfig.read` | `read(path) -> config` | The config as read, in the form that `request_bound` takes (a mapping or an object; the coding agent's choice). A config that cannot be read or breaks a rule of data-model.md, "Judge config", raises an exception whose text names the field (`judge make` puts it into the reason of step 6, with the file) |
+| `judgeconfig.message` | `message(criterion: str, question: str, reference: str, answer: str) -> str` | The message of the layout `judge-v1` for the criterion `"correct"` or `"grounded"`; `reference` is the gold answer for `"correct"` and the context for `"grounded"` |
+| `judgeconfig.input_limit` | `input_limit(instructions: str, message: str) -> int` | The UTF-8 bytes of the instruction text + those of the message + 175 + 256 |
+| `judgeconfig.request_bound` | `request_bound(input_limit: int, config) -> fractions.Fraction` | `input_limit` × input price ÷ 10⁶ + `max_output_tokens` × output price ÷ 10⁶, exact; `config` as `read` returns it |
+| `judgeconfig.read_reply` | `read_reply(text: str) -> (verdict, reason)` | The pair `(verdict, reason)`, or an object with the attributes `verdict` and `reason`; either is accepted. A text that cannot be read as a verdict (research.md, section 4) raises an exception (not `AssertionError`) |
+| `providers.OpenAIJudge` | `OpenAIJudge(model: str, reasoning_effort: str, max_output_tokens: int, service_tier: str)`; attribute `.model`; method `.judge(instructions: str, message: str, time_left: float) -> JudgeReply` | One call of contracts/records.md, "The request to the provider", with `timeout=time_left`. A reply that is not `completed` or has no text raises `FailureForGood`; a library error raises the class of `providers.classify`; the client is made, and `OPENAI_API_KEY` read, at the first call (`settings.MissingSetting` when it is not set) |
+| `providers.Judge` | A protocol with `.model` and `.judge(instructions, message, time_left) -> JudgeReply` | `OpenAIJudge` and the stand-in judge both keep it |
+| `providers.JudgeReply` | Fields `text`, `input_tokens`, `output_tokens`, `model`, `service_tier`, `cached_tokens`, `cache_write_tokens`, `reasoning_tokens` | `text` is the reply as returned; `model` the model the reply names; the last four the usage of the reply |
+| `judgereport.ratio` | `ratio(numerator: int, denominator: int) -> str` | The value of the fraction with four places after the point, rounded half to even from the exact fraction (`ratio(3, 4)` is `0.7500`, `ratio(1, 32)` is `0.0312`, `ratio(5, 32)` is `0.1562`), or `undefined` when the denominator is 0 |
+| `judgereport.withheld` | `withheld(complete: bool, threshold: tuple[Fraction, Fraction] \| None, tpr: Fraction \| None, tnr: Fraction \| None) -> str \| None` | `None` when the figure of the criterion is printed; otherwise the words that follow `withheld: ` in its line, by the first condition of data-model.md, "Withholding", that fails. `threshold` is the pair (TPR, TNR) or `None` when none is set; `tpr` and `tnr` are the rates over all items, `None` when undefined |

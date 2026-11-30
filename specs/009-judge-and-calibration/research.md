@@ -177,6 +177,10 @@ The spec's estimate was 1.52 with 175 output tokens and a longer rubric guess; t
 
 **Rationale**: Finding the reply by hashes needs nothing in the request that would mark an item, so the request the stand-in records is the request the provider would receive (AC-005). The three texts differ between every pair of requests of the example: two items share the gold answer as answer text, but never the reference text with it.
 
+**What a stand-in reply reports, and two prescriptions added on 2026-11-30.** A stand-in reply reports the model of `judge.json`, the tier of the config (`default`) and no cached, cache-write or reasoning tokens, as spec 3's stand-in generator reports its usage (spec 3, data-model.md, "Stand-in directory"); the tests of the example judging read it so (`tests/unit/_judge_helpers.py`, `USAGE`). Two optional prescriptions let the unit tests reach, through the command, what the example data cannot (section 13): a `usage` object on an entry with a `reply`, which makes that reply off price, and `fails: "for the whole judging"`, which raises `providers.RunFailure` as a rejected key would (contracts/records.md, "The stand-in judge"). The example's `judge.json` uses neither, so no file of the example data changes.
+
+**Alternatives considered** for the two prescriptions: a Python double of `Judge` given to `judging.make`, as spec 3's tests of `pipeline.answer` give doubles: it would fix the signature of `make`, which the tests otherwise reach through the command only, and it would test less of the command (the result lines, the verdict, what is written). Leaving both untested until the provider is called (AC-014): the provider is not expected to report another tier or to reject the key there, so they would stay untested.
+
 ## 12. The workflow
 
 **Decision**: The free build of `calibration-001` and the paid judging start by labels of the form of spec 004, `run:<name>`, read from `specs/009-judge-and-calibration/runs.json` by `.github/scripts/read-run-request.sh`, which gains two kinds, `calibration` and `judging` (contracts/workflow.md). AC-014 is a test marked `paid` and runs with the existing label `acceptance:paid`.
@@ -190,6 +194,16 @@ The spec's estimate was 1.52 with 175 output tokens and a longer rubric guess; t
 **Decision**: One acceptance test per check, `tests/acceptance/test_s9_ac_NNN_<words>.py`, except AC-015 and AC-016, which are steps of a workflow job made once; their results are read by tests of the record (T048, T049). A new marker `judging` for the tests that read the recorded `calibration-001`, the judging of the baseline run or the threshold; `checks.yml` and the scopes `example` and `full` leave it out until those exist (T004, T071). The tests of AC-015 to AC-018 are also marked `real_data`, because the checks they make read the pinned dataset copy (plan, "Points the spec leaves open", 3). AC-014 is marked `paid`.
 
 **Rationale**: As specs 004 to 008 did with `experiment`: a test that needs a recorded result exists from the start, is red until the result exists, and does not keep `checks` red meanwhile.
+
+**What the example data cannot reach, and how each is covered** (from the testing agent's report of 2026-11-30 on the committed tests). The example calibration set and the stand-in judge give a complete judging with well-formed rates; five rules of the plan never occur in it:
+
+| Rule | Why the example cannot reach it | Covered by |
+|---|---|---|
+| A rate or a figure with a zero denominator, printed `undefined (0 of 0)`, and the withholding `TPR is undefined` / `TNR is undefined` | Every breakdown of the example has known-good and known-bad items and answered questions | Unit tests of T042 that call `judgereport.ratio(0, 0)` and `judgereport.withheld` with an undefined rate (signatures in contracts/records.md, "Signatures fixed by the tests"); the code review checks that the report uses the two for every rate, figure and withholding line |
+| Rounding half to even | Every rate of the example has at most four places | Unit tests of T042: `ratio(1, 32)` is `0.0312` and `ratio(5, 32)` is `0.1562` (half up would give `0.0313` and `0.1563`) |
+| Replies off price | The stand-in reports the tier `default` and no cached tokens | Unit tests of T029 through `judge make`, with a stand-in entry that holds `usage` (section 11): a reply with the tier `flex`, one with `cached_tokens` above 0 and one with `cache_write_tokens` above 0 each count 1 in `replies off price` and in `replies_off_price`; one with `reasoning_tokens` above 0 counts 0. The reading of the provider's usage into `JudgeReply` is covered by T027 |
+| `data/rejected-judgings/` | A sound implementation writes no record that fails its own check, and no input of `judge make` makes it do so | The code review: that `judge make` checks its record before the move, and on a failed check moves it to `data/rejected-judgings/<run id>/<judging id>/` with the lines of contracts/cli.md. Every judging made by the tests runs the check itself (`record check: passed`); the move to `data/rejected-judgings/` is not tested |
+| A failure about the whole judging | The stand-in only fails a request | Unit tests of T029 through `judge make`, with an entry `fails: "for the whole judging"` (section 11): exit code 2, the last three lines `spent_usd:`, `reason: the stand-in prescribes a failure of the whole judging` and `judge make: not carried out`, no judging under the run, no `judgings.writing`. The classes of the provider's errors are covered by T027 |
 
 ## Facts checked
 

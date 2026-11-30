@@ -38,7 +38,19 @@ One JSON document, `evals/judges/<name>.json`, read before anything else of a ju
 | `concurrency` | `1` |
 | `prices` | A list with exactly one object, for `model`: `usd_per_million_input_tokens`, `usd_per_million_output_tokens`, each a number from 0 |
 
-A config that breaks a rule is refused at step 6 of `judge make` (below), naming the field.
+A config that breaks a rule is refused at step 6 of `judge make` (below), naming the file and the field, with one `reason:` line, the first of these that applies, as spec 3 words the reasons of a pipeline config (spec 3, data-model.md, "The steps before a run", step 4). `<FILE>` is the path as typed; `<field>` is the dotted path of the table above, a list element written `prices[0]`:
+
+| Case | `reason:` |
+|---|---|
+| The file cannot be read, or is not one JSON object | `the judge config <FILE> cannot be read` |
+| A field is missing | `the judge config <FILE> lacks <field>` |
+| A field that the table does not have | `the judge config <FILE> has the field <field>, which is not a field of a judge config` |
+| `name` is not the file's name without `.json`, or not of the form of a name | `the judge config <FILE> has a name <name> that is not the name of its file` |
+| `prices` is not a list with exactly one object | `the judge config <FILE> has a prices that is not a list with exactly one price` |
+| `prices[0].model` is not `model` | `the judge config <FILE> has no price for the model <model>` |
+| Any other field breaks its rule | `the judge config <FILE> has a <field> that is not <rule>`, `<rule>` as the table writes it: `a text that is not empty`; `judge-v1`; `verdict-reason-v1`; `one of none, low, medium, high, xhigh, max`; `a whole number from 1`; `null`; `off`; `default`; `a number above 0`; `a number from 0`; `1` |
+
+The fields are examined in the order of the table above (`prices` and its elements last).
 
 ## The layout `judge-v1` and the reply format `verdict-reason-v1`
 
@@ -50,6 +62,8 @@ A request is the pair (instruction text, message). The instruction text is `rubr
 | `grounded` | `Question:` LF *question* LF LF `Context:` LF *context* LF LF `Answer to check:` LF *answer* |
 
 For a run answer, *question* and *gold answer* are the `question` and `answer` of the question's row in the dataset copy at the run's revision; *answer* and *context* are those of the run's entry, exactly as recorded. For a calibration item, *answer* and *context* are the item's texts (made again from the dataset copy, below), and *question* and *gold answer* are those of the question it was made from. Nothing else enters a request (FR-007, SC-006).
+
+**The gold answer in a request of *grounded*.** A request of *grounded* has no `Reference answer:` part: the gold answer is never shown to it as a reference. Its text can still stand in the message once, as the answer to check, because the answer of the items of the kinds `gold_with_articles` and `other_context` is the gold answer itself (FR-011); the layout puts it last. So in every request of *grounded* the gold answer occurs at most once, and when it occurs the message ends with it. This is how the test of AC-005 (T021) reads "not the gold answer"; the literal words of AC-005, of FR-007 and of User Story 1, scenario 2, say "not the gold answer" and "without the gold answer", which these items cannot meet. The amendment of spec.md that makes the words agree is put before the owner (plan.md, "Points the spec leaves open", 17); until the owner approves it, this reading is the plan's.
 
 The reply format is the JSON schema of research.md, section 4, sent with `strict` true. A reply is read as a verdict under the rule of that section; otherwise the request ends as `error`.
 
@@ -124,7 +138,18 @@ Inputs: a question-set record of the role `golden` whose rule is a draw from exa
 
 **The check of a calibration set** (FR-013, `calibration check`): read the record; read the question set it names and confirm its fingerprint; read the dataset copy and confirm its revision; build the set again with the record's question set, Q, seed and name; compare. Each top-level field that differs gives one `difference:` line naming the field. Items are compared by position; each item whose fields differ from the item made again gives one `difference:` line that names the item's identifier in the record and every field that differs, with both values. A record that cannot be read, or whose question set or dataset copy cannot be read, ends the check as `not carried out`.
 
-**Refusals of `calibration build`** (nothing written), examined in this order: a name of the wrong form; a question set that is not `golden` (the reason names the held-out set); a rule that does not draw from exactly two parts; Q odd or below 2; a part with fewer than Q/2 questions that can be taken; a record of that name already in the output directory.
+**Refusals of `calibration build`** (nothing written), examined in this order, each with its `reason:` line (`<NAME>`, `<V>` and `<Q>` as typed):
+
+| # | Refused when | `reason:` |
+|---|---|---|
+| 1 | The name has not the form of a run name of spec 2 | `<NAME> is not a name of a calibration set: lower-case letters and digits, words joined by single hyphens, at most 40 characters` |
+| 2 | The question set is not `golden` | `the question set <V> is a held-out set; a calibration set is made from the golden set only` |
+| 3 | Its rule does not draw from exactly two parts | `the question set <V> does not draw from exactly two parts; a calibration set takes Q/2 questions from each of two parts` |
+| 4 | Q is odd or below 2 | `the size <Q> is not an even whole number from 2` |
+| 5 | A part has fewer than Q/2 questions that can be taken | `the part <part> has <n> questions that can be taken, and the size <Q> needs <Q/2>` (the first such part in the order of the rule's `take`) |
+| 6 | A record of that name is in the output directory | `the calibration set <NAME> already exists in <out-dir>; a calibration set is written once` |
+
+Rows 2 and 6 are the reasons of AC-003 (contracts/cli.md). The tests ask of rows 1, 3, 4 and 5 only that one `reason:` line stands before the verdict and that row 1 names the name; the words above are the contract all the same.
 
 ## Judging
 
@@ -174,7 +199,7 @@ Four files in `<runs dir>/<run id>/judgings/<judging id>/`. The judging identifi
 | `judging.json` | Identity: `judging_id`, `run_id`, `started_at`, `commit`, `uncommitted_changes`, `stand_ins`; `calibration_set` (`name`, `fingerprint`: SHA-256 of its file); `question_set` and `dataset` as the run's; `judge_config_file` and `judge_config` as read; `budget_usd`, `spent_usd`, `bound_of_the_judging_usd`, `calls_at_bound`, `calls_above_bound`, `replies_off_price` |
 | `items.jsonl` | One entry per item, in the order of the set: `item_id`, `status`, `answer_sha256`, `context_sha256` (the hashes of the texts shown), `verdict`, `reason`, `reply` (the text returned), `model_reported`, `calls`, `tokens`, `cost_usd`, `latency_seconds`, `usage` |
 | `questions.jsonl` | One entry per question of the run's set, in its order: `question_id`, `status`, `question` and `gold_answer` (the texts shown), `answer_sha256`, `context_sha256` (of the run entry's context), `verdicts` (`correct` and `grounded`, each `verdict`, `reason`, `reply`, `model_reported`, `calls`, `latency_seconds`, `usage`, or `null`), `tokens`, `cost_usd`, `latency_seconds` |
-| `summary.json` | `items` and `questions`: the count of each status; `complete`; `cost`: `answers_total_usd`, `answers_per_question_usd` (total ÷ questions asked by the run, constitution "Cost"), `calibration_total_usd`, `calibration_per_item_usd` (total ÷ items of the set). No count of verdicts (FR-016) |
+| `summary.json` | `items` and `questions`: `total`, the number of entries of the file, and the count of each status among them; `complete`; `cost`: `answers_total_usd`, `answers_per_question_usd` (total ÷ questions asked by the run, constitution "Cost"; not ÷ the entries), `calibration_total_usd`, `calibration_per_item_usd` (total ÷ items of the set). No count of verdicts (FR-016) |
 
 An entry of status `not_answered` or `not_judged` has no verdict, no tokens, a cost of 0 and a latency of `null`. A cost is the sum over the calls' token counts × the prices of the recorded config ÷ 10⁶, computed exactly and recorded as a number with at most 8 places after the point, as spec 3 does.
 
@@ -200,6 +225,8 @@ An entry of status `not_answered` or `not_judged` has no verdict, no tokens, a c
 | J14 | `spent_usd` is below the sum of the costs, or above `budget_usd` |
 | J15 | `summary.json` differs from what the entries and the run give |
 
+**What J15 recomputes.** The counts from the entries as they stand: `items.total` and `questions.total` are the numbers of lines of `items.jsonl` and `questions.jsonl`, and each status count is counted among them. `complete` from the entries and the run: `true` only when every item entry is `judged` and every question whose run entry is `answered` has an entry that is `judged`. The two costs per unit from the run and the calibration set: `answers_per_question_usd` = `answers_total_usd` ÷ the questions the run asked (its entries whose status is not `not_asked`), `calibration_per_item_usd` = `calibration_total_usd` ÷ the items of the calibration set. A judging with a missing entry therefore gets J7 for the entry and no J15 when its summary was derived this way: `20261201T100100Z-missing-entry` has `questions.total` 7, `judged` 3, `complete` `false`, and `answers_per_question_usd` 0.00054 = 0.00432 ÷ 8, the 8 questions its run asked. The counts describe the file, so that J15 never repeats J5 or J7; the divisors are those of the constitution's "Cost", so that a missing entry cannot change a cost per question.
+
 A judging whose check finds a difference gets no report (FR-019, FR-021).
 
 ## Calibration and the report
@@ -211,13 +238,20 @@ For one complete judging that passes its check, and each criterion *c*:
 - each over all items, the items of `single` questions, and those of `multi` questions; each with numerator and denominator; a zero denominator gives `undefined`;
 - for each kind of *c*: the items of that kind decided as their known label says, out of the items of that kind.
 
-**Figures** (FR-023), for a run of *N* questions: `correct` = questions whose *correct* verdict is `accept` ÷ *N*; `grounded` = answered questions whose *grounded* verdict is `accept` ÷ answered questions; each over all, single-article and multi-article questions of the run's question set.
+**Figures** (FR-023), for a run of *N* questions: `correct` = questions whose *correct* verdict is `accept` ÷ *N*; `grounded` = answered questions whose *grounded* verdict is `accept` ÷ answered questions; each over all, single-article and multi-article questions of the run's question set. A breakdown without answered questions prints `grounded, <breakdown> questions: 0 of 0 (undefined)`.
 
-**Withholding** (FR-021), for each criterion, the first condition that fails is named:
+**Values in the report.** A rate or a figure is printed from its exact fraction with four places after the point, rounded half to even (`judgereport.ratio`, contracts/records.md): 3 of 4 is `0.7500`, 1 of 32 is `0.0312`. A zero denominator prints `undefined`: `TPR undefined (0 of 0)` in a rate line. A threshold is printed in the same way from the exact decimal of its shortest text.
+
+**Withholding** (FR-021), for each criterion, the first condition that fails is named (`judgereport.withheld`):
 
 1. the judging is complete; otherwise every figure is withheld with `the judging is incomplete`, and no rate is printed (the note and the threshold line are printed in every report);
 2. a threshold is recorded; otherwise `no calibration threshold is set`;
-3. TPR and TNR over all items are defined and at or above the threshold; otherwise `TPR <value> is below <threshold>` or `TNR <value> is below <threshold>` (TPR first), or `TPR is undefined`.
+3. TPR over all items is defined; otherwise `TPR is undefined`;
+4. TPR is at or above the threshold of TPR; otherwise `TPR <value> is below <threshold>`;
+5. TNR over all items is defined; otherwise `TNR is undefined`;
+6. TNR is at or above the threshold of TNR; otherwise `TNR <value> is below <threshold>`.
+
+Conditions 3 to 6 are the third condition of FR-021, examined TPR first. `<value>` and `<threshold>` are printed with four places, as above; the comparison is made on the exact fractions, so a rate exactly at the threshold reaches it.
 
 ### The calibration threshold
 
@@ -238,12 +272,14 @@ The choices that had more than one candidate, with their keys (SHA-256 of `known
 | Question | Purpose | Candidates and keys | Chosen |
 |---|---|---|---|
 | `hxa-002` | `added-from` | `hxa-001` 0c6b2d6050b3, `hxa-003` e54ddc18ea9f, `hxa-005` f2a7862b9163 | `hxa-001` |
+| `hxa-002` | `added-sentence` | 1 04b6689f503b, 2 b414d734ee22, 3 df52f5227ec9, 4 9ffb142f7c81 | 1 |
 | `hxa-003` | `other-context` | `hxa-002` a2eef5cda411, `hxa-005` 79ac8cd85b92 | `hxa-005` |
 | `hxb-001` | `other-answer` | `hxb-002` f6219eef5c05, `hxb-003` 2f11298049d8 | `hxb-003` |
+| `hxb-001` | `other-context` | `hxb-002` 329812cf5cd1, `hxb-003` 686159ca11f5 | `hxb-002` |
 | `hxb-002` | `added-sentence` | 1 fce8bea64f0f, 2 d7ddee26c983 | 2 |
 | `hxb-002` | `added-place` | 1 330b9dfa3d08, 2 269e8d405e29 | 2 |
 
-The choice of `added-sentence` for `hxa-002` among the four sentences of `hxa-001`'s gold answer, and the single-candidate choices, are made by the same rule; the record below states their outcome.
+The four sentences of `hxa-001`'s gold answer are all eligible for `hxa-002`: each holds a word that the context of `hx-002` does not hold (sentence 1 `domains` and `connect`, sentence 4 `48` among others). Every other choice of the example has one candidate: the number of `hxa-002` (`12`) and of `hxa-003` (`48`); `other-answer` of `hxb-002` (`hxb-003` shares `hx-006` with it, so `hxb-001` is its only unrelated question); `added-from` of `hxb-002` (`hxb-001`, for the same reason); `added-place` of `hxa-002` (its one line has two sentences, so one place). The rows above were computed on 2026-11-30 with `sha256sum`; the record below states the outcome of every choice.
 
 The record, in the canonical form, has these top-level values: `name` `example`; `rule` `known-labels-v1`; `question_set` `harness`, `golden`, fingerprint `33d428462709fa439a74a1b44b53c19a72a973646401977e8583c5b525cd6de5`; `dataset` `harness`, revision `null`; `draw` `sha256-order-v1`, seed 7, 4 questions, `hxa` 2 and `hxb` 2; `context_layout` `passages-question-v1`; `skipped` empty; `counts` 16 items, *correct* known-good 4, known-bad 4, kinds `gold` 4, `step_removed` 0, `fact_changed` 2, `other_answer` 2; *grounded* known-good 4, known-bad 4, kinds `gold_with_articles` 4, `statement_added` 2, `other_context` 2. Its items:
 
@@ -280,7 +316,7 @@ The build's other lines (contracts/cli.md): the six gold articles of the taken q
 
 ### The stand-in judge (`tests/data/stand-in/judge.json`)
 
-`model` `stand-in-judge`; one prescription per request of the example judging, each with `criterion`, `answer_sha256`, `reference_sha256` (the gold answer's hash for *correct*, the context's for *grounded*), `reply` (a JSON text of the reply format), `input_tokens`, `output_tokens`.
+`model` `stand-in-judge`; one prescription per request of the example judging, each with `criterion`, `answer_sha256`, `reference_sha256` (the gold answer's hash for *correct*, the context's for *grounded*), `reply` (a JSON text of the reply format), `input_tokens`, `output_tokens`; no `usage` and no `fails`. Each reply therefore reports the model `stand-in-judge`, the tier `default` and 0 cached, cache-write and reasoning tokens (contracts/records.md, "What a stand-in reply reports"): every entry of the example judging has `model_reported` `stand-in-judge`, `calls` 1 per request, and `usage` `{"service_tier": "default", "cached_tokens": 0, "cache_write_tokens": 0, "reasoning_tokens": 0}`; `replies_off_price` is 0.
 
 - The 16 items: each 300 input and 40 output tokens; the verdict `accept` for every known-good item and `reject` for every known-bad item, except `accept` for `hxa-002/correct/known-bad` and `reject` for `hxb-002/grounded/known-good` (spec, "Acceptance Checks"). The hashes are those of the table above; the reference of a *correct* item is its question's gold answer: `hxa-002` `fd568b76…`, `hxa-003` `e3f8b52b…`, `hxb-002` `6e13a7e8…`, `hxb-001` `8cc14445…` (full values in the table).
 - The 8 requests of the run's answers: each 600 input and 60 output tokens; the verdicts of the spec's table. Their hashes:

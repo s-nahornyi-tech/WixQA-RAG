@@ -12,7 +12,7 @@ Shared options, as in spec 2: `--data-dir DIR` (default: the pinned copy `data/w
 python -m wixqa_rag calibration build --question-set V --size Q --seed S --name NAME [--out-dir DIR] [--data-dir DIR] [--sets-dir DIR]
 ```
 
-Builds the calibration set `NAME` from the question set `V` by the rule `known-labels-v1` (data-model.md) and writes `<out-dir>/<NAME>.json`, `--out-dir` defaulting to `evals/calibration`. Calls no model and spends nothing. Refusals: data-model.md, "Refusals of `calibration build`"; nothing is written.
+Builds the calibration set `NAME` from the question set `V` by the rule `known-labels-v1` (data-model.md) and writes `<out-dir>/<NAME>.json`, `--out-dir` defaulting to `evals/calibration`. Calls no model and spends nothing. Refusals and their `reason:` lines: data-model.md, "Refusals of `calibration build`"; nothing is written.
 
 Output of AC-001:
 
@@ -96,7 +96,7 @@ python -m wixqa_rag judge make --run ID --calibration-set NAME --judge-config FI
 | `--budget-usd X` | The budget in US dollars, above 0 and at most 2.00; without it 2.00 |
 | `--stand-in DIR` | Read `DIR/judge.json` and use the stand-in judge in place of the provider |
 
-The command works through the steps of data-model.md, "The steps of `judge make`". Progress on standard error: one line per item or question, `<n> of <N>: <item or question> <status>`.
+The command works through the steps of data-model.md, "The steps of `judge make`". Progress on standard error: one line per item and per question of the run's question set, `<n> of <N>: <item id or question id> <judging status>`, in the order of judging (the items in the order of the set, then the questions in the order of the run's question set), each written when the status of its unit is known. *N* is the number of items plus the number of questions of the run's set, 24 in the example (16 + 8); *n* counts from 1 over both. Every unit gets its line: a question that is `not_answered` too, and after a stop at the budget each unit that is `not_judged`, so that the last line is `<N> of <N>: …`. Output of AC-004 on standard error: `1 of 24: hxa-002/correct/known-good judged` to `16 of 24: hxb-001/grounded/known-bad judged`, then `17 of 24: hxa-001 judged` to `24 of 24: hxb-003 judged`, with `not_answered` for `hxa-004`, `hxa-005`, `hxb-001` and `hxb-002`.
 
 Output of AC-004 (the judging identifier is the start time and the name):
 
@@ -163,6 +163,16 @@ reason: the judging stopped at its budget of 0.01500000 before hxa-003: 0.008960
 judge make: stopped
 ```
 
+The `judge report` of AC-008, "a `judge report` of that judging", is the report command of AC-010 with `--judging` naming the judging that AC-008 made, typed after AC-008 on the same `data/`:
+
+```sh
+python -m wixqa_rag judge report --run 20261101T100000Z-example-a --judging <the judging of AC-008, ending in -budget> --calibration-dir data/calibration --runs-dir data/runs-judge --sets-dir tests/data/sets --data-dir tests/data/harness --threshold none
+```
+
+Its output is given under "`judge report`", "An incomplete judging (AC-008)".
+
+**The copies and builds of AC-009.** Every case starts with the build of AC-001 (`data/calibration/example.json`). Case 1 copies the incomplete run with `cp -r tests/data/runs-invalid-003 data/runs-invalid-003` and types `judge make` with `--runs-dir data/runs-invalid-003`. Cases 2 to 5 copy the example runs with `cp -r tests/data/runs data/runs-judge`, as AC-004, and type `--runs-dir data/runs-judge`. Case 4 types `--calibration-dir tests/data/calibration-sets-invalid`. Case 5 builds the calibration set `example` a second time, from `harness-one-more`, into `data/calibration-other` (the command of AC-001 with `--question-set harness-one-more --out-dir data/calibration-other`), and types `--calibration-dir data/calibration-other`. Case 6 types no `--runs-dir`. Every case types `--name harness`, `--stand-in tests/data/stand-in` and the judge config `tests/data/judges/harness.json` unless the case names another.
+
 The reasons of the refusals of AC-009 (each followed by `judge make: refused`, exit code 2, nothing written):
 
 | Case | `reason:` |
@@ -176,7 +186,9 @@ The reasons of the refusals of AC-009 (each followed by `judge make: refused`, e
 | `PROJECT.md` | `PROJECT.md names the calibration set <name> in its line "- Calibration set:", not <name>` or `PROJECT.md has no line "- Calibration set:"` |
 | Budget | `the budget of a judging is at most 2.00 US dollars (PROJECT.md)` |
 
-A failure about the whole judging (rejected key, unknown model, exhausted quota): `spent_usd:`, `reason: the provider …`, `judge make: not carried out`, exit code 2, no record. A record that fails its check: `record check: failed`, its `difference:` lines, `reason: the record did not pass the judging check; it is kept in data/rejected-judgings/<run id>/<judging id>`, `judge make: not carried out`.
+The reason of a judge config that breaks a rule (step 6) is one of the lines of data-model.md, "Judge config", always naming the file and the field.
+
+A failure about the whole judging (rejected key, unknown model, exhausted quota): the output ends with the three lines `spent_usd:`, `reason:` with the `reason` of the failure as it stands (`the provider …`; with the stand-in's `fails: "for the whole judging"`, `the stand-in prescribes a failure of the whole judging`), and `judge make: not carried out`, exit code 2, no record; `judgings.writing` is removed; the requests the stand-in received stay in `data/stand-in-requests/`. A record that fails its check: `record check: failed`, its `difference:` lines, `reason: the record did not pass the judging check; it is kept in data/rejected-judgings/<run id>/<judging id>`, `judge make: not carried out`.
 
 ## `judge check`
 
@@ -248,8 +260,8 @@ grounded: withheld: no calibration threshold is set
 judge report: done
 ```
 
-- A rate with a zero denominator: `TPR undefined (0 of 0)`.
-- A rate is printed with four places after the point, rounded half to even from the exact fraction.
+- A rate with a zero denominator: `TPR undefined (0 of 0)`; a figure with a zero denominator: `0 of 0 (undefined)`; a criterion whose TPR or TNR over all items is undefined: `<criterion>: withheld: TPR is undefined` or `TNR is undefined` (data-model.md, "Withholding").
+- A rate, a figure and a threshold are printed with four places after the point, rounded half to even from the exact fraction (`judgereport.ratio`; 1 of 32 is `0.0312`).
 
 With `--threshold tests/data/calibration/threshold-050.json` (AC-011), the lines from `calibration threshold:` on:
 
