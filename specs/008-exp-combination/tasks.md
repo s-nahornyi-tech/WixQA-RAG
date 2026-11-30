@@ -174,8 +174,8 @@ Rules learned from specs 3 to 007:
 
 ### Texts
 
-- [ ] T036 [P] (coding agent) Update `README.md`: the combination run among what `run make --baseline` makes; the status line true to that day (the code of the combination exists; its run is not made)
-- [ ] T037 [P] (coding agent) Update `evals/README.md`: `exp-combination.json` in the row for `configs/`; in the row for `runs/`, the field `config.combination` of a combination run and that a config may name the method and a recipe together
+- [x] T036 [P] (coding agent) Update `README.md`: the combination run among what `run make --baseline` makes; the status line true to that day (the code of the combination exists; its run is not made)
+- [x] T037 [P] (coding agent) Update `evals/README.md`: `exp-combination.json` in the row for `configs/`; in the row for `runs/`, the field `config.combination` of a combination run and that a config may name the method and a recipe together
 - [ ] T038 (coding agent) Run part A of `specs/008-exp-combination/quickstart.md` in a workspace with a PostgreSQL, step by step; correct in quickstart.md what does not match the commands as built, and replace its sentence on what has run with the identifier of the `checks` run of T029
 
 **Checkpoint (review)**: The code review agent has checked the whole diff against spec.md, experiment.md (sections 1 to 6), the constitution 1.4.0 and contracts/, in particular that a run with no baseline or one changed parameter, and a config with only one of the method and a recipe, do and write what they did; that the four values of `exp-combination.json` are byte for byte those of the experiment configs; that no record, recipe, index record or earlier config changed; and that the guard and its tests are gone together. Every finding is closed, each fix with its test first; `checks` is green on the head. No paid run starts before this point
