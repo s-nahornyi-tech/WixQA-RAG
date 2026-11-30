@@ -264,3 +264,138 @@ def test_a_bad_baseline_line_does_not_matter_to_an_entry_without_a_baseline(chec
     checkout.stand_ins(project="# P\n\nno line\n")
     done = checkout.run("run:baseline-repeat")
     assert done.returncode == 0, done.stdout + done.stderr
+
+
+# --- Spec 006: the kind `depth` (specs/006-exp-hybrid-search/contracts/workflow.md) -------------
+#
+# Covers spec 006's contracts/workflow.md, "Labels" and "The first step: reading the request",
+# and data-model.md, "The request file `runs.json`, kind `depth`": an entry may say `kind`,
+# `run` (the default, spec 004's entry) or `depth`; an entry of kind `depth` has a `name` and no
+# `config` and no `baseline`, and its label gives the outputs `kind`, `name` and `artifact`
+# `depth-<name>`; an entry of kind `depth` with a `config` or a `baseline`, or of an unknown
+# kind, fails before anything is installed, with an error that names the label. The outputs of
+# an entry of kind `run` are those of spec 004, without a `kind`.
+
+DEPTH = {"name": "depth", "kind": "depth"}
+DEPTH_OUTPUTS = {"kind": "depth", "name": "depth", "artifact": "depth-depth"}
+EXP_K10_OUTPUTS = {
+    "config": "evals/configs/exp-k10.json",
+    "name": "exp-k10",
+    "baseline": BASELINE,
+    "artifact": "run-exp-k10",
+}
+
+
+def requests_only(checkout: Checkout, requests: object, project: str = "# P\n\nno line\n"):
+    """A request file and a `PROJECT.md` without a baseline line of the form, and no config."""
+    checkout.write("PROJECT.md", project)
+    text = requests if isinstance(requests, str) else json.dumps(requests, indent=2) + "\n"
+    checkout.write(f"specs/{BRANCH}/runs.json", text)
+
+
+def test_a_depth_entry_gives_its_kind_its_name_and_its_artifact(checkout):
+    """contracts/workflow.md: `run:<name>` of an entry of kind `depth` gives exactly `kind`,
+    `name` and `artifact` `depth-<name>`; no config, no baseline. It needs no config file, and
+    a `- Baseline run:` line that is not of the form does not matter to it."""
+    requests_only(checkout, {"runs": [DEPTH]})
+    done = checkout.run("run:depth")
+    assert done.returncode == 0, done.stdout + done.stderr
+    assert done.outputs == DEPTH_OUTPUTS
+
+
+def test_a_depth_entry_next_to_run_entries_gives_its_outputs(checkout):
+    """The request file of spec 006 (contracts/records.md, "`runs.json`"): a depth entry and
+    a run entry."""
+    checkout.stand_ins({"runs": [DEPTH, *REQUESTS["runs"]]})
+    done = checkout.run("run:depth")
+    assert done.returncode == 0, done.stdout + done.stderr
+    assert done.outputs == DEPTH_OUTPUTS
+
+
+def test_an_entry_of_kind_run_gives_the_outputs_of_the_same_entry_without_kind(checkout):
+    """data-model.md: `"run"` is the default; an entry that says it gives exactly the four
+    outputs of spec 004, and no `kind`."""
+    checkout.stand_ins(
+        {"runs": [{"name": "exp-k10", "kind": "run", "config": "exp-k10", "baseline": True}]}
+    )
+    with_kind = checkout.run("run:exp-k10")
+    checkout.stand_ins({"runs": [{"name": "exp-k10", "config": "exp-k10", "baseline": True}]})
+    without_kind = checkout.run("run:exp-k10")
+    assert with_kind.returncode == without_kind.returncode == 0, with_kind.stdout
+    assert with_kind.outputs == without_kind.outputs == EXP_K10_OUTPUTS
+    assert "kind" not in with_kind.outputs
+
+
+def test_a_depth_entry_with_a_name_of_40_characters(checkout):
+    name = "d" * 40
+    requests_only(checkout, {"runs": [{"name": name, "kind": "depth"}]})
+    done = checkout.run(f"run:{name}")
+    assert done.returncode == 0, done.stdout + done.stderr
+    assert done.outputs == {"kind": "depth", "name": name, "artifact": f"depth-{name}"}
+
+
+def test_run_baseline_gives_the_fixed_request_when_the_file_holds_depth_entries(checkout):
+    checkout.stand_ins({"runs": [DEPTH, *REQUESTS["runs"]]})
+    done = checkout.run("run:baseline")
+    assert done.returncode == 0, done.stdout + done.stderr
+    assert done.outputs == FIXED
+
+
+@pytest.mark.parametrize(
+    "entry",
+    [
+        {"name": "depth", "kind": "depth", "config": "exp-k10"},
+        {"name": "depth", "kind": "depth", "baseline": False},
+        {"name": "depth", "kind": "depth", "config": "exp-k10", "baseline": True},
+        {"name": "depth", "kind": "other"},
+        {"name": "depth", "kind": "Depth"},
+        {"name": "depth", "kind": ""},
+        {"name": "depth", "kind": None},
+        {"name": "depth", "kind": 1},
+        {"name": "depth", "kind": "run"},
+        {"name": "depth", "kind": "other", "config": "exp-k10", "baseline": True},
+    ],
+    ids=[
+        "depth-with-config",
+        "depth-with-baseline",
+        "depth-with-both",
+        "kind-other",
+        "kind-capital",
+        "kind-empty",
+        "kind-null",
+        "kind-number",
+        "run-without-config-and-baseline",
+        "unknown-kind-with-config-and-baseline",
+    ],
+)
+def test_an_entry_not_of_the_form_of_its_kind_is_refused(checkout, entry):
+    """contracts/workflow.md: "An entry of kind `depth` with a `config` or a `baseline`
+    field, or of an unknown kind, fails the step"."""
+    checkout.stand_ins({"runs": [entry]})
+    assert_refused(checkout.run("run:depth"), "run:depth")
+
+
+def test_a_depth_entry_is_refused_when_another_entry_has_an_unknown_kind(checkout):
+    """The form is that of the whole file: one entry of an unknown kind refuses every label
+    but `run:baseline`."""
+    checkout.stand_ins({"runs": [DEPTH, {"name": "other", "kind": "other"}]})
+    assert_refused(checkout.run("run:depth"), "run:depth")
+
+
+def test_a_depth_name_listed_twice_is_refused(checkout):
+    checkout.stand_ins({"runs": [DEPTH, {"name": "depth", "kind": "depth"}]})
+    assert_refused(checkout.run("run:depth"), "run:depth")
+
+
+def test_a_depth_name_that_is_also_a_run_entry_is_refused(checkout):
+    checkout.stand_ins({"runs": [DEPTH, {"name": "depth", "config": "exp-k10", "baseline": False}]})
+    assert_refused(checkout.run("run:depth"), "run:depth")
+
+
+def test_a_depth_entry_named_baseline_is_refused(checkout):
+    """Spec 004's rule: no entry is named `baseline`; `run:baseline` stays the fixed request
+    and the file is refused for every other label."""
+    checkout.stand_ins({"runs": [{"name": "baseline", "kind": "depth"}, DEPTH]})
+    assert_refused(checkout.run("run:depth"), "run:depth")
+    done = checkout.run("run:baseline")
+    assert done.returncode == 0 and done.outputs == FIXED
