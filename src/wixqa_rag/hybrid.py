@@ -20,7 +20,7 @@ CONSTANT = 60
 # The number of candidates per list, N. It is chosen by the owner from the depth check and
 # recorded in FR-002, step 1, of the spec (FR-027); until then it is not set, and a config of
 # the method `hybrid-rrf-v1` is not sound (research.md, section 5).
-CANDIDATES_PER_LIST: int | None = None
+CANDIDATES_PER_LIST: int | None = 50
 
 
 @dataclass(frozen=True)
