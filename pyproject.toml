@@ -42,6 +42,7 @@ markers = [
     "baseline: needs the recorded baseline run in evals/runs/",
     "experiment: needs the recorded runs of an experiment and its experiment document",
     "reranker: needs the runtime of the reranker and the model files of a recipe; runs only in the job of rerank:check",
+    "judging: needs the recorded calibration set calibration-001, the judging of the baseline run, or the owner's calibration threshold",
 ]
 
 [tool.ruff]
