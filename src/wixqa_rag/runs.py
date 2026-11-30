@@ -1035,11 +1035,15 @@ def _differences_of_a_combination(
     question_set: questionsets.QuestionSet | None,
     runs: Path,
     sets: Path,
+    examining: frozenset[str],
 ) -> list[str]:
     """Difference 22 of a record whose `config` has the key `combination`
     (specs/008-exp-combination, data-model.md, "The check of a run record: difference 22";
     contracts/cli.md, "The lines of difference 22"). The baseline and the measuring runs are
-    looked for in `runs`. The check does not look for further measuring runs."""
+    looked for in `runs`. The check does not look for further measuring runs. `examining`
+    holds the runs whose check is under way, this one included: a measuring run among them
+    is not examined again inside its own check (data-model.md, "The measuring run", step
+    3), and only what its `run.json` records is compared."""
     combination = config["combination"]
     found, named = _differences_of_the_combination_form(combination)
 
@@ -1116,16 +1120,20 @@ def _differences_of_a_combination(
         if not is_valid_run_id(run) or not (runs / run).is_dir():
             found.append(f"the experiment run {run} of {path} does not exist in {runs.as_posix()}")
             continue
-        if run not in examined:
-            examined[run] = _examine(run, runs, sets, with_combination=False)
-        examination = examined[run]
-        if examination.differences:
-            found.append(f"the experiment run {run} of {path} does not pass its check")
-        if examination.incomplete:
-            found.append(f"the experiment run {run} of {path} is {_incomplete(examination)}")
+        if run in examining:
+            document = _read_object(runs / run / RUN_FILE, [])
+        else:
+            if run not in examined:
+                examined[run] = _examine(run, runs, sets, examining=examining)
+            examination = examined[run]
+            if examination.differences:
+                found.append(f"the experiment run {run} of {path} does not pass its check")
+            if examination.incomplete:
+                found.append(f"the experiment run {run} of {path} is {_incomplete(examination)}")
+            document = examination.run_document
         if not (isinstance(baseline, str) and "baseline_value" in item and "value" in item):
             continue
-        experiment = (_config_of(examination.run_document) or {}).get("experiment")
+        experiment = (_config_of(document) or {}).get("experiment")
         if not _measures(experiment, baseline, path, item["baseline_value"], item["value"]):
             found.append(
                 f"{run} is not an experiment run that measured {path} from "
@@ -1230,7 +1238,7 @@ def _examine(
     with_experiment: bool = True,
     any_name: bool = False,
     baselines: Path | None = None,
-    with_combination: bool = True,
+    examining: frozenset[str] = frozenset(),
 ) -> RunExamination:
     """The check of the record in the directory `name` of the registry. A file that cannot
     be read stops the examination of what depends on it; every difference that can still be
@@ -1238,9 +1246,11 @@ def _examine(
     checked by the differences 1 to 12 only. `any_name` lets the check of the registry
     examine a directory whose name is not a run identifier. `baselines` is the runs
     directory in which the baseline of an experiment run, and the baseline and the measuring
-    runs of a combination run, are looked for; without it, `runs`. `with_combination` is
-    False for the record of a measuring run, whose check as an experiment run does not
-    examine a combination entry, so that no check examines itself again."""
+    runs of a combination run, are looked for; without it, `runs`. `examining` holds the
+    runs whose check is under way around this one: a measuring run passes its whole check,
+    difference 22 included, but no run is examined again inside its own check, so records
+    that name each other cannot make the check loop (data-model.md, "The measuring run",
+    step 3)."""
     directory = runs / name
     differences: list[str] = []
 
@@ -1384,10 +1394,15 @@ def _examine(
 
     # Difference 22: a combination run (specs/008-exp-combination), only for a record whose
     # `config` has the key `combination`.
-    if with_experiment and with_combination and config is not None and "combination" in config:
+    if with_experiment and config is not None and "combination" in config:
         differences.extend(
             _differences_of_a_combination(
-                name, config, question_set, runs if baselines is None else baselines, sets
+                name,
+                config,
+                question_set,
+                runs if baselines is None else baselines,
+                sets,
+                examining | {name},
             )
         )
 
@@ -1519,7 +1534,7 @@ def measuring_runs(
         if not measured:
             continue
         # Step 3: the whole check of an experiment run, and a complete record.
-        examination = _examine(run, runs, sets, with_combination=False)
+        examination = _examine(run, runs, sets)
         if examination.differences or examination.incomplete:
             continue
         for path in measured:
