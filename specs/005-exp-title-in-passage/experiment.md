@@ -4,7 +4,7 @@
 
 **Created**: 2026-11-30
 
-**Status**: Planned
+**Status**: Run recorded
 
 Experiment 2 of the owner's plan of 2026-11-30 (`PROJECT.md`, "Decided"; row 5a of "Spec order"). Sections 1 to 6 are approved with the spec, before the run, and are not changed after it except by an amendment that the owner approves. Sections 7 and 8 are written after the run.
 
@@ -117,28 +117,109 @@ The decision is the owner's. The rule gives a verdict; the owner records the dec
 | Run | Identifier | Config | Status |
 |---|---|---|---|
 | Baseline | `20261129T223523Z-baseline` | `baseline-001` | Recorded; accepted by the owner on 2026-11-30 |
-| Experiment | not made yet | `exp-title` | Not made |
-| Repeat of the baseline (spec 004) | not made yet | `baseline-001` | Not made; made by spec 004 |
+| Experiment | `20261130T085525Z-exp-title` | `exp-title` | Recorded, complete (200 of 200 questions asked), passes its check as an experiment run on `20261129T223523Z-baseline` (`index`, `"wixqa-001"` -> `"wixqa-002"`); GitHub Actions workflow run 46385713461 on commit 47543c8, recorded in commit 4f60a7e; spent 0.03856132 of its budget of 1.00 |
+| Repeat of the baseline (spec 004) | `20261130T003933Z-baseline-repeat` | `baseline-001` | Recorded by spec 004 (GitHub Actions workflow run 46330154427, commit 303000a); spent 0.03710172 of its budget of 1.00 |
 
-The index `wixqa-002`: not built yet.
+The index `wixqa-002`: built by GitHub Actions workflow run 46383326327 (`acceptance`, label `acceptance:full`) on commit 22933ef, started 2026-11-30 08:42:52 UTC; 6,221 articles, 11,656 passages, 3,005,643 tokens embedded, 0.06011286 US dollar; audit passed; recorded in commit 67665ba; its dump `wixqa-002.dump` (84,217,400 bytes) is the asset of the release `index-wixqa-002`.
 
-- Experiment run: not made yet
+- Experiment run: `20261130T085525Z-exp-title`
 - Compared with: `20261129T223523Z-baseline`
-- Repeat run (spec 004): not made yet
+- Repeat run (spec 004): `20261130T003933Z-baseline-repeat`
 
-Every attempt, also a build or a run that failed or stopped at its budget, is listed here with its identifier and its outcome.
+Every attempt, also a build or a run that failed or stopped at its budget, is listed here with its identifier and its outcome. The build and the run were each made in one attempt; neither failed or stopped at its budget. Before them, the workflow run 46377672270 (label `acceptance:full`, commit 612e8c2, a head with the tests of this feature and none of its code) typed the build command, which was refused by its argument parser (`index build: not carried out`, exit code 2) as planned: nothing was embedded and nothing was spent (research.md, section 10).
 
 ## 7. Result
 
-Not measured yet: neither the index nor the run exists.
+Every number below is copied from the output of these commands, typed with `uv run` on the branch with the records (head 4f60a7e): `python -m wixqa_rag run check` (`runs: 4`, `failed runs: 0`, `runs on held-out sets: 0`, `run check: passed`), `run check --run 20261130T085525Z-exp-title` (`baseline: 20261129T223523Z-baseline`, `run check: passed`), `run compare --first 20261129T223523Z-baseline --second 20261130T085525Z-exp-title`, `run report --run <id>` and `run report --run <id> --per-question` for both runs, and the count of distinct articles of quickstart.md, part B, step 6, for both runs; and from the build records `evals/indexes/wixqa-001/build.json` and `evals/indexes/wixqa-002/build.json` and the audit record `evals/indexes/wixqa-002/audit.json`. Gained and lost among the single-article and the multi-article questions are counted from the identifiers that `run compare` printed and the number of gold articles that `--per-question` shows for each question. Numbers are written as `run report` prints them. Part 3 is copied from section 7.1 of spec 004's experiment document.
 
-When they do, this section holds, in this order, in the form fixed by data-model.md, "The form of section 7 of `experiment.md`", which the check AC-010 reads:
+The section holds, in this order: 1. the index; 2. the result of the title before each passage; 3. the measured difference between two runs of one config.
 
-1. **The index**: the build records of `wixqa-001` and `wixqa-002` side by side (rule, passages, tokens embedded, cost) and the outcome of the audit of `wixqa-002`. This table has no rows `Compared`, `Left out`, `Gained` or `Lost`.
-2. **The result of the title before each passage**: the comparison table of the experiment run with the baseline run (rows `Compared`, `Left out`, `Gained`, `Lost`; columns all, single-article, multi-article), the table of both runs side by side with the columns `Baseline` and `Experiment`, the count of distinct articles in the lists, and the verdict of the rule of section 5.
-3. **The measured difference between two runs of one config**, copied from section 7.1 of spec 004's experiment document, with the identifier of the repeat run: its comparison table, every cell as there, and its table with the columns `Baseline` and `Repeat`, every row as there.
+### 7.1 The index
 
-Section 7 holds exactly these two comparison tables, the experiment run's first.
+The two build records side by side:
+
+| Field of `build.json` | `wixqa-001` | `wixqa-002` |
+|---|---|---|
+| `splitting` | `line-pack-v1`, `max_chars` 2000 | `title-line-pack-v1`, `max_chars` 2000 |
+| `articles`; `articles_without_passages` | 6221; none | 6221; none |
+| `passages` | 11656 | 11656 |
+| `embedding` | `openai`, `text-embedding-3-small` requested and reported, 1536 dimensions | `openai`, `text-embedding-3-small` requested and reported, 1536 dimensions |
+| `price_usd_per_million_tokens` | 0.02 | 0.02 |
+| `tokens_embedded` | 2946269 | 3005643 |
+| `cost_usd` | 0.05892538 | 0.06011286 |
+| `started_at`; `commit` | 2026-11-26T07:11:51Z; a967e57 | 2026-11-30T08:42:52Z; 22933ef |
+| `uncommitted_changes` | false | false |
+
+The dataset (`Wix/WixQA`, revision `d662dc42479c14e202eccd832f8c4b66a035c4cc`) and its corpus file are the same in both records; the AC-008 command, typed on the pulled head, compared them and exited with 0 (tasks.md, T036). The build of `wixqa-002` embedded 59,374 tokens more than that of `wixqa-001` (arithmetic), at 0.00118748 US dollar more; research.md, section 10.4, estimated about 3,012,322 tokens and 0.06024644 US dollar.
+
+**The audit of `wixqa-002`** (`audit.json`, audited 2026-11-30T08:45:45Z): outcome `passed`; 6,221 articles in the corpus and 6,221 in the index; none missing from the index, none not in the corpus, no unknown reference; 6,621 questions of the three question parts, none without article ids.
+
+### 7.2 The result of the title before each passage
+
+**Comparison** (`python -m wixqa_rag run compare --first 20261129T223523Z-baseline --second 20261130T085525Z-exp-title`):
+
+| | All questions | Single-article | Multi-article |
+|---|---|---|---|
+| Compared | 200 | 159 | 41 |
+| Left out | 0 | 0 | 0 |
+| Gained | 6: `wixqa_expertwritten-132`, `wixqa_expertwritten-135`, `wixqa_expertwritten-163`, `wixqa_simulated-022`, `wixqa_simulated-078`, `wixqa_simulated-095` | 6: `wixqa_expertwritten-132`, `wixqa_expertwritten-135`, `wixqa_expertwritten-163`, `wixqa_simulated-022`, `wixqa_simulated-078`, `wixqa_simulated-095` | 0 |
+| Lost | 9: `wixqa_expertwritten-066`, `wixqa_expertwritten-090`, `wixqa_expertwritten-100`, `wixqa_expertwritten-156`, `wixqa_simulated-040`, `wixqa_simulated-104`, `wixqa_simulated-153`, `wixqa_simulated-161`, `wixqa_simulated-199` | 3: `wixqa_expertwritten-066`, `wixqa_simulated-104`, `wixqa_simulated-153` | 6: `wixqa_expertwritten-090`, `wixqa_expertwritten-100`, `wixqa_expertwritten-156`, `wixqa_simulated-040`, `wixqa_simulated-161`, `wixqa_simulated-199` |
+
+Each of the six lost multi-article questions has two gold articles; the baseline run found both, the experiment run one.
+
+**Both runs side by side** (from `run report`):
+
+| Number | Baseline | Experiment |
+|---|---|---|
+| `all_found` on the generation list, all / single / multi | 118 of 200 (0.5900) / 105 of 159 / 13 of 41 | 115 of 200 (0.5750) / 108 of 159 / 7 of 41 |
+| Mean `share_found` on the generation list, all / single / multi | 0.6317 / 0.6604 / 0.5203 | 0.6400 / 0.6792 / 0.4878 |
+| Status counts, all questions | answered 167, no_answer 33, error 0, timeout 0, call_limit 0 | answered 168, no_answer 32, error 0, timeout 0, call_limit 0 |
+| Answers cut off | 0 | 0 |
+| Cost of answering, total and per question (US dollars) | 0.03684222; 0.00018421 | 0.03856132; 0.00019281 |
+| What the run spent, of its budget (US dollars) | 0.03684222 of 1.00 | 0.03856132 of 1.00 |
+| Latency, median and 95th percentile (seconds) | 1.445; 2.047 | 1.643; 2.710 |
+
+The retrieved list has the same numbers as the generation list in both runs, since nothing reorders or cuts the passages. Among the single-article questions the status counts are answered 138, no_answer 21 in the baseline run and answered 135, no_answer 24 in the experiment run; among the multi-article questions answered 29, no_answer 12 and answered 33, no_answer 8. From `--per-question`, 27 of the 200 questions have another status in the experiment run, 13 from `answered` to `no_answer` and 14 the other way. The bound of a question that the experiment run records is 0.00533676 US dollar, within the upper limit of 0.00548826 of research.md, section 10.3. The cost of answering is 1.05 times that of the baseline run (0.03856132 ÷ 0.03684222 = 1.0467), within the estimate of section 2 (0.037 to 0.039 US dollar).
+
+**Distinct articles in each generation list** (quickstart.md, part B, step 6; number of lists):
+
+| Distinct articles in the list | 5 | 4 | 3 | 2 | 1 |
+|---|---|---|---|---|---|
+| Baseline run | 123 | 57 | 17 | 3 | 0 |
+| Experiment run | 70 | 73 | 39 | 18 | 0 |
+
+**The sign test.** *n* = gained + lost = 6 + 9 = 15. *p* = min(1, 2 × (C(15, 0) + C(15, 1) + … + C(15, 6)) ÷ 2^15) = 2 × 9,949 ÷ 32,768 = 19,898 ÷ 32,768 ≈ 0.6072, not below 0.05.
+
+**Verdict of the rule of section 5:** not adopted by the rule. Neither condition holds: over all questions gained (6) is not greater than lost (9), and the sign test gives *p* ≈ 0.6072, not below 0.05; among the multi-article questions lost (6) is greater than gained (0). The decision is the owner's (section 8).
+
+**Read next to the verdict.** The repeat run of spec 004 (7.3) changed no list, so on that evidence the 15 changed outcomes come from the change of index, not from a difference between two runs of one config; that evidence does not cover the opening passages, which were embedded again for `wixqa-002` (section 4). By section 1 the hypothesis is wrong for this draw: gained is not greater than lost. The risk that section 1 named is what the lists show: with the title in every passage, a list holds fewer distinct articles (70 lists with five instead of 123, 18 with two instead of 3), and every loss among the multi-article questions is a question that kept one of its two gold articles and lost the other. Among the single-article questions 6 were gained and 3 lost; the rule does not test that group on its own. Mean `share_found` over all questions rose from 0.6317 to 0.6400 while `all_found` fell from 118 to 115; neither is decided on beyond the rule. The change of statuses (27 questions) and of the median latency (0.198 seconds higher) are of the size that the repeat run shows between two runs of one config (20 questions, 0.235 seconds), and no judge has scored any answer.
+
+### 7.3 The measured difference between two runs of one config
+
+Copied cell for cell from section 7.1 of `specs/004-exp-more-passages/experiment.md`. The repeat run `20261130T003933Z-baseline-repeat` is the config `baseline-001`, unchanged, on `golden-001`, compared with the baseline run `20261129T223523Z-baseline`, the baseline first; it was made with `wixqa-001`.
+
+**Comparison** (`python -m wixqa_rag run compare --first 20261129T223523Z-baseline --second 20261130T003933Z-baseline-repeat`, as spec 004's document records it):
+
+| | All questions | Single-article | Multi-article |
+|---|---|---|---|
+| Compared | 200 | 159 | 41 |
+| Left out | 0 | 0 | 0 |
+| Gained | 0 | 0 | 0 |
+| Lost | 0 | 0 | 0 |
+
+**Both runs side by side** (from `run report`, as spec 004's document records it):
+
+| Number | Baseline | Repeat |
+|---|---|---|
+| `all_found` on the generation list, all / single / multi | 118 of 200 (0.5900) / 105 of 159 / 13 of 41 | 118 of 200 (0.5900) / 105 of 159 / 13 of 41 |
+| Mean `share_found` on the generation list, all / single / multi | 0.6317 / 0.6604 / 0.5203 | 0.6317 / 0.6604 / 0.5203 |
+| Status counts, all questions | answered 167, no_answer 33, error 0, timeout 0, call_limit 0 | answered 169, no_answer 31, error 0, timeout 0, call_limit 0 |
+| Answers cut off | 0 | 0 |
+| Cost of answering, total and per question (US dollars) | 0.03684222; 0.00018421 | 0.03710172; 0.00018551 |
+| What the run spent, of its budget (US dollars) | 0.03684222 of 1.00 | 0.03710172 of 1.00 |
+| Latency, median and 95th percentile (seconds) | 1.445; 2.047 | 1.680; 2.469 |
+
+As spec 004's document records it: on the lists, no difference; on the statuses, 20 of the 200 questions (9 from `answered` to `no_answer`, 11 the other way); on the cost, 0.00025950 US dollar more for the repeat run; on the latency, a median 0.235 seconds higher. The rule of section 5 is not changed by it.
 
 ## 8. Decision
 
