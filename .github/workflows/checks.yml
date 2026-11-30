@@ -76,7 +76,9 @@ jobs:
       # The test marked "paid" calls the generation provider and runs only for its own label in
       # the workflow "acceptance". The tests marked "baseline" read the record of the baseline
       # run, which is on the branch, and run here (specs/003-end-to-end-skeleton/research.md,
-      # section 16).
+      # section 16). The tests marked "experiment" read the recorded runs of an experiment and its
+      # experiment document, which are on the branch, and run here
+      # (specs/004-exp-more-passages/research.md, section 6).
       # The report is written outside the repository.
       - name: Tests
         id: tests

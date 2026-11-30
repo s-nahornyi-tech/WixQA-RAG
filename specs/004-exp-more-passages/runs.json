@@ -1,0 +1,14 @@
+{
+  "runs": [
+    {
+      "name": "baseline-repeat",
+      "config": "baseline-001",
+      "baseline": false
+    },
+    {
+      "name": "exp-k10",
+      "config": "exp-k10",
+      "baseline": true
+    }
+  ]
+}

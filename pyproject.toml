@@ -30,6 +30,7 @@ markers = [
     "real_data: needs the dataset host: it fetches or reads Wix/WixQA",
     "paid: calls the generation provider and spends money; runs only for the label acceptance:paid",
     "baseline: needs the recorded baseline run in evals/runs/",
+    "experiment: needs the recorded runs of an experiment and its experiment document",
 ]
 
 [tool.ruff]
