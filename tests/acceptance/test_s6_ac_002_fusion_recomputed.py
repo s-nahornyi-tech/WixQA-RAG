@@ -100,7 +100,11 @@ def test_ac_002_every_generation_list_is_the_head_of_the_fused_list_recomputed(
         f"AC-002: exit code 0 expected, got {result.exit_code}. Standard output:\n"
         f"{result.stdout}\nStandard error:\n{result.stderr}"
     )
-    (second,) = [m.group(1) for line in result.lines if (m := RUN_LINE.fullmatch(line))]
+    # The line `run: <id>-hybrid` is printed by `run make` and again by `run check --run`
+    # (spec 2's contracts/cli.md, `run check`), so the id is taken once from the distinct ids.
+    (second,) = dict.fromkeys(
+        m.group(1) for line in result.lines if (m := RUN_LINE.fullmatch(line))
+    )
     hybrid = importlib.import_module("wixqa_rag.hybrid")
     entries = [entry for entry in made_runs.entries(second) if entry["candidates"] is not None]
     assert len(entries) == 7, "AC-002: seven questions of the example have lists"

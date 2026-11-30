@@ -159,7 +159,10 @@ def test_ac_003_the_index_is_unchanged_and_a_dense_run_gives_the_same_lists(run_
         f"{result.stdout}\nStandard error:\n{result.stderr}"
     )
     blocks = the_blocks(result)
-    assert "audit outcome: passed" in blocks[4], f"AC-003: the audit; got {blocks[4]}"
+    # `index audit` ends with the verdict line `audit: passed` (spec 1's
+    # specs/001-corpus-and-audit/contracts/cli.md, verdict lines and `index audit`); the
+    # `audit outcome: passed` of the AC-003 text is a slip, being amended in the spec.
+    assert "audit: passed" in blocks[4], f"AC-003: the audit; got {blocks[4]}"
 
     with closing(connection()) as reader:
         schemas_after, relations_after = schemas_and_relations(reader)
