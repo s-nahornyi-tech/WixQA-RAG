@@ -7,8 +7,14 @@ request to the generation model and classifies the reply. It makes every further
 itself, gives every call the time that is left of the question, and returns an entry for
 every way out but one: a failure about the run is raised.
 
-The module reads no file and prints nothing. The search, the wait and the clock come in
-through `Settings`.
+With a reranker of spec 7 in `Settings`, the search asks for the candidates of its recipe,
+the reranker scores them one by one, and the first k of the reranked order are placed in the
+request (specs/007-exp-reranker: spec.md, FR-006 to FR-011; data-model.md, "What a question
+does" and "Additions to the run record"; research.md, section 5). The reranker is not a model
+call.
+
+The module reads no file and prints nothing. The search, the wait, the clock and the reranker
+come in through `Settings`.
 """
 
 import hashlib
@@ -16,7 +22,7 @@ import threading
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 
-from wixqa_rag import providers, store
+from wixqa_rag import providers, reranking, store
 
 LAYOUT = "passages-question-v1"
 
@@ -110,6 +116,10 @@ class Partial:
         self.retrieved: list[Passage] | None = None
         self.placed: list[Passage] | None = None
         self.context: str | None = None
+        # With a reranker: the score of every candidate, once all were scored, and the
+        # passages of the generation list with their scores and positions, once it exists.
+        self.scores: list[float] | None = None
+        self.reranked: list[dict] | None = None
         self.abandoned = False
         # The config and the clock of the question, and the moment it was received.
         self.config = None
@@ -178,6 +188,8 @@ class Settings:
     clock: Callable[[], float]
     # Where `answer` notes what it has reached, for a caller that may stop waiting.
     partial: Partial | None = None
+    # The `reranking.Reranker` of the run, or None without a recipe (specs/007-exp-reranker).
+    reranker: object = None
 
 
 def _tokens(calls: Sequence[Call], models: Sequence[str]) -> list[dict]:
@@ -209,8 +221,8 @@ def _entry(
 ) -> dict:
     """The entry of a question that was asked, by the table of data-model.md, "An entry of
     `results.jsonl`"."""
-    retrieved, placed = partial.retrieved, partial.placed
-    return {
+    retrieved, placed, scores = partial.retrieved, partial.placed, partial.scores
+    entry = {
         "question_id": question_id,
         "status": status,
         "retrieved_list": None
@@ -231,8 +243,9 @@ def _entry(
                 "article_id": passage.article_id,
                 "passage_no": passage.passage_no,
                 "similarity": passage.similarity,
+                **({} if scores is None else {"score": scores[position]}),
             }
-            for passage in retrieved
+            for position, passage in enumerate(retrieved)
         ],
         "sources": sources_of(placed) if status == "answered" else None,
         "model_reported": None if reply is None else reply.model,
@@ -248,6 +261,11 @@ def _entry(
             "reasoning_tokens": reply.reasoning_tokens,
         },
     }
+    # An entry of a run with a recipe has `reranked`; one without has neither it nor a score
+    # (FR-007).
+    if getattr(partial.config, "reranking", None) is not None:
+        entry["reranked"] = partial.reranked
+    return entry
 
 
 def _time_limit_passed(config, step: str) -> str:
@@ -378,8 +396,9 @@ def _answer(question, settings, partial, attempts, ended, timed_out, left) -> Ou
     partial._set(step="the search of the index")
     if time_left <= 0:
         return timed_out()
+    wanted = config.top_k if settings.reranker is None else settings.reranker.candidates
     try:
-        passages = list(settings.search(embedded.vector, config.top_k, time_left))
+        passages = list(settings.search(embedded.vector, wanted, time_left))
     except providers.RunFailure:
         raise
     except Exception as error:
@@ -391,6 +410,47 @@ def _answer(question, settings, partial, attempts, ended, timed_out, left) -> Ou
     if left() <= 0:
         return timed_out()
     partial._set(retrieved=passages)
+
+    # Rerank the candidates (specs/007-exp-reranker): pair by pair, in the order of the search,
+    # each with the time that is left; the first k of the reranked order go to generation.
+    placing = {}
+    if settings.reranker is not None:
+        partial._set(step="the reranking of the candidates")
+        scores = []
+        for position, passage in enumerate(passages):
+            partial._go_on()
+            if left() <= 0:
+                return timed_out()
+            try:
+                scores.append(
+                    float(
+                        settings.reranker.score(
+                            question,
+                            passage.text,
+                            article_id=passage.article_id,
+                            position=position,
+                        )
+                    )
+                )
+            except Exception as error:
+                return ended(
+                    "error", f"the reranking of the candidates failed ({type(error).__name__})"
+                )
+        partial._go_on()
+        if left() <= 0:
+            return timed_out()
+        positions = {id(passage): position for position, passage in enumerate(passages)}
+        _, passages = reranking.reranked(passages, scores, config.top_k)
+        partial._set(scores=scores)
+        placing["reranked"] = [
+            {
+                "article_id": passage.article_id,
+                "passage_no": passage.passage_no,
+                "score": scores[positions[id(passage)]],
+                "retrieved_position": positions[id(passage)] + 1,
+            }
+            for passage in passages
+        ]
 
     # Compose the context and send the request. The generation list and the context come
     # into being when the first request is sent, from the passages placed in it, or when it
@@ -404,6 +464,7 @@ def _answer(question, settings, partial, attempts, ended, timed_out, left) -> Ou
         lambda reply: (reply.input_tokens, reply.output_tokens),
         placed=passages,
         context=context,
+        **placing,
     )
     if isinstance(reply, Outcome):
         return reply

@@ -130,13 +130,29 @@ CONFIG_NAMES_OF_SPEC_5 = ("titled-a", "titled-b")
 # tests/unit/test_titled_example_data.py reads the others.
 TEXTS_OF_SPEC_3 = 16
 REPLIES_OF_SPEC_3 = 9
+# The stand-in file and the configs that spec 7 adds (specs/007-exp-reranker/spec.md,
+# "Acceptance Checks", "The example data"); tests/unit/test_rerank_example_data.py tests
+# their content.
+STAND_IN_FILES_OF_SPEC_7 = ("stand-in/rerank.json",)
+CONFIG_NAMES_OF_SPEC_7 = (
+    "harness-rerank",
+    "harness-rerank-k4",
+    "harness-rerank-unknown",
+    "harness-rerank-n2",
+)
 EXPECTED_FILES = sorted(
     [
         "stand-in/embedding.json",
         "stand-in/generation.json",
+        *STAND_IN_FILES_OF_SPEC_7,
         *(
             f"configs/{name}.json"
-            for name in (*CONFIG_NAMES, *CONFIG_NAMES_OF_SPEC_4, *CONFIG_NAMES_OF_SPEC_5)
+            for name in (
+                *CONFIG_NAMES,
+                *CONFIG_NAMES_OF_SPEC_4,
+                *CONFIG_NAMES_OF_SPEC_5,
+                *CONFIG_NAMES_OF_SPEC_7,
+            )
         ),
         *(
             f"harness-one-more-article/{name}"
@@ -161,7 +177,7 @@ def test_the_example_data_of_spec_3_is_these_files_and_no_other():
         if file.is_file()
     )
     assert found == EXPECTED_FILES
-    assert len(found) == 2 + 5 + 3 + 2 + 5 + 3 * 7
+    assert len(found) == 2 + 5 + 3 + 2 + 5 + 3 * 7 + 1 + 4
 
 
 @pytest.mark.parametrize("name", EXPECTED_FILES)
@@ -609,7 +625,13 @@ def test_the_configs_directory_holds_the_five_configs():
     """tasks.md, T008: the five configs, one file `<name>.json` each."""
     names = sorted(entry.name for entry in CONFIGS.iterdir())
     assert names == sorted(
-        f"{name}.json" for name in (*CONFIG_NAMES, *CONFIG_NAMES_OF_SPEC_4, *CONFIG_NAMES_OF_SPEC_5)
+        f"{name}.json"
+        for name in (
+            *CONFIG_NAMES,
+            *CONFIG_NAMES_OF_SPEC_4,
+            *CONFIG_NAMES_OF_SPEC_5,
+            *CONFIG_NAMES_OF_SPEC_7,
+        )
     )
 
 

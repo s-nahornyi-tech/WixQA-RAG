@@ -109,7 +109,7 @@ With the owner's go-ahead of 2026-11-30, the operator makes one more run of `bas
 
 **The experiment config**
 
-- **FR-001**: The pipeline config of this experiment MUST be named `exp-k10` and MUST be `baseline-001` with two differences only: its name, and k (the number of passages retrieved for one question, all of which are passed to generation) of 10 in place of 5. The value 10 is chosen as a starting point, no run (constitution, Principle X).
+- **FR-001**: The pipeline config of this experiment MUST be named `exp-k10` and MUST be `baseline-001` with two differences only: its name, and k (the number of passages retrieved for one question, all of which are passed to generation) of 10 in place of 5 *(Changed on 2026-11-30 by spec 007, `specs/007-exp-reranker`, FR-005: k is the number of passages passed to generation; without a reranker, as in this experiment, it is also the number retrieved.)*. The value 10 is chosen as a starting point, no run (constitution, Principle X).
 
 **A run that names its baseline**
 
