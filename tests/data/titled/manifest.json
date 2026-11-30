@@ -1,0 +1,9 @@
+{
+  "name": "titled",
+  "revision": null,
+  "fetched_at": null,
+  "parts": [
+    {"name": "tt", "role": "corpus", "path": "tt.jsonl", "rows": 2, "bytes": 2523, "sha256": "bcfa46576bbd0a0dd72c7517ea02aba750087a6aeeb13569e8be34beb8c301bb"},
+    {"name": "ttq", "role": "questions", "path": "ttq.jsonl", "rows": 2, "bytes": 460, "sha256": "1b5cde1f7f02a1744b7b011dee4ec8a9f2b492be02eb770a0bd01b14fdfb9b6c"}
+  ]
+}

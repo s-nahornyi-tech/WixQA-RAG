@@ -14,9 +14,12 @@
 # Scope "full": every test. Before the tests, every index recorded under evals/indexes/ is
 # restored from its snapshot. The tests marked real_data fetch the published dataset and build
 # the index from it, which the provider charges for; an index that was restored is found
-# complete, and nothing is embedded. When every test passed and a new index was built, the index
-# is audited, dumped and recorded: a release holds the dump, and one commit adds the three record
-# files to the branch the run was started for. Nothing is recorded for main.
+# complete, and nothing is embedded. The tests marked real_data run also when some tests on the
+# example data failed (pytest exit code 1, and no other step failed), so that one run shows the
+# result of every test; such a run fails and records nothing. When every test passed and a new
+# index was built, the index is audited, dumped and recorded: a release holds the dump, and one
+# commit adds the three record files to the branch the run was started for. Nothing is recorded
+# for main.
 #
 # Scope "full" also records question sets. The real-data tests produce the question sets of the
 # study from the published dataset, which calls no provider; a set that is already in the checkout
@@ -33,7 +36,7 @@
 # recorded in the repository. No other scope runs a test marked "paid".
 #
 # Label "run:<name>", after the owner's go-ahead for that run: the job "make a run" reads the
-# request of the label, restores the index wixqa-001 from its snapshot, fetches the dataset, and
+# request of the label, restores every index that has a snapshot record, fetches the dataset, and
 # types one command once, "run make" on the question set golden-001. For "run:baseline" the request
 # is fixed: the config baseline-001, named "baseline", as in spec 3. For any other name it is the
 # entry of that name in specs/<branch>/runs.json: its config and, when the entry says so, the
@@ -68,6 +71,7 @@
 # specs/002-evaluation-harness/research.md, sections 13 and 14,
 # specs/003-end-to-end-skeleton/research.md, sections 15 and 16, and
 # specs/004-exp-more-passages/research.md, sections 5 and 6, and
+# specs/005-exp-title-in-passage/tasks.md, T016;
 # specs/007-exp-reranker/research.md, sections 3, 8, 9 and 10.
 # Every action is pinned to a full commit, and the image to a tag and a digest.
 
@@ -184,10 +188,14 @@ jobs:
 
       # The head of the branch, not the merge commit that GitHub makes for a pull request. For
       # "Run workflow" the value is empty, and the action takes the head of the chosen branch.
+      # The whole history, not only the last commit: a test marked "experiment" compares the
+      # files of an index with an earlier commit that names them (AC-008 of
+      # specs/005-exp-title-in-passage/spec.md compares evals/indexes/wixqa-001 with 67e2066).
       - name: Check out the head of the branch
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ github.event.pull_request.head.sha }}
+          fetch-depth: 0
           persist-credentials: false
 
       - name: Publish the scope and the commit
@@ -221,21 +229,29 @@ jobs:
       # whole scope. Neither scope runs a test marked "paid"; the tests marked "baseline" read
       # the recorded baseline run and run here (specs/003-end-to-end-skeleton/research.md,
       # section 16). The tests marked "experiment" read the recorded runs of an experiment and its
-      # experiment document, which are on the branch, and run here (specs/007-exp-reranker/plan.md,
-      # "Points the spec leaves open", 7; task T048). The tests marked "reranker" run only for the
-      # label "rerank:check", which fetches the model files they need. In this job the provider key
-      # reaches the three steps that run pytest, and the step that looks for the key in the files
-      # of the paid test before they are saved. The reports are written outside the repository.
+      # experiment document, which are on the branch, and run here as well
+      # (specs/004-exp-more-passages/research.md, section 6;
+      # specs/005-exp-title-in-passage/research.md, section 8; specs/007-exp-reranker/plan.md,
+      # "Points the spec leaves open", 7). The tests marked "reranker" run only for the
+      # label "rerank:check", which fetches the model files they need. In this job the
+      # provider key reaches the three steps that run pytest, and the step that looks for the key
+      # in the files of the paid test before they are saved. The reports are written outside the repository.
+      # The exit code of pytest becomes the output "exit_code" of the step: 1 says that every
+      # test ran and some failed, which lets the scope "full" go on to the real-data tests.
       - name: Tests that need no published dataset
         id: tests_example
         if: ${{ steps.scope.outputs.scope != 'paid' }}
         env:
           OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
-        run: >-
-          uv run pytest -m "not real_data and not paid and not reranker"
-          --junit-xml="${RUNNER_TEMP}/junit-example.xml"
+        run: |
+          status=0
+          uv run pytest -m "not real_data and not paid and not reranker" \
+            --junit-xml="${RUNNER_TEMP}/junit-example.xml" || status="$?"
+          echo "exit_code=${status}" >> "${GITHUB_OUTPUT}"
+          exit "${status}"
 
       - name: Publish the results of these tests as annotations
+        id: tests_example_annotations
         if: ${{ !cancelled() && (steps.tests_example.outcome == 'success' || steps.tests_example.outcome == 'failure') }}
         run: >-
           uv run python .github/scripts/junit_annotations.py
@@ -245,17 +261,24 @@ jobs:
       # A build record states whether the checkout differed from its commit when the index was
       # built. The real-data tests may build the real index, so they start only when the
       # checkout is exactly its commit: no file added or changed outside the ignored folders by
-      # any step above.
+      # any step above. Like the real-data tests, this step also runs when the only step above
+      # that failed is the tests on example data, and they failed with exit code 1.
       - name: The checkout is exactly its commit before the real-data tests
-        if: ${{ success() && steps.scope.outputs.scope == 'full' }}
+        id: worktree_before_real_data
+        if: ${{ !cancelled() && steps.scope.outputs.scope == 'full' && (success() || (steps.tests_example.outputs.exit_code == '1' && steps.tests_example_annotations.outcome == 'success')) }}
         run: bash .github/scripts/check-worktree.sh
 
       # The scope "full" adds the tests marked real_data, so that both steps together run every
       # test but those marked "paid" or "reranker", which the step above names. They run on their own so that the verdict lines of their commands can be told from
-      # those of the tests on example data. They start only when every step above succeeded:
-      # an index built in a run with a failed test would not be published, and the provider
-      # would have been paid for nothing. The output that pytest captures for each test goes
-      # into the report.
+      # those of the tests on example data. They start when every step above succeeded, or when
+      # the only step above that failed is the tests on example data and pytest ended there with
+      # exit code 1: every test ran and some failed. A run with failed tests then still shows the
+      # result of every test (specs/005-exp-title-in-passage/tasks.md, T016). Any other failure
+      # above, such as exit code 2 or a failed restore of a snapshot, stops them. After failed
+      # tests the run fails and records nothing: an index built in such a run is not published,
+      # only saved as an artifact, and the provider is paid for it all the same. Every recorded
+      # index is restored first and found complete, so only an index without a record is built.
+      # The output that pytest captures for each test goes into the report.
       #
       # The build of the real index takes many minutes, and its own progress lines reach the log
       # only when its test ends: the test helper holds the output of a command until the command
@@ -267,7 +290,7 @@ jobs:
       # took.
       - name: Tests on the published dataset
         id: tests_real_data
-        if: ${{ success() && steps.scope.outputs.scope == 'full' }}
+        if: ${{ !cancelled() && steps.scope.outputs.scope == 'full' && steps.worktree_before_real_data.outcome == 'success' && (success() || (steps.tests_example.outputs.exit_code == '1' && steps.tests_example_annotations.outcome == 'success')) }}
         env:
           OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
           POSTGRES_CONTAINER: ${{ job.services.postgres.id }}
