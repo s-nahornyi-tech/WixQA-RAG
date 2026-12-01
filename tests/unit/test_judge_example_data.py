@@ -621,6 +621,12 @@ def test_each_invalid_judging_is_the_sound_one_with_its_one_defect(judging_id):
         assert questions == [q for q in sound_questions if q["question_id"] != target]
         summary = json.loads(stored["summary.json"])
         assert summary["complete"] is False and summary["questions"]["judged"] == 3
+        # data-model.md, "What J15 recomputes", and contracts/records.md: the counts are those
+        # of the entries as they stand (7), and the cost per question divides by the 8
+        # questions the run asked, not by the entries: 0.00432 / 8 = 0.00054.
+        assert summary["questions"]["total"] == 7
+        assert summary["cost"]["answers_total_usd"] == 0.00432
+        assert summary["cost"]["answers_per_question_usd"] == 0.00054
     elif judging_id.endswith("-cost"):
         assert items == sound_items
         changed = [(a, b) for a, b in zip(sound_questions, questions, strict=True) if a != b]

@@ -24,12 +24,23 @@ tests/unit/_judge_helpers.py: copies of the example data, the calibration set `e
 judge config `harness` and the stand-in directory). The stand-in's prescriptions and the judge
 config are changed there by hand.
 
-Not tested here, because the stand-in judge and the example data cannot bring it about: a
-reply that reports another service tier or cached tokens (`replies off price`), a failure
-about the whole judging (rejected key, unknown model), and a record that fails its own check
-(kept in `data/rejected-judgings/`). The first two are covered by tests/unit/test_providers_
-judge.py for the provider seam; the counting of `replies off price` and the record kept in
-`data/rejected-judgings/` have no test before a judging is made with the provider (AC-014).
+Added on 2026-11-30 (tasks.md, T029; research.md, section 13, "What the example data cannot
+reach"; contracts/records.md, "The stand-in judge"; contracts/cli.md, "`judge make`"):
+
+- replies off price, through stand-in entries that hold `usage`: the tier `flex`,
+  `cached_tokens` above 0 and `cache_write_tokens` above 0 each count 1 in the line
+  `replies off price:` and in `replies_off_price` of `judging.json`; `reasoning_tokens` above 0
+  counts 0;
+- a failure about the whole judging, through `fails: "for the whole judging"`: exit code 2,
+  the last three lines `spent_usd:`, `reason: the stand-in prescribes a failure of the whole
+  judging` and `judge make: not carried out`, no judging, no `judgings.writing`, and the
+  requests the stand-in received kept in `data/stand-in-requests/`;
+- the progress lines `<n> of <N>: <item id or question id> <judging status>` on standard error,
+  *N* the items plus the questions of the set (24), *n* from 1 over both, every unit with its
+  line, after a stop at the budget too.
+
+Not tested, because no input of `judge make` brings it about: a record that fails its own check
+and is kept in `data/rejected-judgings/` (research.md, section 13: the code review covers it).
 
 What fails before the feature is implemented: the command group `judge` is unknown.
 """
@@ -453,3 +464,146 @@ def test_no_output_and_no_file_holds_the_key(run_command, world):
     assert result.settings_printed == ()
     for name, data in world.files().items():
         assert KNOWN_KEY.encode() not in data, f"{name} holds the key"
+
+
+# --- Replies off price (added on 2026-11-30) -----------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    ("usage", "counted"),
+    [
+        ({"service_tier": "flex"}, 1),
+        ({"cached_tokens": 100}, 1),
+        ({"cache_write_tokens": 50}, 1),
+        ({"reasoning_tokens": 30}, 0),
+        ({"service_tier": "default", "cached_tokens": 0, "cache_write_tokens": 0}, 0),
+    ],
+    ids=["tier-flex", "cached", "cache-write", "reasoning-only", "as-without-usage"],
+)
+def test_a_reply_off_price_is_counted(run_command, world, usage, counted):
+    """research.md, section 13: "a reply with the tier `flex`, one with `cached_tokens` above 0
+    and one with `cache_write_tokens` above 0 each count 1 in `replies off price` and in
+    `replies_off_price`; one with `reasoning_tokens` above 0 counts 0". contracts/cli.md:
+    "`replies off price` counts the replies that report another service tier than the
+    config's, or cached or cache-write tokens". The reply is still judged."""
+    world.change_stand_in(lambda d: prescription(d, ITEM_IDS[0]).update(usage=usage))
+    result = make(run_command, world)
+    assert value_of(result.lines, "replies off price") == str(counted)
+    document = read_json(world.judging_file(world.only_judging(), "judging.json"))
+    assert document["replies_off_price"] == counted
+    items, _ = entries(world)
+    assert items[ITEM_IDS[0]]["status"] == "judged"
+    assert "judging complete: yes" in result.lines and result.last_line == "judge make: done"
+
+
+def test_the_replies_off_price_of_items_and_answers_are_added_up(run_command, world):
+    """Each reply is counted once: three items off price in the three ways, one item with
+    reasoning tokens only, and one request of a run answer with cached tokens give 4."""
+
+    def change(document):
+        prescription(document, ITEM_IDS[0])["usage"] = {"service_tier": "flex"}
+        prescription(document, ITEM_IDS[5])["usage"] = {"cached_tokens": 100}
+        prescription(document, ITEM_IDS[9])["usage"] = {"cache_write_tokens": 50}
+        prescription(document, ITEM_IDS[12])["usage"] = {"reasoning_tokens": 30}
+        prescription(document, "hxa-001", "correct")["usage"] = {"cached_tokens": 10}
+
+    world.change_stand_in(change)
+    result = make(run_command, world)
+    assert value_of(result.lines, "replies off price") == "4"
+    document = read_json(world.judging_file(world.only_judging(), "judging.json"))
+    assert document["replies_off_price"] == 4
+
+
+# --- A failure about the whole judging (added on 2026-11-30) -------------------------------------
+
+
+@pytest.mark.parametrize(
+    ("unit", "received"),
+    [((ITEM_IDS[3], None), 4), (("hxa-002", "grounded"), 20)],
+    ids=["at-the-fourth-item", "at-the-grounded-request-of-hxa-002"],
+)
+def test_a_failure_about_the_whole_judging_writes_no_record(run_command, world, unit, received):
+    """contracts/cli.md, "`judge make`": "A failure about the whole judging ...: the output ends
+    with the three lines `spent_usd:`, `reason:` with the `reason` of the failure as it stands
+    (... with the stand-in's `fails: "for the whole judging"`, `the stand-in prescribes a
+    failure of the whole judging`), and `judge make: not carried out`, exit code 2, no record;
+    `judgings.writing` is removed; the requests the stand-in received stay in
+    `data/stand-in-requests/`". The requests before the failure and the failing one are
+    received: 4 at the fourth item; 16 items, 2 of `hxa-001` and 2 of `hxa-002` at the
+    *grounded* request of `hxa-002`."""
+    world.change_stand_in(lambda d: fail(prescription(d, *unit), "for the whole judging"))
+    runs_before = {k: v for k, v in world.files().items() if k.startswith(f"{world.RUNS_DIR}/")}
+    result = make(run_command, world, expected_exit=2)
+    assert result.last_line == "judge make: not carried out", output(result)
+    assert len(result.lines) >= 3 and result.lines[-3].startswith("spent_usd: "), output(result)
+    assert re.fullmatch(r"spent_usd: \d+\.\d{8}", result.lines[-3]), result.lines[-3]
+    assert result.lines[-2:] == [
+        "reason: the stand-in prescribes a failure of the whole judging",
+        "judge make: not carried out",
+    ], output(result)
+    assert world.judgings() == [], "no record"
+    assert not (world.run_dir / "judgings.writing").exists(), "`judgings.writing` is removed"
+    assert not (world.root / "data" / "rejected-judgings").exists()
+    runs_after = {k: v for k, v in world.files().items() if k.startswith(f"{world.RUNS_DIR}/")}
+    assert runs_after == runs_before, "nothing is left in the runs directory"
+    logs = sorted((world.root / "data" / "stand-in-requests").glob("*.jsonl"))
+    assert len(logs) == 1, logs
+    assert len(logs[0].read_text(encoding="utf-8").splitlines()) == received
+
+
+# --- The progress lines (added on 2026-11-30) ----------------------------------------------------
+
+
+def progress_lines(result) -> list[str]:
+    return [line for line in result.stderr.splitlines() if re.match(r"\d+ of \d+: ", line)]
+
+
+def expected_progress(item_statuses: dict[str, str], question_statuses: dict[str, str]) -> list:
+    units = [(i, item_statuses[i]) for i in ITEM_IDS] + [
+        (q, question_statuses[q]) for q in QUESTION_ORDER
+    ]
+    return [f"{n} of {len(units)}: {unit} {status}" for n, (unit, status) in enumerate(units, 1)]
+
+
+def test_one_progress_line_per_item_and_per_question_numbered_over_both(run_command, world):
+    """contracts/cli.md, "`judge make`": "one line per item and per question of the run's
+    question set, `<n> of <N>: <item id or question id> <judging status>`, in the order of
+    judging ... *N* is the number of items plus the number of questions of the run's set, 24
+    in the example (16 + 8); *n* counts from 1 over both. Every unit gets its line: a question
+    that is `not_answered` too". Output of AC-004: `1 of 24: hxa-002/correct/known-good judged`
+    to `24 of 24: hxb-003 judged`."""
+    result = make(run_command, world)
+    expected = expected_progress(
+        dict.fromkeys(ITEM_IDS, "judged"),
+        {q: ("judged" if q in ANSWERED else "not_answered") for q in QUESTION_ORDER},
+    )
+    assert expected[0] == "1 of 24: hxa-002/correct/known-good judged"
+    assert expected[15] == "16 of 24: hxb-001/grounded/known-bad judged"
+    assert expected[-1] == "24 of 24: hxb-003 judged"
+    assert progress_lines(result) == expected, result.stderr
+
+
+def test_after_a_stop_at_the_budget_every_unit_still_gets_its_progress_line(run_command, world):
+    """contracts/cli.md: "after a stop at the budget each unit that is `not_judged`, so that the
+    last line is `<N> of <N>: …`". With the budget B of AC-008 (0.015) the 16 items and
+    `hxa-001` and `hxa-002` are judged, `hxa-003` and `hxb-003` are `not_judged`, and the four
+    questions the run did not answer are `not_answered`."""
+    result = make(run_command, world, extra="--budget-usd 0.015", expected_exit=3)
+    assert result.last_line == "judge make: stopped", output(result)
+    statuses = {q: "not_answered" for q in QUESTION_ORDER if q not in ANSWERED}
+    statuses |= {"hxa-001": "judged", "hxa-002": "judged"}
+    statuses |= {"hxa-003": "not_judged", "hxb-003": "not_judged"}
+    expected = expected_progress(dict.fromkeys(ITEM_IDS, "judged"), statuses)
+    assert expected[-1] == "24 of 24: hxb-003 not_judged"
+    assert progress_lines(result) == expected, result.stderr
+
+
+def test_after_a_stop_before_the_first_item_every_unit_is_listed_as_not_judged(run_command, world):
+    """The budget of 0.002 stops before the first item (research.md, section 6): 24 lines, the
+    16 items and the four answered questions `not_judged`, the four others `not_answered`."""
+    result = make(run_command, world, extra="--budget-usd 0.002", expected_exit=3)
+    expected = expected_progress(
+        dict.fromkeys(ITEM_IDS, "not_judged"),
+        {q: ("not_judged" if q in ANSWERED else "not_answered") for q in QUESTION_ORDER},
+    )
+    assert progress_lines(result) == expected, result.stderr

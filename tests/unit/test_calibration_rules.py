@@ -473,7 +473,8 @@ def test_a_part_with_too_few_questions_that_can_be_taken_is_refused(run_command,
     result = run_command(world.build_command(6), cwd=world.root)
     assert result.exit_code == 2, result.stdout
     assert result.last_line == "calibration build: refused", f"{result.stdout}\n{result.stderr}"
-    assert result.reasons, "a `reason:` line stands before `refused`"
+    assert len(result.reasons) == 1, "data-model.md, row 5: one `reason:` line"
+    assert result.lines[-2] == f"reason: {result.reasons[0]}", "it stands before `refused`"
     assert world.files() == before, "nothing is written"
 
 

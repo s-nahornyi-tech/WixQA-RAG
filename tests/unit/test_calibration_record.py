@@ -179,22 +179,34 @@ def test_a_name_of_the_wrong_form_is_refused_and_nothing_is_written(
 ):
     """data-model.md, "Refusals of `calibration build`": "a name of the wrong form" (the form
     of a run name of spec 2: lower-case letters, digits, single hyphens, at most 40
-    characters)."""
+    characters). data-model.md, row 1: "The tests ask of rows 1, 3, 4 and 5 only that one
+    `reason:` line stands before the verdict and that row 1 names the name".
+
+    The name is typed as `--name=<name>`: typed as a separate word, `-example` would be read
+    as an option by the parser and the line would be a wrong argument (spec 1, contracts/
+    cli.md, rule 7: `not carried out`), not the refusal of row 1."""
     before = files(harness_copy.root)
-    result = run_command(build_line(name=f"'{name}'"), cwd=harness_copy.root)
+    line = build_line(name=f"'{name}'").replace(f"--name '{name}'", f"--name='{name}'")
+    assert f"--name='{name}'" in line
+    result = run_command(line, cwd=harness_copy.root)
     assert result.exit_code == 2, output(result)
     assert result.last_line == "calibration build: refused", output(result)
-    assert result.reasons, "a `reason:` line stands before the verdict"
+    assert len(result.reasons) == 1, "one `reason:` line stands before the verdict"
+    assert result.lines[-2] == f"reason: {result.reasons[0]}", output(result)
+    assert name in result.reasons[0], f"row 1 names the name: {result.reasons[0]!r}"
     assert files(harness_copy.root) == before
 
 
 @pytest.mark.parametrize("size", [3, 0, 1])
 def test_q_odd_or_below_2_is_refused_and_nothing_is_written(run_command, harness_copy, size):
-    """ "Q odd or below 2"; FR-009: "Q/2 from each part"."""
+    """ "Q odd or below 2"; FR-009: "Q/2 from each part". data-model.md, row 4: one `reason:`
+    line stands before the verdict."""
     before = files(harness_copy.root)
     result = run_command(build_line(size=size), cwd=harness_copy.root)
     assert result.exit_code == 2, output(result)
     assert result.last_line == "calibration build: refused", output(result)
+    assert len(result.reasons) == 1, output(result)
+    assert result.lines[-2] == f"reason: {result.reasons[0]}", output(result)
     assert files(harness_copy.root) == before
 
 
@@ -207,7 +219,8 @@ def test_a_rule_that_does_not_draw_from_two_parts_is_refused(run_command, tmp_pa
     result = run_command(world.build_command(2), cwd=world.root)
     assert result.exit_code == 2, output(result)
     assert result.last_line == "calibration build: refused", output(result)
-    assert result.reasons
+    assert len(result.reasons) == 1, "data-model.md, row 3: one `reason:` line"
+    assert result.lines[-2] == f"reason: {result.reasons[0]}", output(result)
     assert world.files() == before
 
 

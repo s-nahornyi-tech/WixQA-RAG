@@ -6,7 +6,9 @@ Covers:
 
 - data-model.md, "Judge config": `read` accepts `tests/data/judges/harness.json` and
   `evals/judges/judge-001.json`; a config that breaks a rule is refused at step 6 of `judge
-  make`, naming the file and the field (FR-001, FR-002);
+  make`, naming the file and the field (FR-001, FR-002), with the `reason:` line of the table
+  of that section settled on 2026-11-30 (the file that cannot be read, a field missing, a field
+  that is not one of a judge config, the name, the prices, and every other rule);
 - contracts/records.md, "`evals/judges/judge-001.json`": its values and its two texts, in the
   canonical form and the key order; neither rubric text holds `calibration`, `gold` or `known`
   in any case (SC-006); research.md, sections 1 to 3 and 8 (FR-018);
@@ -240,49 +242,101 @@ def broken(field: str, value) -> dict:
     return document
 
 
+# data-model.md, "Judge config": the reasons of step 6. `<FILE>` is the path as typed; the
+# tests type `data/judges/harness.json`.
+FILE = "the judge config data/judges/harness.json"
+
+# (dotted field to change, its new value or `...` to remove it, the `reason:` of data-model.md)
 BROKEN = [
-    ("name", "Harness"),
-    ("name", "other-name"),
-    ("model", ""),
-    ("layout", "judge-v2"),
-    ("rubric.correct", ""),
-    ("rubric.grounded", ...),
-    ("reply_format", "free-text"),
-    ("request.reasoning_effort", "huge"),
-    ("request.max_output_tokens", 0),
-    ("request.max_output_tokens", 2.5),
-    ("request.temperature", 0.5),
-    ("request.prompt_cache", "on"),
-    ("request.service_tier", "flex"),
-    ("limits.timeout_seconds", 0),
-    ("limits.max_calls", 0),
-    ("limits.retry_wait_seconds", -1),
-    ("concurrency", 2),
-    ("prices", []),
-    ("prices.0.model", "another-model"),
-    ("prices.0.usd_per_million_input_tokens", -1.0),
-    ("prices.0.usd_per_million_output_tokens", ...),
+    ("name", "Harness", f"{FILE} has a name Harness that is not the name of its file"),
+    ("name", "other-name", f"{FILE} has a name other-name that is not the name of its file"),
+    ("model", "", f"{FILE} has a model that is not a text that is not empty"),
+    ("layout", "judge-v2", f"{FILE} has a layout that is not judge-v1"),
+    ("rubric.correct", "", f"{FILE} has a rubric.correct that is not a text that is not empty"),
+    ("rubric.grounded", ..., f"{FILE} lacks rubric.grounded"),
+    ("reply_format", "free-text", f"{FILE} has a reply_format that is not verdict-reason-v1"),
+    (
+        "request.reasoning_effort",
+        "huge",
+        f"{FILE} has a request.reasoning_effort that is not one of none, low, medium, high,"
+        " xhigh, max",
+    ),
+    (
+        "request.max_output_tokens",
+        0,
+        f"{FILE} has a request.max_output_tokens that is not a whole number from 1",
+    ),
+    (
+        "request.max_output_tokens",
+        2.5,
+        f"{FILE} has a request.max_output_tokens that is not a whole number from 1",
+    ),
+    ("request.temperature", 0.5, f"{FILE} has a request.temperature that is not null"),
+    ("request.prompt_cache", "on", f"{FILE} has a request.prompt_cache that is not off"),
+    ("request.service_tier", "flex", f"{FILE} has a request.service_tier that is not default"),
+    (
+        "limits.timeout_seconds",
+        0,
+        f"{FILE} has a limits.timeout_seconds that is not a number above 0",
+    ),
+    ("limits.max_calls", 0, f"{FILE} has a limits.max_calls that is not a whole number from 1"),
+    (
+        "limits.retry_wait_seconds",
+        -1,
+        f"{FILE} has a limits.retry_wait_seconds that is not a number from 0",
+    ),
+    ("concurrency", 2, f"{FILE} has a concurrency that is not 1"),
+    ("prices", [], f"{FILE} has a prices that is not a list with exactly one price"),
+    ("prices.0.model", "another-model", f"{FILE} has no price for the model stand-in-judge"),
+    (
+        "prices.0.usd_per_million_input_tokens",
+        -1.0,
+        f"{FILE} has a prices[0].usd_per_million_input_tokens that is not a number from 0",
+    ),
+    (
+        "prices.0.usd_per_million_output_tokens",
+        ...,
+        f"{FILE} lacks prices[0].usd_per_million_output_tokens",
+    ),
+    ("extra", "a field", f"{FILE} has the field extra, which is not a field of a judge config"),
+    (
+        "request.seed",
+        7,
+        f"{FILE} has the field request.seed, which is not a field of a judge config",
+    ),
 ]
 
 
-@pytest.mark.parametrize(("field", "value"), BROKEN, ids=[f"{f}={v!r}" for f, v in BROKEN])
-def test_a_config_that_breaks_a_rule_is_refused_at_step_6_naming_the_field(
-    run_command, tmp_path, field, value
-):
-    """data-model.md, "Judge config": "A config that breaks a rule is refused at step 6 of
-    `judge make` (below), naming the field"; step 6: "refused: names the file and the field".
-    Nothing is written. (`name` is "The file's name without `.json`".)"""
-    world = JudgeWorld(tmp_path)
-    world.write_config(broken(field, value))
+def refused_at_step_6(run_command, world: JudgeWorld) -> str:
+    """`judge make` with the config of the world: refused, one reason, nothing written."""
     before = world.files()
-    result = run_command(world.judge_make(), cwd=tmp_path)
+    result = run_command(world.judge_make(), cwd=world.root)
     assert result.exit_code == 2, output(result)
     assert result.last_line == "judge make: refused", output(result)
     assert len(result.reasons) == 1, output(result)
-    reason = result.reasons[0]
-    assert "harness.json" in reason, f"the reason names the file: {reason!r}"
-    assert field.split(".")[-1] in reason, f"the reason names the field {field}: {reason!r}"
+    assert result.lines[-2] == f"reason: {result.reasons[0]}", output(result)
     assert world.files() == before, "nothing is written"
+    return result.reasons[0]
+
+
+@pytest.mark.parametrize(
+    ("field", "value", "reason"), BROKEN, ids=[f"{f}={v!r}" for f, v, _ in BROKEN]
+)
+def test_a_config_that_breaks_a_rule_is_refused_at_step_6_naming_the_field(
+    run_command, tmp_path, field, value, reason
+):
+    """data-model.md, "Judge config": "A config that breaks a rule is refused at step 6 of
+    `judge make` (below), naming the file and the field, with one `reason:` line, the first of
+    these that applies"; `<FILE>` is the path as typed, `<field>` the dotted path of the table,
+    a list element written `prices[0]`; `<rule>` as the table writes it. Nothing is written.
+    `<model>` in "has no price for the model <model>" is read as the value of `model`, as
+    `<name>` is the value of `name`."""
+    world = JudgeWorld(tmp_path)
+    world.write_config(broken(field, value))
+    got = refused_at_step_6(run_command, world)
+    assert "harness.json" in got, f"the reason names the file: {got!r}"
+    assert field.split(".")[-1] in got, f"the reason names the field {field}: {got!r}"
+    assert got == reason
 
 
 def test_a_two_price_list_is_refused(run_command, tmp_path):
@@ -291,9 +345,38 @@ def test_a_two_price_list_is_refused(run_command, tmp_path):
     document["prices"].append(dict(document["prices"][0], model="other-model"))
     world = JudgeWorld(tmp_path)
     world.write_config(document)
-    result = run_command(world.judge_make(), cwd=tmp_path)
-    assert result.exit_code == 2 and result.last_line == "judge make: refused", output(result)
-    assert "prices" in result.reasons[0]
+    assert refused_at_step_6(run_command, world) == (
+        f"{FILE} has a prices that is not a list with exactly one price"
+    )
+
+
+@pytest.mark.parametrize(
+    "text", ["{not json\n", "[]\n", '"harness"\n', ""], ids=["not-json", "list", "text", "empty"]
+)
+def test_a_config_that_is_not_one_json_object_cannot_be_read(run_command, tmp_path, text):
+    """data-model.md, "Judge config": "The file cannot be read, or is not one JSON object |
+    `the judge config <FILE> cannot be read`"."""
+    world = JudgeWorld(tmp_path)
+    (world.root / world.JUDGE_CONFIG).write_text(text, encoding="utf-8")
+    assert refused_at_step_6(run_command, world) == f"{FILE} cannot be read"
+
+
+def test_a_config_that_does_not_exist_cannot_be_read(run_command, tmp_path):
+    world = JudgeWorld(tmp_path)
+    (world.root / world.JUDGE_CONFIG).unlink()
+    assert refused_at_step_6(run_command, world) == f"{FILE} cannot be read"
+
+
+def test_the_first_field_of_the_table_that_breaks_its_rule_is_named(run_command, tmp_path):
+    """data-model.md: "The fields are examined in the order of the table above (`prices` and
+    its elements last)": `layout` before `request.service_tier` before `prices[0]`, three
+    fields of the same case, "Any other field breaks its rule"."""
+    world = JudgeWorld(tmp_path)
+    document = broken("request.service_tier", "flex")
+    document["layout"] = "judge-v2"
+    document["prices"][0]["usd_per_million_input_tokens"] = -1.0
+    world.write_config(document)
+    assert refused_at_step_6(run_command, world) == f"{FILE} has a layout that is not judge-v1"
 
 
 # --- The layout and the reply format ------------------------------------------------------------

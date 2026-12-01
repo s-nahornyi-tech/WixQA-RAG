@@ -13,24 +13,30 @@ Covers data-model.md, "Calibration and the report", and contracts/cli.md, "`judg
 - `evals/calibration/threshold.json` read by default, `--threshold none` standing for no
   threshold whatever the repository holds, and a threshold file that breaks its form refused;
 - a judging that fails its check refused (FR-019);
-- the note on every report, an incomplete judging's included; `NOTE`.
+- the note on every report, an incomplete judging's included; `NOTE`;
+- added on 2026-11-30 for what the example data cannot reach (research.md, section 13), with the
+  signatures of contracts/records.md, "Signatures fixed by the tests": `judgereport.ratio`
+  (four places rounded half to even from the exact fraction, `undefined` for a zero
+  denominator) and `judgereport.withheld` (each condition of data-model.md, "Withholding", in
+  its order, an undefined TPR and an undefined TNR, a rate exactly at the threshold, and `None`
+  when both rates reach it).
 
-Each test writes a judging by hand into the run of a temporary repository root (`JudgeWorld`),
-the complete example judging of AC-004 with the verdicts changed where the test says so, and
-`judging.json` and `summary.json` written again from its entries; the reply of a changed verdict
-is changed with it, so that the judging passes its check.
+The tests through the command write a judging by hand into the run of a temporary repository
+root (`JudgeWorld`), the complete example judging of AC-004 with the verdicts changed where the
+test says so, and `judging.json` and `summary.json` written again from its entries; the reply of
+a changed verdict is changed with it, so that the judging passes its check.
 
-Not tested, because the example data cannot reach it: a rate with a zero denominator
-(`TPR undefined (0 of 0)`, and the withholding `TPR is undefined`), and the rounding half to
-even (every rate of the example has at most four places). A test of either needs a calibration
-set with a criterion or a breakdown without known-good items, or a denominator such as 32,
-together with a complete run on the same question set; no example data of the spec holds one.
+Not tested through the command, because the example data cannot reach it: a report line with a
+zero denominator (`TPR undefined (0 of 0)`, `0 of 0 (undefined)`). research.md, section 13: the
+two functions are tested here, and the code review checks that the report uses them for every
+rate, figure and withholding line.
 
 What fails before the feature is implemented: `wixqa_rag.judgereport` does not exist, and the
 command group `judge` is unknown.
 """
 
 import importlib
+from fractions import Fraction
 
 import pytest
 from _judge_helpers import (
@@ -106,6 +112,136 @@ def test_note_is_the_line_of_fr_012_without_its_name():
     """contracts/records.md, "Python names": "`NOTE` is the line of FR-012 without
     `calibration note: `"."""
     assert judgereport().NOTE == NOTE.removeprefix("calibration note: ")
+
+
+# --- `judgereport.ratio` -------------------------------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    ("numerator", "denominator", "printed"),
+    [
+        (3, 4, "0.7500"),
+        (1, 32, "0.0312"),
+        (5, 32, "0.1562"),
+        (3, 32, "0.0938"),
+        (7, 32, "0.2188"),
+        (1, 1, "1.0000"),
+        (4, 4, "1.0000"),
+        (0, 4, "0.0000"),
+        (1, 3, "0.3333"),
+        (2, 3, "0.6667"),
+        (1, 20000, "0.0000"),
+        (3, 20000, "0.0002"),
+    ],
+)
+def test_ratio_prints_four_places_rounded_half_to_even_from_the_exact_fraction(
+    numerator, denominator, printed
+):
+    """contracts/records.md, "Signatures fixed by the tests": `ratio(numerator, denominator)`
+    is "the value of the fraction with four places after the point, rounded half to even from
+    the exact fraction (`ratio(3, 4)` is `0.7500`, `ratio(1, 32)` is `0.0312`, `ratio(5, 32)` is
+    `0.1562`)"; tasks.md, T042: also `1.0000` and `0.0000`. Half up would print `0.0313` and
+    `0.1563`; half down would print `0.0937` for 3 of 32 and `0.2187` for 7 of 32, which half to
+    even rounds up. 1 of 20000 (0.00005) and 3 of 20000 (0.00015) are halves in the fifth place:
+    to the even `0.0000` and `0.0002`."""
+    assert judgereport().ratio(numerator, denominator) == printed
+
+
+def test_ratio_of_a_zero_denominator_is_undefined():
+    """contracts/records.md: "or `undefined` when the denominator is 0"; tasks.md, T042:
+    "`undefined` for 0 of 0". The words ` (0 of 0)` belong to the line of the report
+    (contracts/cli.md: `TPR undefined (0 of 0)`), not to the value `ratio` returns."""
+    assert judgereport().ratio(0, 0) == "undefined"
+
+
+# --- `judgereport.withheld` ----------------------------------------------------------------------
+
+HALF = (Fraction(1, 2), Fraction(1, 2))
+EIGHT_TENTHS = (Fraction(4, 5), Fraction(4, 5))
+
+
+@pytest.mark.parametrize(
+    ("complete", "threshold", "tpr", "tnr", "words"),
+    [
+        # 1. The judging is complete; checked before everything else.
+        (False, HALF, Fraction(1), Fraction(1), "the judging is incomplete"),
+        (False, None, None, None, "the judging is incomplete"),
+        # 2. A threshold is recorded; checked before the rates.
+        (True, None, Fraction(1), Fraction(1), "no calibration threshold is set"),
+        (True, None, None, None, "no calibration threshold is set"),
+        # 3. TPR over all items is defined.
+        (True, HALF, None, Fraction(1), "TPR is undefined"),
+        (True, HALF, None, None, "TPR is undefined"),
+        (True, HALF, None, Fraction(1, 4), "TPR is undefined"),
+        # 4. TPR is at or above the threshold of TPR; checked before TNR is looked at.
+        (True, HALF, Fraction(1, 4), None, "TPR 0.2500 is below 0.5000"),
+        (True, EIGHT_TENTHS, Fraction(3, 4), Fraction(3, 4), "TPR 0.7500 is below 0.8000"),
+        # 5. TNR over all items is defined.
+        (True, HALF, Fraction(3, 4), None, "TNR is undefined"),
+        # 6. TNR is at or above the threshold of TNR.
+        (True, HALF, Fraction(3, 4), Fraction(1, 4), "TNR 0.2500 is below 0.5000"),
+        (
+            True,
+            (Fraction(1, 2), Fraction(4, 5)),
+            Fraction(3, 4),
+            Fraction(3, 4),
+            "TNR 0.7500 is below 0.8000",
+        ),
+    ],
+    ids=[
+        "1-incomplete",
+        "1-incomplete-before-all",
+        "2-no-threshold",
+        "2-no-threshold-before-undefined",
+        "3-tpr-undefined",
+        "3-tpr-undefined-before-tnr-undefined",
+        "3-tpr-undefined-before-tnr-below",
+        "4-tpr-below-before-tnr-undefined",
+        "4-tpr-below-before-tnr-below",
+        "5-tnr-undefined",
+        "6-tnr-below",
+        "6-tnr-below-its-own-threshold",
+    ],
+)
+def test_withheld_names_the_first_condition_that_fails(complete, threshold, tpr, tnr, words):
+    """data-model.md, "Withholding": "for each criterion, the first condition that fails is
+    named (`judgereport.withheld`)": 1 the judging is complete (`the judging is incomplete`);
+    2 a threshold is recorded (`no calibration threshold is set`); 3 TPR over all items is
+    defined (`TPR is undefined`); 4 TPR at or above the threshold of TPR (`TPR <value> is below
+    <threshold>`); 5 TNR defined (`TNR is undefined`); 6 TNR at or above the threshold of TNR
+    (`TNR <value> is below <threshold>`). contracts/records.md: `withheld(complete, threshold,
+    tpr, tnr)` returns "the words that follow `withheld: ` in its line"; `threshold` is the pair
+    (TPR, TNR) or `None`, `tpr` and `tnr` are `None` when undefined."""
+    assert judgereport().withheld(complete, threshold, tpr, tnr) == words
+
+
+@pytest.mark.parametrize(
+    ("threshold", "tpr", "tnr"),
+    [
+        (HALF, Fraction(1), Fraction(1)),
+        (HALF, Fraction(1, 2), Fraction(1, 2)),
+        ((Fraction(3, 4), Fraction(3, 4)), Fraction(3, 4), Fraction(3, 4)),
+        ((Fraction(0), Fraction(0)), Fraction(0), Fraction(0)),
+        ((Fraction(1), Fraction(1)), Fraction(1), Fraction(1)),
+    ],
+    ids=["above", "exactly-at-0.5", "exactly-at-0.75", "exactly-at-0", "exactly-at-1"],
+)
+def test_withheld_is_none_when_both_rates_reach_the_threshold(threshold, tpr, tnr):
+    """contracts/records.md: "`None` when the figure of the criterion is printed"; FR-021:
+    "both at or above the threshold"; data-model.md: "the comparison is made on the exact
+    fractions, so a rate exactly at the threshold reaches it"."""
+    assert judgereport().withheld(True, threshold, tpr, tnr) is None
+
+
+def test_withheld_compares_the_exact_fractions_and_not_the_printed_values():
+    """data-model.md, "Withholding": "`<value>` and `<threshold>` are printed with four places,
+    as above; the comparison is made on the exact fractions". 79999 of 100000 is printed
+    `0.8000` and is still below the threshold 0.8; 80001 of 100000 reaches it."""
+    module = judgereport()
+    below = Fraction(79999, 100000)
+    assert module.withheld(True, EIGHT_TENTHS, below, Fraction(1)) == "TPR 0.8000 is below 0.8000"
+    assert module.withheld(True, EIGHT_TENTHS, Fraction(1), below) == "TNR 0.8000 is below 0.8000"
+    assert module.withheld(True, EIGHT_TENTHS, Fraction(80001, 100000), Fraction(1)) is None
 
 
 # --- Rates ---------------------------------------------------------------------------------------
