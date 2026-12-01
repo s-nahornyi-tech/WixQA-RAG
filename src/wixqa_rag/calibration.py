@@ -16,6 +16,14 @@ numbered alike is not numbered again; a web address may have no scheme; and a se
 `statement_added` adds is never a courtesy sentence and holds a number or a name that the
 context does not hold.
 
+The number of a step, which `fact_changed` never changes, is either the marker at the start of
+a line or a marker inside a line, a list marker that begins a sentence inside a line, as the
+`2` of `Open **Settings**. 2. Click **Save**.` (data-model.md, *Number*, amended on
+2026-12-01). The numbers of a sentence are the numbers of the whole answer that begin within
+it, so the numbers of steps, the links and the web addresses are excluded there as in the whole
+answer (*Numbers of a sentence*). A gold answer that has a marker inside a line has no
+removable step (*Removable step*).
+
 Both the build and the check confirm first that the dataset copy is at the revision of the
 question set or of the record (data-model.md, "The revision at the build" and "The check of a
 calibration set").
@@ -57,6 +65,8 @@ _STEP_LINE = re.compile(r"^(\d+)([.)])(\s+)")
 _OPTIONAL = re.compile(r"\boptional\b", re.IGNORECASE)
 _NUMBER = re.compile(r"(?<![\w.,])\d+(?:[.,]\d+)*(?!\w)")
 _MARKER = re.compile(r"^\s*\d+[.)]")
+# A list marker that begins a sentence inside a line; group 1 is the marker.
+_MARKER_INSIDE = re.compile(r"(?<=[.?!])\s+(\d+[.)])(?=\s)")
 _LINK = re.compile(r"\[[^\]]*\]\([^)]*\)")
 # A web address, with or without a scheme, or a host of two or more labels followed by a path.
 _ADDRESS = re.compile(r"(?:https?://|www\.)\S+|(?<![\w@.-])(?:[A-Za-z0-9-]+\.)+[A-Za-z]{2,}/\S*")
@@ -245,9 +255,12 @@ def _lists(all_steps: Sequence[Step]) -> dict[int, list[Step]]:
     return lists
 
 
-def removable_steps(all_steps: Sequence[Step]) -> list[Step]:
-    """data-model.md, "Removable step": the steps that are not optional and whose list has at
-    least two steps, in an answer none of whose lists is numbered *other*; none otherwise."""
+def removable_steps(all_steps: Sequence[Step], answer: str) -> list[Step]:
+    """data-model.md, "Removable step": the steps of `answer` that are not optional and whose
+    list has at least two steps, in an answer none of whose lists is numbered *other* and that
+    has no marker inside a line (*Number*); none otherwise."""
+    if _markers_inside_lines(answer):
+        return []
     lists = _lists(all_steps)
     if any(numbering(of_list) == OTHER for of_list in lists.values()):
         return []
@@ -288,9 +301,31 @@ def _without_step(answer: str, chosen: Step, all_steps: list[Step]) -> str:
 # --- Numbers -------------------------------------------------------------------------------------
 
 
+def _markers_inside_lines(text: str) -> list[tuple[int, int]]:
+    """data-model.md, *Number*, the markers inside a line: in each line taken alone, an
+    integer followed by `.` or `)` that comes after `.`, `?` or `!` and white space and is
+    followed by white space; each as (start, end) of the digits and the `.` or `)` in the
+    whole text."""
+    found: list[tuple[int, int]] = []
+    offset = 0
+    for line in text.split("\n"):
+        found += [
+            (offset + match.start(1), offset + match.end(1))
+            for match in _MARKER_INSIDE.finditer(line)
+        ]
+        offset += len(line) + 1
+    return found
+
+
 def numbers(text: str) -> list[tuple[int, int, str]]:
-    """The numbers of a text in text order: (start, end, the number as written). A match that
-    begins inside the marker of a numbered line, a Markdown link or a web address is none."""
+    """data-model.md, *Number*: the numbers of a text in text order, (start, end, the number
+    as written). A match that begins inside the number of a step, a Markdown link or a web
+    address is none. The number of a step is either the marker at the start of a line (white
+    space before it allowed) or a marker inside a line: an integer followed by `.` or `)` and
+    white space at the start of a sentence as *Sentences* splits a line, as the `2` of
+    `Open **Settings**. 2. Click **Save**.`. These stay numbers: the `2` of `Version 2. Then
+    open it.`, the `2.5` of `It is 2.5 GB.`, the `1` and `2` of `Steps: 1) Open it 2) Click
+    it`, and a marker at the very end of a line."""
     excluded: list[tuple[int, int]] = []
     offset = 0
     for line in text.split("\n"):
@@ -298,6 +333,7 @@ def numbers(text: str) -> list[tuple[int, int, str]]:
         if found:
             excluded.append((offset + found.start(), offset + found.end()))
         offset += len(line) + 1
+    excluded += _markers_inside_lines(text)
     excluded += [match.span() for match in _LINK.finditer(text)]
     excluded += [match.span() for match in _ADDRESS.finditer(text)]
     return [
@@ -418,9 +454,13 @@ class _Sentence:
 
 
 def _analysed(answer: str) -> list[_Sentence]:
-    """The sentences of a gold answer, in their order, each with its numbers and names. The
-    numbers of a sentence are the numbers of the answer that begin within it, so that a step
-    marker, a link and a web address are excluded as in the whole answer."""
+    """The sentences of a gold answer, in their order, each with its numbers and names.
+    data-model.md, *Numbers of a sentence*: the numbers of the whole answer (by *Number*) that
+    begin within the sentence where it lies in its line, so that the numbers of steps (the
+    marker at the start of a line and the marker inside a line), the links and the web
+    addresses are excluded as in the whole answer. A sentence is not searched for numbers on
+    its own: a number that begins in a list marker that *Sentences* removed is a number of no
+    sentence."""
     of_answer = numbers(answer)
     analysed = []
     for sentence, (start, end) in zip(sentences(answer), _sentence_spans(answer), strict=True):
@@ -868,7 +908,7 @@ def make(
                 answer=answer,
                 context=context,
                 steps=found_steps,
-                removable=removable_steps(found_steps),
+                removable=removable_steps(found_steps, answer),
                 numbers=numbers(answer),
                 places=places(answer),
                 added_from=added_from,

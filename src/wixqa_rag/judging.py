@@ -459,6 +459,18 @@ def _stop(reason: str, outcome: str) -> int:
     return cli.verdict(MAKE, outcome)
 
 
+def _other_revision(data: calibration.Data, run_id: str, run: Run) -> str:
+    """The reason of step 8 when the dataset copy is at another revision than the run, in
+    the words of `calibration build` and `calibration check` (contracts/cli.md), `none` for a
+    revision `null`."""
+    copy_at, run_at = data.manifest.revision, run.dataset.get("revision")
+    return (
+        f"the dataset copy {data.directory.as_posix()} is at the revision "
+        f"{'none' if copy_at is None else copy_at}, and the run {run_id} was made at the "
+        f"revision {'none' if run_at is None else run_at}"
+    )
+
+
 def _project_line(name: str) -> str | None:
     """Step 11: the reason when `PROJECT.md` does not name the calibration set `name` in
     exactly one line `- Calibration set:`, or None."""
@@ -587,11 +599,7 @@ def make(
     except calibration.NotCarriedOut as error:
         return _stop(error.reason, "not carried out")
     if data.manifest.revision != run.dataset.get("revision"):
-        return _stop(
-            f"the dataset copy has the revision {data.manifest.revision or 'none'}, and the run "
-            f"{run_id} records {run.dataset.get('revision') or 'none'}",
-            "not carried out",
-        )
+        return _stop(_other_revision(data, run_id, run), "not carried out")
 
     # Step 9: the calibration set exists and passes its check.
     try:
@@ -606,7 +614,7 @@ def make(
         )
     record = checked.record.document
 
-    # Step 10: the calibration set was made from the run's question set and revision.
+    # Step 10: the calibration set was made from the run's question set.
     made_from = record["question_set"]
     if made_from.get("version") != run.question_set.get("version"):
         return _stop(
@@ -618,13 +626,6 @@ def make(
         return _stop(
             f"the calibration set {calibration_set} was made from another record of the "
             f"question set {made_from.get('version')} than the run",
-            "refused",
-        )
-    if record["dataset"].get("revision") != run.dataset.get("revision"):
-        return _stop(
-            f"the calibration set {calibration_set} was made at the dataset revision "
-            f"{record['dataset'].get('revision') or 'none'}, and the run at "
-            f"{run.dataset.get('revision') or 'none'}",
             "refused",
         )
 
@@ -1472,10 +1473,7 @@ def context_of(
         )
     data = calibration.read_data(data_dir)
     if data.manifest.revision != run.dataset.get("revision"):
-        raise calibration.NotCarriedOut(
-            f"the dataset copy has the revision {data.manifest.revision or 'none'}, and the run "
-            f"{run_id} records {run.dataset.get('revision') or 'none'}"
-        )
+        raise calibration.NotCarriedOut(_other_revision(data, run_id, run))
     calibrations = settings.CALIBRATION_DIR if calibration_dir is None else Path(calibration_dir)
     return Context(run=run, data=data, calibration_dir=calibrations, registry=registry)
 

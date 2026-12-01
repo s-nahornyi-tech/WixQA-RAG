@@ -12,7 +12,7 @@ Measurement comes first, the pipeline second:
 
 - a fixed set of questions on which every version is compared;
 - one change per experiment run, with the run's settings stored next to its results; a run that combines changes is made only of changes each measured alone first;
-- an automatic judge, calibrated in every judging on a fixed calibration set of answers whose right verdict is known by how they were made, with no hand labels; its share of correct answers is shown only when its rates on that set reach the owner's threshold;
+- an automatic judge, calibrated in every judging on a fixed calibration set of answers whose right verdict is known by how they were made, with no hand labels; its share of correct answers and its share of grounded answers are each shown only when its rates on that set reach the owner's threshold;
 - a registry of runs, so each decision points to the evidence behind it.
 
 The rules and their reasons are in `PROJECT.md` under "Measurement invariants"; their exact definitions are in the constitution.
@@ -92,7 +92,7 @@ cp -r tests/data/runs data/runs-judge
 python -m wixqa_rag judge make --run 20261101T100000Z-example-a --calibration-set example --calibration-dir data/calibration --judge-config tests/data/judges/harness.json --name harness --stand-in tests/data/stand-in --data-dir tests/data/harness --sets-dir tests/data/sets --runs-dir data/runs-judge
 ```
 
-The first builds the example calibration set of 16 items from four example questions and ends with `calibration build: done`. The third judges an example run and those 16 items with a stand-in judge, which reads its verdicts from a file and spends nothing, and ends with `judge make: done`. How to check and report the judging, with the outcome to expect from each step, is in [`specs/009-judge-and-calibration/quickstart.md`](specs/009-judge-and-calibration/quickstart.md); the rates it prints are those of the stand-in's verdicts, not of a judge.
+The first builds the example calibration set of 16 items from four example questions and ends with `calibration build: done`. The third judges an example run and those 16 items with a stand-in judge, which reads its verdicts from a file and spends nothing, and ends with `judge make: done`. `judge make` needs a Git checkout of the repository: it records the commit of the code that made the judging, and it ends as `not carried out` when it cannot read one; the other two commands, `calibration build` and the copy, do not. How to check and report the judging, with the outcome to expect from each step, is in [`specs/009-judge-and-calibration/quickstart.md`](specs/009-judge-and-calibration/quickstart.md); the rates it prints are those of the stand-in's verdicts, not of a judge.
 
 Building and auditing the index of the pinned dataset needs a PostgreSQL with pgvector, and building also needs a key of the embedding provider. The steps, on GitHub Actions and on a computer, are in [`specs/001-corpus-and-audit/quickstart.md`](specs/001-corpus-and-audit/quickstart.md); the names of the two settings, which `run make` also reads, are in `.env.example`.
 
