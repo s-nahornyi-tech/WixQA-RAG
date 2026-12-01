@@ -528,7 +528,11 @@ def build_parser() -> argparse.ArgumentParser:
     make.add_argument(
         "--baseline",
         metavar="ID",
-        help="the identifier of the baseline run; with it, the run is an experiment run",
+        help=(
+            "the identifier of the baseline run; with it, the run is an experiment run when "
+            "its config differs from the baseline's in one parameter, or a combination run "
+            "when it differs in two or more, each measured by exactly one experiment run"
+        ),
     )
     _add_models_dir(make)
     _add_registry(make)

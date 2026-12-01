@@ -1,6 +1,6 @@
 {
-  "name": "harness-hybrid-rerank",
-  "index": "harness",
+  "name": "harness-combination",
+  "index": "harness-titled",
   "models": {
     "embedding": "stand-in-embedding",
     "generation": "stand-in-generation"
@@ -13,7 +13,7 @@
   "retrieval": {
     "similarity": "cosine",
     "search": "exact",
-    "top_k": 3,
+    "top_k": 4,
     "method": "hybrid-rrf-v1"
   },
   "reranking": {
