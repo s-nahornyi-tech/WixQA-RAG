@@ -98,9 +98,9 @@ Rules learned from specs 3 to 008:
 
 ### Implementation for User Story 2
 
-- [ ] T016 [US2] (coding agent) In `src/wixqa_rag/settings.py`, the places of research.md, section 10 (`CALIBRATION_DIR`, `JUDGES_DIR`, `THRESHOLD_FILE`, `REJECTED_JUDGINGS_DIR`, `STAND_IN_REQUESTS_DIR`); in `src/wixqa_rag/cli.py`, the group `calibration` with `build` and `check`, their options and verdict lines (contracts/cli.md)
-- [ ] T017 [US2] (coding agent) In `src/wixqa_rag/calibration.py`, the rule `known-labels-v1` (data-model.md, "The rule `known-labels-v1`"; research.md, section 9): `choice_key`, `steps`, `numbers`, `sentences`, `places`, `applicable_kinds`, `correct_kinds`, `grounded_kinds`, `make_items`, the contexts through `pipeline.compose_context` (depends on T016)
-- [ ] T018 [US2] (coding agent) In `src/wixqa_rag/calibration.py`, `build`, `read` and `check`: the refusals, the drawing and skips, the record in the canonical form written once, the result lines including `gold articles:` and `item texts:`, the check by making every item again (data-model.md, "The calibration set record") (depends on T017)
+- [x] T016 [US2] (coding agent) In `src/wixqa_rag/settings.py`, the places of research.md, section 10 (`CALIBRATION_DIR`, `JUDGES_DIR`, `THRESHOLD_FILE`, `REJECTED_JUDGINGS_DIR`, `STAND_IN_REQUESTS_DIR`); in `src/wixqa_rag/cli.py`, the group `calibration` with `build` and `check`, their options and verdict lines (contracts/cli.md)
+- [x] T017 [US2] (coding agent) In `src/wixqa_rag/calibration.py`, the rule `known-labels-v1` (data-model.md, "The rule `known-labels-v1`"; research.md, section 9): `choice_key`, `steps`, `numbers`, `sentences`, `places`, `applicable_kinds`, `correct_kinds`, `grounded_kinds`, `make_items`, the contexts through `pipeline.compose_context` (depends on T016)
+- [x] T018 [US2] (coding agent) In `src/wixqa_rag/calibration.py`, `build`, `read` and `check`: the refusals, the drawing and skips, the record in the canonical form written once, the result lines including `gold articles:` and `item texts:`, the check by making every item again (data-model.md, "The calibration set record") (depends on T017)
 - [ ] T019 [US2] (coding agent) Run the tests of T010 to T014 and every test of the workspace tier, and confirm that each passes with no acceptance test changed; confirm the same in `checks` and report its identifier (SC-003)
 
 **Checkpoint (green)**: User Story 2 is done: the example calibration set is built, checked and refused as the spec says
@@ -132,11 +132,11 @@ Rules learned from specs 3 to 008:
 
 ### Implementation for User Story 1
 
-- [ ] T032 [US1] (coding agent) `src/wixqa_rag/judgeconfig.py`: `read`, `message`, `SCHEMA_TEXT`, `input_limit`, `request_bound`, `read_reply` (data-model.md, "Judge config" and "The layout `judge-v1`"; research.md, sections 4 to 6), exact with fractions as `bounds.py`
-- [ ] T033 [US1] (coding agent) In `src/wixqa_rag/providers.py`, `Judge`, `JudgeReply` and `OpenAIJudge` (contracts/records.md, "The request to the provider"; research.md, sections 1 to 4 and 8); in `src/wixqa_rag/standin.py`, the stand-in judge of `judge.json`, what its replies report, the prescriptions `usage` and `fails: "for the whole judging"`, and its log of requests (research.md, section 11; contracts/records.md, "The stand-in judge") (depends on T032)
-- [ ] T034 [US1] (coding agent) `src/wixqa_rag/judging.py`, `make`: the 13 steps, the bounds printed, the loop with the budget, retries and the time of a request, the statuses, the record of contracts/records.md written next to its place, checked and moved; the result lines of contracts/cli.md (depends on T032, T033, T035 for the check of its own record)
-- [ ] T035 [US1] (coding agent) `src/wixqa_rag/judging.py`, `read` and `check`: J1 to J15 (depends on T032)
-- [ ] T036 [US1] (coding agent) In `src/wixqa_rag/cli.py`, the group `judge` with `make` and `check` (contracts/cli.md); create `evals/judges/judge-001.json` with the values and texts of contracts/records.md, byte for byte as the canonical form gives them (depends on T034, T035)
+- [x] T032 [US1] (coding agent) `src/wixqa_rag/judgeconfig.py`: `read`, `message`, `SCHEMA_TEXT`, `input_limit`, `request_bound`, `read_reply` (data-model.md, "Judge config" and "The layout `judge-v1`"; research.md, sections 4 to 6), exact with fractions as `bounds.py`
+- [x] T033 [US1] (coding agent) In `src/wixqa_rag/providers.py`, `Judge`, `JudgeReply` and `OpenAIJudge` (contracts/records.md, "The request to the provider"; research.md, sections 1 to 4 and 8); in `src/wixqa_rag/standin.py`, the stand-in judge of `judge.json`, what its replies report, the prescriptions `usage` and `fails: "for the whole judging"`, and its log of requests (research.md, section 11; contracts/records.md, "The stand-in judge") (depends on T032)
+- [x] T034 [US1] (coding agent) `src/wixqa_rag/judging.py`, `make`: the 13 steps, the bounds printed, the loop with the budget, retries and the time of a request, the statuses, the record of contracts/records.md written next to its place, checked and moved; the result lines of contracts/cli.md (depends on T032, T033, T035 for the check of its own record)
+- [x] T035 [US1] (coding agent) `src/wixqa_rag/judging.py`, `read` and `check`: J1 to J15 (depends on T032)
+- [x] T036 [US1] (coding agent) In `src/wixqa_rag/cli.py`, the group `judge` with `make` and `check` (contracts/cli.md); create `evals/judges/judge-001.json` with the values and texts of contracts/records.md, byte for byte as the canonical form gives them (depends on T034, T035)
 - [ ] T037 [US1] (coding agent) Run the tests of T020 to T030 and every test of the workspace tier, and confirm that each passes with no acceptance test changed; confirm the same in `checks` and report its identifier (SC-001, SC-005, SC-006, SC-007)
 
 **Checkpoint (green)**: User Stories 2 and 1 are done: the MVP, a judging of the example run recorded, checked and refused as the spec says
@@ -162,8 +162,8 @@ Rules learned from specs 3 to 008:
 
 ### Implementation for User Story 3
 
-- [ ] T044 [US3] (coding agent) `src/wixqa_rag/judgereport.py`: `rates`, `figures`, `ratio`, `withheld`, `report`, `NOTE` (data-model.md, "Calibration and the report"; contracts/cli.md, "`judge report`"; the signatures of `ratio` and `withheld` in contracts/records.md, "Signatures fixed by the tests"); every rate, figure, threshold and withholding line of the report is printed through `ratio` and `withheld`
-- [ ] T045 [US3] (coding agent) In `src/wixqa_rag/cli.py`, `judge report` with `--threshold` and `--per-item` (depends on T044)
+- [x] T044 [US3] (coding agent) `src/wixqa_rag/judgereport.py`: `rates`, `figures`, `ratio`, `withheld`, `report`, `NOTE` (data-model.md, "Calibration and the report"; contracts/cli.md, "`judge report`"; the signatures of `ratio` and `withheld` in contracts/records.md, "Signatures fixed by the tests"); every rate, figure, threshold and withholding line of the report is printed through `ratio` and `withheld`
+- [x] T045 [US3] (coding agent) In `src/wixqa_rag/cli.py`, `judge report` with `--threshold` and `--per-item` (depends on T044)
 - [ ] T046 [US3] (coding agent) Run the tests of T038 to T042 and every test of the workspace tier, and confirm that each passes with no acceptance test changed; confirm the same in `checks` and report its identifier (SC-002, SC-004)
 
 **Checkpoint (green)**: User Stories 1 to 3 are done on the example data

@@ -8,6 +8,7 @@ by the exact text. The stand-ins follow the rules of `providers`: one call is on
 call. They never read `OPENAI_API_KEY` and never open a network connection.
 """
 
+import hashlib
 import json
 import math
 import time
@@ -25,11 +26,16 @@ RERANK_FILE = "rerank.json"
 # A pair that the stand-in reranker does not name gets this number minus its position.
 _UNNAMED_PAIR = 6
 
+# The stand-in judge of spec 009, the only file of a stand-in directory that `judge make`
+# reads (specs/009-judge-and-calibration, contracts/records.md, "The stand-in judge").
+JUDGE_FILE = "judge.json"
+
 # The provider that a build record names for a build with stand-ins.
 PROVIDER = "stand-in"
 
 _FOR_GOOD = "for good"
 _TEMPORARILY = "temporarily"
+_FOR_THE_WHOLE_JUDGING = "for the whole judging"
 # The words after which the question stands in a message of the layout.
 _QUESTION = "Question: "
 _SHOWN = 60
@@ -310,3 +316,160 @@ def read(directory: Path | str) -> StandIns:
         rerank = _read_object(directory / RERANK_FILE)
         _check_rerank(directory / RERANK_FILE, rerank)
     return StandIns(embedding, generation, rerank)
+
+
+# --- The stand-in judge (specs/009-judge-and-calibration) ----------------------------------------
+
+# The two parts of a message of the layout `judge-v1` that precede the reference of each
+# criterion, and the part that precedes the answer (data-model.md, "The layout `judge-v1`").
+_REFERENCE_HEADINGS = {"correct": "\n\nReference answer:\n", "grounded": "\n\nContext:\n"}
+_ANSWER_HEADING = "\n\nAnswer to check:\n"
+_USAGE_KEYS = ("service_tier", "cached_tokens", "cache_write_tokens", "reasoning_tokens")
+
+
+def _sha256(text: str) -> str:
+    return hashlib.sha256(text.encode("utf-8")).hexdigest()
+
+
+def _occurrences(text: str, part: str) -> list[int]:
+    found, at = [], text.find(part)
+    while at != -1:
+        found.append(at)
+        at = text.find(part, at + 1)
+    return found
+
+
+def _readings(message: str) -> list[tuple[str, str, str]]:
+    """Every way to read a message of the layout `judge-v1` as (criterion, reference,
+    answer), the first heading of a reference first: a text can hold the words of a heading,
+    so each place of the headings is tried."""
+    answers = _occurrences(message, _ANSWER_HEADING)
+    readings = []
+    for criterion, heading in _REFERENCE_HEADINGS.items():
+        for at in _occurrences(message, heading):
+            for answer_at in answers:
+                if answer_at >= at + len(heading):
+                    reference = message[at + len(heading) : answer_at]
+                    answer = message[answer_at + len(_ANSWER_HEADING) :]
+                    readings.append((at, answer_at, criterion, reference, answer))
+    return [reading[2:] for reading in sorted(readings)]
+
+
+class StandInJudge:
+    """The stand-in for the judge: it finds the prescription of a request by its criterion,
+    the hash of its answer and the hash of its reference (the gold answer for *correct*, the
+    context for *grounded*), and records every request it receives in the log of the
+    judging. It reports the model of `judge.json`, the service tier of the judge config and
+    no cached, cache-write or reasoning tokens, unless the prescription holds `usage`."""
+
+    def __init__(self, model: str, replies: dict, service_tier: str, log: Path) -> None:
+        self.model = model
+        self._replies = replies
+        self._service_tier = service_tier
+        self._log = Path(log)
+
+    def _record(self, criterion: str, instructions: str, message: str) -> None:
+        self._log.parent.mkdir(parents=True, exist_ok=True)
+        line = {"criterion": criterion, "instructions": instructions, "message": message}
+        with open(self._log, "a", encoding="utf-8") as log:
+            log.write(json.dumps(line, ensure_ascii=False) + "\n")
+
+    def judge(self, instructions: str, message: str, time_left: float) -> providers.JudgeReply:
+        readings = _readings(message)
+        prescribed, criterion = None, readings[0][0] if readings else None
+        for of_criterion, reference, answer in readings:
+            key = (of_criterion, _sha256(answer), _sha256(reference))
+            if key in self._replies:
+                prescribed, criterion = self._replies[key], of_criterion
+                break
+        self._record(criterion, instructions, message)
+        if prescribed is None:
+            raise providers.FailureForGood("the stand-in prescribes nothing for this request")
+        if prescribed.get("fails") == _FOR_THE_WHOLE_JUDGING:
+            raise providers.RunFailure("the stand-in prescribes a failure of the whole judging")
+        if "fails" in prescribed:
+            raise _failure(prescribed["fails"], "the verdict")
+        usage = {
+            "service_tier": self._service_tier,
+            "cached_tokens": 0,
+            "cache_write_tokens": 0,
+            "reasoning_tokens": 0,
+        }
+        usage.update(prescribed.get("usage", {}))
+        return providers.JudgeReply(
+            text=prescribed["reply"],
+            input_tokens=prescribed["input_tokens"],
+            output_tokens=prescribed["output_tokens"],
+            model=self.model,
+            **usage,
+        )
+
+
+@dataclass(frozen=True)
+class JudgeFile:
+    """The prescriptions of `judge.json`, by (criterion, answer hash, reference hash)."""
+
+    model: str
+    replies: dict
+
+    def judge(self, service_tier: str, log: Path) -> StandInJudge:
+        """The stand-in judge, which reports the service tier of the judge config and records
+        its requests in `log`."""
+        return StandInJudge(self.model, self.replies, service_tier, log)
+
+
+def _check_usage(where: str, usage: object) -> None:
+    if not isinstance(usage, dict) or not set(usage) <= set(_USAGE_KEYS):
+        raise StandInError(
+            f"{where} has a usage that is not an object of service_tier, cached_tokens, "
+            "cache_write_tokens and reasoning_tokens"
+        )
+    for key, value in usage.items():
+        if key == "service_tier":
+            if not isinstance(value, str):
+                raise StandInError(f"{where} has a usage whose service_tier is not a text")
+        elif not _is_whole(value) or value < 0:
+            raise StandInError(
+                f"{where} has a usage whose {key} is not a whole number of 0 or more"
+            )
+
+
+def read_judge(directory: Path | str) -> JudgeFile:
+    """Read `judge.json` of a stand-in directory (contracts/records.md, "The stand-in judge").
+    Raises `StandInError`, whose message names the file."""
+    file = Path(directory) / JUDGE_FILE
+    document = _read_object(file)
+    if not isinstance(document.get("model"), str) or not document["model"]:
+        raise StandInError(f"{file.as_posix()}: model is not a text")
+    entries = document.get("replies")
+    if not isinstance(entries, list):
+        raise StandInError(f"{file.as_posix()}: replies is not a list")
+    replies = {}
+    for number, entry in enumerate(entries, start=1):
+        where = f"{file.as_posix()}: entry {number} of replies"
+        if not isinstance(entry, dict):
+            raise StandInError(f"{where} is not an object")
+        if entry.get("criterion") not in _REFERENCE_HEADINGS:
+            raise StandInError(f"{where} has a criterion that is neither correct nor grounded")
+        for field in ("answer_sha256", "reference_sha256"):
+            if not isinstance(entry.get(field), str):
+                raise StandInError(f"{where} has no {field} that is a text")
+        key = (entry["criterion"], entry["answer_sha256"], entry["reference_sha256"])
+        if key in replies:
+            raise StandInError(f"{where} repeats a criterion with the same two hashes")
+        replies[key] = entry
+        if "fails" in entry:
+            if entry["fails"] not in (_FOR_GOOD, _TEMPORARILY, _FOR_THE_WHOLE_JUDGING):
+                raise StandInError(
+                    f"{where} has a fails that is neither for good, temporarily nor for the "
+                    "whole judging"
+                )
+            continue
+        if not isinstance(entry.get("reply"), str):
+            raise StandInError(f"{where} has no reply that is a text")
+        for field in ("input_tokens", "output_tokens"):
+            if not _is_whole(entry.get(field)) or entry[field] < 0:
+                raise StandInError(f"{where} has no {field} that is a whole number of 0 or more")
+        if "usage" in entry:
+            _check_usage(where, entry["usage"])
+    return JudgeFile(model=document["model"], replies=replies)
