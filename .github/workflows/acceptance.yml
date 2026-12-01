@@ -30,10 +30,12 @@
 # produce, and the next run produces it again. Nothing is recorded for main.
 #
 # Label "acceptance:paid", after the owner's go-ahead for this step: the job of the scope
-# "example" with one selection of tests, those marked "paid". Today that is one test: it asks three
-# questions of the example data with the real providers, with a budget of 0.01 US dollar. What the
-# test left in data/runs-provider/ and the output of the test are saved as an artifact. Nothing is
-# recorded in the repository. No other scope runs a test marked "paid".
+# "example" with one selection of tests, those marked "paid". Today those are two tests: spec 3's,
+# which asks three questions of the example data with the real providers, with a budget of 0.01
+# US dollar, and AC-014 of spec 009, which judges the example run with the judge's provider, with
+# a budget of 0.10 US dollar. What the tests left in data/runs-provider/ and the output of the
+# tests are saved as an artifact. Nothing is recorded in the repository. No other scope runs a
+# test marked "paid".
 #
 # Label "run:<name>", after the owner's go-ahead for that run: the job "make a run" reads the
 # request of the label, restores every index that has a snapshot record, fetches the dataset, and
@@ -74,13 +76,35 @@
 # "record the depth check" adds the three files of evals/diagnostics/<id>/ to the branch in one
 # commit. Any other exit code, or a step that failed, records nothing.
 #
+# Label "run:<name>" whose entry in specs/<branch>/runs.json has "kind": "calibration", free: the
+# same job builds a calibration set (specs/009-judge-and-calibration/contracts/workflow.md). It
+# restores no snapshot, fetches the dataset, and types one command once, the command of AC-015 of
+# that spec: "calibration build --question-set <set> --size <size> --seed <seed> --name <name>",
+# then, when the build ended with exit code 0, "calibration check --name <name>". No step of it
+# receives the provider key. Only exit code 0 of both is recorded, and only when the one new file
+# is evals/calibration/<name>.json: the job "record the calibration set" adds it to the branch in
+# one commit. Anything else records nothing.
+#
+# Label "run:<name>" whose entry has "kind": "judging", after the owner's go-ahead for that
+# judging (spec 009: at most 2.00 US dollars, the budget of "judge make" when none is given): the
+# same job judges the run that the line "- Baseline run:" of PROJECT.md names, with the calibration
+# set that its line "- Calibration set:" names and the judge config of the entry. It restores no
+# snapshot, fetches the dataset, and types the command of AC-016 of spec 009 once: "judge make",
+# the only step of the judging that receives the provider key, then "judge check". Exit code 0, a
+# complete judging, or 3, a judging that stopped at its budget, with "judge check: passed": the two
+# reports "judge report --threshold none", without and with "--per-item", are published, every
+# file is searched for the key, and the job "record the judging" adds the four files of
+# evals/runs/<run id>/judgings/<judging id>/ to the branch in one commit. After exit code 3 that
+# job then fails. Anything else records nothing.
+#
 # Reasons for each choice: specs/001-corpus-and-audit/research.md, sections 3, 4, 6 and 7,
 # specs/002-evaluation-harness/research.md, sections 13 and 14,
 # specs/003-end-to-end-skeleton/research.md, sections 15 and 16, and
 # specs/004-exp-more-passages/research.md, sections 5 and 6, and
 # specs/005-exp-title-in-passage/tasks.md, T016;
 # specs/006-exp-hybrid-search/research.md, sections 8 and 10;
-# specs/007-exp-reranker/research.md, sections 3, 8, 9 and 10.
+# specs/007-exp-reranker/research.md, sections 3, 8, 9 and 10;
+# specs/009-judge-and-calibration/research.md, sections 12 and 13.
 # Every action is pinned to a full commit, and the image to a tag and a digest.
 
 name: acceptance
@@ -964,6 +988,24 @@ jobs:
       depth_commit: ${{ steps.prepared_depth.outputs.commit }}
       depth_name: ${{ steps.prepared_depth.outputs.name }}
       depth_artifact: ${{ steps.prepared_depth.outputs.artifact }}
+      # Set only when both commands of the build of a calibration set ended with exit code 0, the
+      # one new file is its record and every step of this job succeeded; the job "record the
+      # calibration set" starts only then. The SHA-256 is that of evals/calibration/<name>.json.
+      calibration_name: ${{ steps.prepared_calibration.outputs.name }}
+      calibration_sum: ${{ steps.prepared_calibration.outputs.sum }}
+      calibration_commit: ${{ steps.prepared_calibration.outputs.commit }}
+      calibration_artifact: ${{ steps.prepared_calibration.outputs.artifact }}
+      # Set only when "judge make" ended with exit code 0 or 3, "judge check" passed, the only new
+      # files are the four of the judging and every step of this job succeeded; the job "record
+      # the judging" starts only then. The SHA-256 values are those of judging.json, items.jsonl,
+      # questions.jsonl and summary.json, in that order, separated by spaces.
+      judging_id: ${{ steps.prepared_judging.outputs.judging_id }}
+      judging_run_id: ${{ steps.prepared_judging.outputs.run_id }}
+      judging_sums: ${{ steps.prepared_judging.outputs.sums }}
+      judging_commit: ${{ steps.prepared_judging.outputs.commit }}
+      judging_code: ${{ steps.prepared_judging.outputs.code }}
+      judging_name: ${{ steps.prepared_judging.outputs.name }}
+      judging_artifact: ${{ steps.prepared_judging.outputs.artifact }}
 
     services:
       # PostgreSQL 18 with pgvector 0.8.7. It accepts connections without a password, is reachable
@@ -1035,11 +1077,14 @@ jobs:
       # config without the field and for "run:baseline" the output is empty, and every step below
       # is what it was before spec 007. Whether the recipe is known is decided by the package
       # (step 4b of "run make", and "rerank fetch"); this step only refuses a text that is not of
-      # the form of a recipe name, before it reaches a command. A request of the kind "depth" has
-      # no config: the step is skipped, the output is empty, and nothing of spec 007 is installed.
+      # the form of a recipe name, before it reaches a command. A request of the kind "depth",
+      # "calibration" or "judging" has no config: the step is skipped, the output is empty, and
+      # nothing of spec 007 is installed.
       - name: Read the reranker of the config
         id: reranker
-        if: ${{ steps.request.outputs.kind != 'depth' }}
+        if: >-
+          ${{ steps.request.outputs.kind != 'depth' && steps.request.outputs.kind != 'calibration'
+          && steps.request.outputs.kind != 'judging' }}
         env:
           CONFIG: ${{ steps.request.outputs.config }}
         run: |
@@ -1080,8 +1125,10 @@ jobs:
 
       # As the scope "full" does: every index that has a snapshot record in the checkout is
       # brought back, wixqa-001 among them, so nothing is embedded for the index. The token only
-      # reads the release.
+      # reads the release. The build of a calibration set and a judging read no store, so for
+      # them nothing is restored (specs/009-judge-and-calibration/contracts/workflow.md).
       - name: Restore the recorded snapshots
+        if: ${{ steps.request.outputs.kind != 'calibration' && steps.request.outputs.kind != 'judging' }}
         env:
           GH_TOKEN: ${{ github.token }}
           POSTGRES_CONTAINER: ${{ job.services.postgres.id }}
@@ -1122,7 +1169,9 @@ jobs:
       # searched for the key.
       - name: Make the run (the one command of the request)
         id: run
-        if: ${{ steps.request.outputs.kind != 'depth' }}
+        if: >-
+          ${{ steps.request.outputs.kind != 'depth' && steps.request.outputs.kind != 'calibration'
+          && steps.request.outputs.kind != 'judging' }}
         env:
           OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
           PYTHONUNBUFFERED: "1"
@@ -1347,7 +1396,9 @@ jobs:
       # With a record, three files of one new directory evals/runs/<run id>/ may have appeared and
       # nothing else; without one, nothing may have appeared.
       - name: No file added or changed but the new run record
-        if: ${{ !cancelled() && steps.install.outcome == 'success' && steps.request.outputs.kind != 'depth' }}
+        if: >-
+          ${{ !cancelled() && steps.install.outcome == 'success' && steps.request.outputs.kind != 'depth'
+          && steps.request.outputs.kind != 'calibration' && steps.request.outputs.kind != 'judging' }}
         env:
           RUN_ID: ${{ steps.outcome.outputs.run_id }}
         run: |
@@ -1629,6 +1680,572 @@ jobs:
             echo "artifact=${ARTIFACT}"
           } >> "${GITHUB_OUTPUT}"
 
+      # The steps of the build of a calibration set (specs/009-judge-and-calibration/contracts/
+      # workflow.md, "The jobs"). For every other kind each of them is skipped. The build is free:
+      # no step of it receives the provider key. Its record is the one file
+      # evals/calibration/<name>.json, and nothing else may appear.
+      #
+      # The command of AC-015 of spec 009, typed once, with the values of the request: "calibration
+      # build", then, only when it ended with exit code 0, "calibration check", as "&&" types them.
+      # The step itself succeeds whatever the codes are; the steps below read them. The lines go
+      # to the log and to files outside the checkout, and so does a copy of the record that the
+      # build wrote, also when the check then fails.
+      - name: Build and check the calibration set (the command of the request)
+        id: calibration
+        if: ${{ steps.request.outputs.kind == 'calibration' }}
+        env:
+          PYTHONUNBUFFERED: "1"
+          NAME: ${{ steps.request.outputs.name }}
+          QUESTION_SET: ${{ steps.request.outputs.question_set }}
+          SIZE: ${{ steps.request.outputs.size }}
+          SEED: ${{ steps.request.outputs.seed }}
+        run: |
+          folder="${RUNNER_TEMP}/calibration-record/output"
+          mkdir -p "${folder}"
+          build=(calibration build --question-set "${QUESTION_SET}" --size "${SIZE}" --seed "${SEED}" --name "${NAME}")
+          check=(calibration check --name "${NAME}")
+          echo "The command typed: python -m wixqa_rag ${build[*]} && python -m wixqa_rag ${check[*]}"
+          build_code=0
+          uv run python -m wixqa_rag "${build[@]}" \
+            | tee "${folder}/calibration-build.txt" || build_code="${PIPESTATUS[0]}"
+          echo "build_code=${build_code}" >> "${GITHUB_OUTPUT}"
+          echo "calibration build ended with exit code ${build_code}."
+          if [ "${build_code}" -ne 0 ]; then
+            echo "calibration check was not typed, because calibration build did not end with exit code 0."
+            exit 0
+          fi
+          if [ -f "evals/calibration/${NAME}.json" ]; then
+            mkdir -p "${folder}/../record"
+            cp "evals/calibration/${NAME}.json" "${folder}/../record/${NAME}.json"
+          fi
+          check_code=0
+          uv run python -m wixqa_rag "${check[@]}" \
+            | tee "${folder}/calibration-check.txt" || check_code="${PIPESTATUS[0]}"
+          echo "check_code=${check_code}" >> "${GITHUB_OUTPUT}"
+          echo "calibration check ended with exit code ${check_code}."
+
+      # Exit code 0 for both commands only: the last line of the build has to be "calibration
+      # build: done" and name the record evals/calibration/<name>.json, the last line of the check
+      # "calibration check: passed", the record has to name the calibration set, and its copy
+      # outside the checkout has to be the same. Then its path is set. Anything else: the job
+      # fails here, and nothing is recorded.
+      - name: Read the outcome of the calibration set
+        id: calibration_outcome
+        if: ${{ !cancelled() && steps.calibration.outcome == 'success' }}
+        env:
+          BUILD_CODE: ${{ steps.calibration.outputs.build_code }}
+          CHECK_CODE: ${{ steps.calibration.outputs.check_code }}
+          NAME: ${{ steps.request.outputs.name }}
+          ARTIFACT: ${{ steps.request.outputs.artifact }}
+        run: |
+          folder="${RUNNER_TEMP}/calibration-record"
+          stop() {
+            echo "::error title=calibration set ${NAME}: not recorded::$1 Nothing is recorded. What the commands printed is on the summary page and in the artifact ${ARTIFACT} of this run."
+            exit 1
+          }
+          [ "${BUILD_CODE}" = "0" ] || stop "calibration build ended with exit code ${BUILD_CODE}, not 0."
+          [ "$(tail -n 1 "${folder}/output/calibration-build.txt")" = "calibration build: done" ] \
+            || stop "calibration build ended with exit code 0, and its last line is not \"calibration build: done\"."
+          [ "${CHECK_CODE}" = "0" ] || stop "calibration check ended with exit code ${CHECK_CODE}, not 0."
+          [ "$(tail -n 1 "${folder}/output/calibration-check.txt")" = "calibration check: passed" ] \
+            || stop "calibration check ended with exit code 0, and its last line is not \"calibration check: passed\"."
+          record="evals/calibration/${NAME}.json"
+          grep --quiet --line-regexp --fixed-strings "record: ${record}" "${folder}/output/calibration-build.txt" \
+            || stop "The output of calibration build does not name the record ${record}."
+          [ -f "${record}" ] || stop "${record} does not exist although both commands ended with exit code 0."
+          [ "$(jq --raw-output '.name' "${record}")" = "${NAME}" ] \
+            || stop "${record} does not name the calibration set ${NAME}."
+          cmp --silent "${record}" "${folder}/record/${NAME}.json" \
+            || stop "${record} changed after calibration build ended."
+          echo "record=${record}" >> "${GITHUB_OUTPUT}"
+
+      # Whenever the command was started: what both commands printed and their exit codes become
+      # annotations and a part of the summary page. No step of the build receives the key, so
+      # there is no key to search for.
+      - name: Publish the outcome of the calibration set
+        if: ${{ always() && steps.calibration.outcome != '' && steps.calibration.outcome != 'skipped' }}
+        env:
+          BUILD_CODE: ${{ steps.calibration.outputs.build_code }}
+          CHECK_CODE: ${{ steps.calibration.outputs.check_code }}
+          NAME: ${{ steps.request.outputs.name }}
+        run: |
+          folder="${RUNNER_TEMP}/calibration-record/output"
+          annotate() {
+            local message="$3"
+            message="${message//'%'/%25}"
+            message="${message//$'\r'/%0D}"
+            message="${message//$'\n'/%0A}"
+            echo "::$1 title=$2::${message}"
+          }
+          # "calibration check" is typed only after a build that ended with exit code 0.
+          for command in build check; do
+            file="${folder}/calibration-${command}.txt"
+            [ -f "${file}" ] || continue
+            if [ "${command}" = build ]; then
+              code="${BUILD_CODE:-none}" verdict="calibration build: done"
+            else
+              code="${CHECK_CODE:-none}" verdict="calibration check: passed"
+            fi
+            cat "${file}"
+            {
+              echo "### calibration ${command} of ${NAME}: what the command printed (exit code ${code})"
+              echo
+              echo '```text'
+              cat "${file}"
+              echo '```'
+              echo
+            } >> "${GITHUB_STEP_SUMMARY}"
+            if [ "${code}" = "0" ] && [ "$(tail -n 1 "${file}")" = "${verdict}" ]; then
+              annotate notice "calibration ${command} of ${NAME} (exit code ${code})" "$(head -n 60 "${file}")"
+            else
+              printed="$(tail -n 40 "${file}")"
+              annotate error "calibration ${command} of ${NAME} (exit code ${code})" "${printed:-The command printed no result line; what it wrote as an error is in the log of the step that typed it.}"
+            fi
+          done
+
+      # Saved whenever the command was started, whatever the exit codes, for 30 days: the outputs
+      # of the commands and the record when the build wrote one. Nothing of it reaches the
+      # repository but the record, by the job "record the calibration set", and only when both
+      # commands ended with exit code 0.
+      - name: Save the calibration set and the outputs as an artifact
+        id: calibration_saved
+        if: ${{ always() && steps.calibration.outcome != '' && steps.calibration.outcome != 'skipped' }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ${{ steps.request.outputs.artifact }}
+          path: ${{ runner.temp }}/calibration-record/
+          retention-days: 30
+          if-no-files-found: error
+
+      # After a build that ended with exit code 0, one new file may have appeared,
+      # evals/calibration/<name>.json, and nothing else, also when the check then failed; after any
+      # other build, or none, nothing may have appeared.
+      - name: No file added or changed but the new calibration set
+        if: ${{ !cancelled() && steps.install.outcome == 'success' && steps.request.outputs.kind == 'calibration' }}
+        env:
+          BUILD_CODE: ${{ steps.calibration.outputs.build_code }}
+          NAME: ${{ steps.request.outputs.name }}
+        run: |
+          if [ "${BUILD_CODE}" != "0" ]; then
+            bash .github/scripts/check-worktree.sh
+            exit 0
+          fi
+          RECORD="evals/calibration/${NAME}.json"
+          changes="$(git status --porcelain --untracked-files=all)"
+          if [ -n "${changes}" ] && [ "${changes}" != "?? ${RECORD}" ]; then
+            echo "Added or changed, as git status reports it:"
+            echo "${changes}"
+            message="${changes//'%'/%25}"
+            message="${message//$'\r'/%0D}"
+            message="${message//$'\n'/%0A}"
+            echo "::error title=files added or changed by the build::The only new file may be ${RECORD}. Added or changed:%0A${message}"
+            exit 1
+          fi
+          if [ -z "${changes}" ]; then
+            echo "No file was added or changed outside the ignored folders."
+            exit 0
+          fi
+          echo "::notice title=new calibration set::${RECORD} is new: this run built that calibration set."
+          echo "Apart from the new calibration set ${RECORD}, no file was added or changed outside the ignored folders."
+
+      - name: Say where a calibration set that is not recorded is kept
+        if: ${{ failure() && steps.calibration_saved.outcome == 'success' }}
+        env:
+          ARTIFACT: ${{ steps.request.outputs.artifact }}
+        run: echo "::warning title=record of the calibration set::Nothing is recorded, because a step failed. The outputs of the commands, and the record when it was made, are in the artifact ${ARTIFACT} of this run, kept for 30 days."
+
+      # The record is handed over only when every step of this job succeeded. It has to be the one
+      # file <name>.json, unchanged since the commands ended, and name its calibration set. The
+      # commit of this checkout goes with it. Nothing is recorded for main.
+      - name: Hand the calibration set over to be recorded
+        id: prepared_calibration
+        if: ${{ success() && steps.calibration_outcome.outputs.record != '' }}
+        env:
+          RECORD: ${{ steps.calibration_outcome.outputs.record }}
+          NAME: ${{ steps.request.outputs.name }}
+          ARTIFACT: ${{ steps.request.outputs.artifact }}
+          BRANCH: ${{ github.head_ref }}
+        run: |
+          record="${RUNNER_TEMP}/calibration-record/record"
+          stop() {
+            echo "::error title=record of the calibration set::$1 The calibration set ${NAME} is not recorded. Its record is in the artifact ${ARTIFACT} of this run, kept for 30 days."
+            exit 1
+          }
+          [ -n "${BRANCH}" ] && [ "${BRANCH}" != "main" ] \
+            || stop "A record is added only to a branch other than main."
+          [ "$(cd "${record}" && find . -mindepth 1 | LC_ALL=C sort | tr '\n' ' ')" = "./${NAME}.json " ] \
+            || stop "The folder of the record does not hold exactly ${NAME}.json."
+          cmp --silent "${RECORD}" "${record}/${NAME}.json" \
+            || stop "${RECORD} changed after the commands ended."
+          [ "$(jq --raw-output '.name' "${record}/${NAME}.json")" = "${NAME}" ] \
+            || stop "The record does not name the calibration set ${NAME}."
+          {
+            echo "name=${NAME}"
+            echo "sum=$(sha256sum "${record}/${NAME}.json" | cut --delimiter=' ' --fields=1)"
+            echo "commit=$(git rev-parse HEAD)"
+            echo "artifact=${ARTIFACT}"
+          } >> "${GITHUB_OUTPUT}"
+
+      # The steps of a judging (specs/009-judge-and-calibration/contracts/workflow.md, "The
+      # jobs"). For every other kind each of them is skipped. They keep the safeguards of a run:
+      # the key in the step of "judge make" alone, apart from the step that searches for the key
+      # everything that is published or saved; nothing added but the four files of one new
+      # judging; and nothing recorded when a step failed.
+      #
+      # Before the key reaches any step: the run and the calibration set, read from PROJECT.md
+      # with the two expressions of AC-016 of spec 009, word for word. The request has already
+      # confirmed that PROJECT.md holds exactly one line of each.
+      - name: Read the run and the calibration set of the judging
+        id: judged
+        if: ${{ steps.request.outputs.kind == 'judging' }}
+        run: |
+          r=$(sed -n 's/^- Baseline run: `\([^`]*\)`, accepted by the owner on [0-9-]*\.$/\1/p' PROJECT.md)
+          c=$(sed -n 's/^- Calibration set: `\([^`]*\)`.*$/\1/p' PROJECT.md)
+          if [[ ! "${r}" =~ ^[0-9]{8}T[0-9]{6}Z-[a-z0-9]+(-[a-z0-9]+)*$ ]] || [ ! -f "evals/runs/${r}/run.json" ]; then
+            echo "::error title=judging: not made::PROJECT.md names no recorded run in its line \"- Baseline run:\". Nothing was spent."
+            exit 1
+          fi
+          if [[ ! "${c}" =~ ^[a-z0-9]+(-[a-z0-9]+)*$ ]] || [ ! -f "evals/calibration/${c}.json" ]; then
+            echo "::error title=judging: not made::PROJECT.md names no recorded calibration set in its line \"- Calibration set:\". Nothing was spent."
+            exit 1
+          fi
+          echo "::notice title=judging::run ${r}, calibration set ${c}"
+          {
+            echo "run=${r}"
+            echo "calibration_set=${c}"
+          } >> "${GITHUB_OUTPUT}"
+
+      # "judge make" of AC-016 of spec 009, typed once, with the budget it has when none is given,
+      # 2.00 US dollars. The exit code is the fact that this step keeps: 0 a complete judging was
+      # recorded beside the run, 3 the judging stopped at its budget and an incomplete judging was
+      # recorded there, anything else no judging was recorded. The step itself succeeds whatever the
+      # code is; the steps below read the code. Only this step of the judging receives the provider
+      # key, apart from the step that searches for the key everything that is published or saved.
+      # The result lines go to the log, where GitHub masks the value of a secret, and to a file
+      # outside the checkout; the progress lines, one per item and per question, go to the log.
+      - name: Make the judging (judge make, the one paid command of the request)
+        id: judging
+        if: ${{ steps.request.outputs.kind == 'judging' }}
+        env:
+          OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+          PYTHONUNBUFFERED: "1"
+          RUN_ID: ${{ steps.judged.outputs.run }}
+          CALIBRATION_SET: ${{ steps.judged.outputs.calibration_set }}
+          JUDGE_CONFIG: ${{ steps.request.outputs.judge_config }}
+          NAME: ${{ steps.request.outputs.name }}
+        run: |
+          folder="${RUNNER_TEMP}/judging-record/output"
+          mkdir -p "${folder}"
+          arguments=(judge make --run "${RUN_ID}" --calibration-set "${CALIBRATION_SET}" --judge-config "${JUDGE_CONFIG}" --name "${NAME}")
+          echo "The command typed: python -m wixqa_rag ${arguments[*]}"
+          code=0
+          uv run python -m wixqa_rag "${arguments[@]}" \
+            | tee "${folder}/judge-make.txt" || code="${PIPESTATUS[0]}"
+          echo "code=${code}" >> "${GITHUB_OUTPUT}"
+          echo "The command ended with exit code ${code}."
+
+      # By the exit code, without publishing anything that the command printed: 0 or 3, the last
+      # line has to be the verdict of that code, the output has to name the judging and its record
+      # evals/runs/<run id>/judgings/<judging id>, and that directory has to hold exactly its four
+      # files. Then the judging identifier is set. Anything else: the job fails here, and nothing
+      # is recorded.
+      - name: Read the outcome of the judging
+        id: judging_outcome
+        if: ${{ !cancelled() && steps.judging.outcome == 'success' }}
+        env:
+          CODE: ${{ steps.judging.outputs.code }}
+          RUN_ID: ${{ steps.judged.outputs.run }}
+          NAME: ${{ steps.request.outputs.name }}
+          ARTIFACT: ${{ steps.request.outputs.artifact }}
+        run: |
+          output="${RUNNER_TEMP}/judging-record/output/judge-make.txt"
+          stop() {
+            echo "::error title=judging ${NAME}: not recorded::$1 Nothing is recorded. What the command printed is on the summary page; what the judging left is in the artifact ${ARTIFACT} of this run."
+            exit 1
+          }
+          case "${CODE}" in
+            0) expected="judge make: done" ;;
+            3) expected="judge make: stopped" ;;
+            *) stop "The command ended with exit code ${CODE}. No judging was recorded beside the run." ;;
+          esac
+          [ "$(tail -n 1 "${output}")" = "${expected}" ] \
+            || stop "The command ended with exit code ${CODE}, and its last line is not \"${expected}\"."
+          judging_id="$(sed -n -E 's/^judging: (.+)$/\1/p' "${output}" | head -n 1)"
+          [[ "${judging_id}" =~ ^[0-9]{8}T[0-9]{6}Z-${NAME}$ ]] \
+            || stop "The output names no judging identifier that ends with -${NAME}."
+          directory="evals/runs/${RUN_ID}/judgings/${judging_id}"
+          grep --quiet --line-regexp --fixed-strings "record: ${directory}" "${output}" \
+            || stop "The output does not name the record ${directory}."
+          grep --quiet --line-regexp --fixed-strings "record check: passed" "${output}" \
+            || stop "The output has no line \"record check: passed\"."
+          [ -d "${directory}" ] || stop "The directory ${directory} does not exist although the command ended with exit code ${CODE}."
+          [ "$(cd "${directory}" && find . -mindepth 1 | LC_ALL=C sort | tr '\n' ' ')" = "./items.jsonl ./judging.json ./questions.jsonl ./summary.json " ] \
+            || stop "The directory ${directory} does not hold exactly judging.json, items.jsonl, questions.jsonl and summary.json."
+          echo "judging_id=${judging_id}" >> "${GITHUB_OUTPUT}"
+
+      # The judging is copied to a folder outside the checkout, then checked with "judge check" of
+      # AC-016, and, when the check passed, reported with "judge report --threshold none", without
+      # and with "--per-item". The three commands read the records and call no provider; the step
+      # receives no secret. Their lines go to files only and are published after the search for
+      # the key. The step fails when the check did not pass, when a report could not be made, or
+      # when a file of the run changed while it was read; then nothing is recorded.
+      - name: Check the judging and report it
+        id: judging_checked
+        if: ${{ !cancelled() && steps.judging_outcome.outputs.judging_id != '' }}
+        env:
+          RUN_ID: ${{ steps.judged.outputs.run }}
+          JUDGING_ID: ${{ steps.judging_outcome.outputs.judging_id }}
+          ARTIFACT: ${{ steps.request.outputs.artifact }}
+        run: |
+          folder="${RUNNER_TEMP}/judging-record"
+          cp -R "evals/runs/${RUN_ID}/judgings/${JUDGING_ID}" "${folder}/record"
+          before="${RUNNER_TEMP}/judging-run-before"
+          cp -R "evals/runs/${RUN_ID}" "${before}"
+          failed=""
+
+          check_code=0
+          uv run python -m wixqa_rag judge check --run "${RUN_ID}" \
+            > "${folder}/output/judge-check.txt" || check_code="$?"
+          echo "${check_code}" > "${folder}/output/judge-check.code"
+          if [ "${check_code}" -ne 0 ] || [ "$(tail -n 1 "${folder}/output/judge-check.txt")" != "judge check: passed" ]; then
+            failed="the judge check did not pass"
+          fi
+
+          if [ -z "${failed}" ]; then
+            for report in judge-report judge-report-per-item; do
+              arguments=(judge report --run "${RUN_ID}" --judging "${JUDGING_ID}" --threshold none)
+              [ "${report}" = judge-report ] || arguments+=(--per-item)
+              report_code=0
+              uv run python -m wixqa_rag "${arguments[@]}" \
+                > "${folder}/output/${report}.txt" || report_code="$?"
+              echo "${report_code}" > "${folder}/output/${report}.code"
+              if [ "${report_code}" -ne 0 ]; then
+                failed="${failed:+${failed}, and }the report \"${arguments[*]}\" could not be made"
+              fi
+            done
+          fi
+
+          if ! diff --recursive --brief "evals/runs/${RUN_ID}" "${before}" > /dev/null; then
+            failed="${failed:+${failed}, and }the directory of the run changed while the judging was checked and reported"
+          fi
+          echo "judge check: exit code ${check_code}. The lines of the check and of the reports are published after the search for the provider key."
+          if [ -n "${failed}" ]; then
+            echo "::error title=record of the judging::The judging ${JUDGING_ID} is not recorded: ${failed}. Its files are in the artifact ${ARTIFACT} of this run, kept for 30 days."
+            exit 1
+          fi
+
+      # Whatever the exit code, and also after a failure or a cancellation of a step above, once
+      # the command was started: everything new under evals/ that is not the judging copied above
+      # (among them evals/runs/<run id>/judgings.writing/, where a judging is written before it is
+      # checked) and data/rejected-judgings/, where a judging that did not pass its check is kept,
+      # is copied next to the outputs of the commands, outside the checkout. Then every file of
+      # the folder is searched for the provider key, before anything of it is published or saved.
+      # When the key is found, the folder is deleted, and nothing is published, saved or recorded.
+      # The key is given to grep through a file descriptor and is not printed.
+      - name: Collect what the judging left and search it for the key
+        id: judging_collected
+        if: ${{ always() && steps.judging.outcome != '' && steps.judging.outcome != 'skipped' }}
+        env:
+          RUN_ID: ${{ steps.judged.outputs.run }}
+          JUDGING_ID: ${{ steps.judging_outcome.outputs.judging_id }}
+          OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+        run: |
+          folder="${RUNNER_TEMP}/judging-record"
+          mkdir -p "${folder}/output" "${folder}/left"
+          [ -f "${folder}/output/judge-make.txt" ] || : > "${folder}/output/judge-make.txt"
+          while IFS= read -r path; do
+            [ -n "${path}" ] || continue
+            if [ -n "${JUDGING_ID}" ] && [ -d "${folder}/record" ] \
+              && [[ "${path}" == "evals/runs/${RUN_ID}/judgings/${JUDGING_ID}/"* ]]; then
+              continue
+            fi
+            mkdir -p "${folder}/left/$(dirname "${path}")"
+            cp "${path}" "${folder}/left/${path}"
+          done <<< "$(git status --porcelain --untracked-files=all -- evals \
+            | sed -n -E 's#^\?\? (.+)$#\1#p')"
+          if [ -d data/rejected-judgings ]; then
+            cp -R data/rejected-judgings "${folder}/left/rejected-judgings"
+          fi
+          if [ -z "${OPENAI_API_KEY}" ]; then
+            echo "::error title=judging::The provider key is not available to this step, so the files cannot be searched for it. Nothing is published, saved or recorded."
+            exit 1
+          fi
+          if grep --recursive --fixed-strings --quiet \
+            --file=<(printf '%s\n' "${OPENAI_API_KEY}") "${folder}"; then
+            rm -rf "${folder}"
+            echo "::error title=judging::A file that the judging left, or a line that a command printed, contains the provider key. The files were deleted, and nothing was published, saved or recorded. Replace the key at the provider and in the repository secret."
+            exit 1
+          fi
+          echo "Searched for the provider key and saved for the artifact:"
+          (cd "${folder}" && find . -type f | LC_ALL=C sort)
+
+      # Only what the step above searched. The output of "judge make", and the lines of the check
+      # and of the two reports when they were made, become annotations and a part of the summary
+      # page.
+      - name: Publish the outcome, the check and the reports of the judging
+        if: ${{ always() && steps.judging_collected.outcome == 'success' }}
+        env:
+          CODE: ${{ steps.judging.outputs.code }}
+          JUDGING_ID: ${{ steps.judging_outcome.outputs.judging_id }}
+          NAME: ${{ steps.request.outputs.name }}
+          ARTIFACT: ${{ steps.request.outputs.artifact }}
+        run: |
+          folder="${RUNNER_TEMP}/judging-record/output"
+          annotate() {
+            local message="$3"
+            message="${message//'%'/%25}"
+            message="${message//$'\r'/%0D}"
+            message="${message//$'\n'/%0A}"
+            echo "::$1 title=$2::${message}"
+          }
+          first_lines() {
+            local limit="$1" file="$2" count
+            count="$(wc -l < "${file}")"
+            head -n "${limit}" "${file}"
+            if [ "${count}" -gt "${limit}" ]; then
+              echo "... and $(( count - limit )) more lines; every line is on the summary page and in the artifact ${ARTIFACT} of this run"
+            fi
+          }
+          section() {
+            {
+              echo "### $1"
+              echo
+              echo '```text'
+              cat "$2"
+              echo '```'
+              echo
+            } >> "${GITHUB_STEP_SUMMARY}"
+          }
+
+          cat "${folder}/judge-make.txt"
+          section "The judging ${NAME}: what judge make printed (exit code ${CODE:-none})" "${folder}/judge-make.txt"
+          if [ -n "${JUDGING_ID}" ] && [ "${CODE}" = "0" ]; then
+            annotate notice "judging ${JUDGING_ID}: complete" "$(first_lines 60 "${folder}/judge-make.txt")"
+          elif [ -n "${JUDGING_ID}" ] && [ "${CODE}" = "3" ]; then
+            annotate warning "judging ${JUDGING_ID}: incomplete, stopped at its budget" "$(first_lines 60 "${folder}/judge-make.txt")"
+          else
+            printed="$(tail -n 40 "${folder}/judge-make.txt")"
+            annotate error "judging ${NAME}: what judge make printed (exit code ${CODE:-none})" "${printed:-The command printed no result line; what it wrote as an error is in the log of the step that made the judging.}"
+          fi
+
+          for name in judge-check judge-report judge-report-per-item; do
+            [ -f "${folder}/${name}.txt" ] || continue
+            code="$(cat "${folder}/${name}.code")"
+            case "${name}" in
+              judge-check) title="judge check of the run" ;;
+              judge-report) title="judge report --threshold none of the judging ${JUDGING_ID}" ;;
+              *) title="judge report --threshold none --per-item of the judging ${JUDGING_ID}" ;;
+            esac
+            cat "${folder}/${name}.txt"
+            section "${title} (exit code ${code})" "${folder}/${name}.txt"
+            if [ "${code}" = "0" ] && { [ "${name}" != judge-check ] || [ "$(tail -n 1 "${folder}/${name}.txt")" = "judge check: passed" ]; }; then
+              annotate notice "${title}" "$(first_lines 60 "${folder}/${name}.txt")"
+            else
+              annotate error "${title}" "exit code ${code}"$'\n'"$(first_lines 60 "${folder}/${name}.txt")"
+            fi
+          done
+
+      # Saved whenever the command was started and the search found no key, whatever the exit
+      # code: the outputs of the commands, the judging when it was recorded, and in the folder
+      # left/ everything else that the judging left. The judging cannot be made again without
+      # paying, so the artifact is kept for 30 days. Nothing of it reaches the repository but the
+      # judging, by the job "record the judging".
+      - name: Save what the judging left and the outputs as an artifact
+        id: judging_saved
+        if: ${{ always() && steps.judging_collected.outcome == 'success' }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ${{ steps.request.outputs.artifact }}
+          path: ${{ runner.temp }}/judging-record/
+          retention-days: 30
+          if-no-files-found: error
+
+      # With a judging, exactly the four files of one new directory
+      # evals/runs/<run id>/judgings/<judging id>/ may have appeared, and nothing else; without
+      # one, nothing may have appeared.
+      - name: No file added or changed but the new judging
+        if: ${{ !cancelled() && steps.install.outcome == 'success' && steps.request.outputs.kind == 'judging' }}
+        env:
+          RUN_ID: ${{ steps.judged.outputs.run }}
+          JUDGING_ID: ${{ steps.judging_outcome.outputs.judging_id }}
+        run: |
+          if [ -z "${JUDGING_ID}" ]; then
+            bash .github/scripts/check-worktree.sh
+            exit 0
+          fi
+          directory="evals/runs/${RUN_ID}/judgings/${JUDGING_ID}"
+          changes="$(git status --porcelain --untracked-files=all | LC_ALL=C sort)"
+          expected="$(printf '?? %s\n' "${directory}/items.jsonl" "${directory}/judging.json" \
+            "${directory}/questions.jsonl" "${directory}/summary.json" | LC_ALL=C sort)"
+          if [ "${changes}" != "${expected}" ] || [ -n "$(git ls-files -- "${directory}/")" ]; then
+            echo "Added or changed, as git status reports it:"
+            echo "${changes}"
+            message="${changes//'%'/%25}"
+            message="${message//$'\r'/%0D}"
+            message="${message//$'\n'/%0A}"
+            echo "::error title=files added or changed by the judging::The only new files may be the four of ${directory}/. Added or changed:%0A${message}"
+            exit 1
+          fi
+          echo "::notice title=new judging::${directory}/ is new: this run made that judging."
+          echo "Apart from the new judging ${directory}/, no file was added or changed outside the ignored folders."
+
+      - name: Say where a judging that is not recorded is kept
+        if: ${{ failure() && steps.judging_saved.outcome == 'success' }}
+        env:
+          ARTIFACT: ${{ steps.request.outputs.artifact }}
+        run: echo "::warning title=record of the judging::Nothing is recorded, because a step failed. What the judging left and the outputs of the commands are in the artifact ${ARTIFACT} of this run, kept for 30 days."
+
+      # The judging is handed over only when every step of this job succeeded. It has to hold
+      # exactly its four files, unchanged since the command ended, name its own judging and run,
+      # state that it used no stand-in and that the code did not differ from its commit, which has
+      # to be the commit of this checkout. Nothing is recorded for main.
+      - name: Hand the judging over to be recorded
+        id: prepared_judging
+        if: ${{ success() && steps.judging_outcome.outputs.judging_id != '' }}
+        env:
+          RUN_ID: ${{ steps.judged.outputs.run }}
+          JUDGING_ID: ${{ steps.judging_outcome.outputs.judging_id }}
+          CODE: ${{ steps.judging.outputs.code }}
+          NAME: ${{ steps.request.outputs.name }}
+          ARTIFACT: ${{ steps.request.outputs.artifact }}
+          BRANCH: ${{ github.head_ref }}
+        run: |
+          record="${RUNNER_TEMP}/judging-record/record"
+          stop() {
+            echo "::error title=record of the judging::$1 The judging ${JUDGING_ID} is not recorded. Its files are in the artifact ${ARTIFACT} of this run, kept for 30 days."
+            exit 1
+          }
+          [ -n "${BRANCH}" ] && [ "${BRANCH}" != "main" ] \
+            || stop "A judging is added only to a branch other than main."
+          [ "$(cd "${record}" && find . -mindepth 1 | LC_ALL=C sort | tr '\n' ' ')" = "./items.jsonl ./judging.json ./questions.jsonl ./summary.json " ] \
+            || stop "The directory of the judging does not hold exactly judging.json, items.jsonl, questions.jsonl and summary.json."
+          diff --recursive --brief "evals/runs/${RUN_ID}/judgings/${JUDGING_ID}" "${record}" > /dev/null \
+            || stop "The directory of the judging changed after the command ended."
+          [ "$(jq --raw-output '.judging_id' "${record}/judging.json")" = "${JUDGING_ID}" ] \
+            || stop "judging.json does not name the judging ${JUDGING_ID}."
+          [ "$(jq --raw-output '.run_id' "${record}/judging.json")" = "${RUN_ID}" ] \
+            || stop "judging.json does not name the run ${RUN_ID}."
+          [ "$(jq '.stand_ins' "${record}/judging.json")" = "false" ] \
+            || stop "judging.json does not state \"stand_ins\": false."
+          [ "$(jq '.uncommitted_changes' "${record}/judging.json")" = "false" ] \
+            || stop "judging.json does not state \"uncommitted_changes\": false."
+          commit="$(git rev-parse HEAD)"
+          [ "$(jq --raw-output '.commit' "${record}/judging.json")" = "${commit}" ] \
+            || stop "judging.json does not name ${commit}, the commit of this checkout."
+          sums=""
+          for file in judging.json items.jsonl questions.jsonl summary.json; do
+            sums+="${sums:+ }$(sha256sum "${record}/${file}" | cut --delimiter=' ' --fields=1)"
+          done
+          {
+            echo "judging_id=${JUDGING_ID}"
+            echo "run_id=${RUN_ID}"
+            echo "sums=${sums}"
+            echo "commit=${commit}"
+            echo "code=${CODE}"
+            echo "name=${NAME}"
+            echo "artifact=${ARTIFACT}"
+          } >> "${GITHUB_OUTPUT}"
+
   # Runs only when the job "make a run" succeeded and handed a run over: the command
   # ended with exit code 0 or 3, and the record passed its check. It adds the three files of the
   # record to the branch in one commit. It may write to the contents of the repository, and it
@@ -1850,6 +2467,224 @@ jobs:
             stop "The commit with the result could not be pushed to ${BRANCH}."
           fi
           echo "::notice title=record of the depth check::Commit $(git rev-parse HEAD) on ${BRANCH} adds depth.json, places.jsonl and summary.json of the depth check ${DEPTH_ID}."
+
+  # Runs only when the job "make a run" built a calibration set, both commands ended with exit
+  # code 0, and it handed the record over. It adds evals/calibration/<name>.json to the branch in
+  # one commit. It may write to the contents of the repository, and it runs no code of the
+  # repository: it copies a file and calls git. It never runs for main.
+  record-calibration:
+    name: record the calibration set
+    needs: make-run
+    if: >-
+      ${{ needs.make-run.result == 'success'
+      && needs.make-run.outputs.calibration_name != ''
+      && github.event_name == 'pull_request'
+      && github.head_ref != 'main' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    env:
+      NAME: ${{ needs.make-run.outputs.calibration_name }}
+      SUM: ${{ needs.make-run.outputs.calibration_sum }}
+      COMMIT: ${{ needs.make-run.outputs.calibration_commit }}
+      ARTIFACT: ${{ needs.make-run.outputs.calibration_artifact }}
+      BRANCH: ${{ github.head_ref }}
+
+    steps:
+      - name: Fetch the calibration set
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: ${{ needs.make-run.outputs.calibration_artifact }}
+          path: ${{ runner.temp }}/calibration-record
+
+      # The artifact has to hold exactly the one record that was handed over, with the bytes that
+      # were checked, and the record has to name its calibration set.
+      - name: Compare the calibration set with what was handed over
+        run: |
+          record="${RUNNER_TEMP}/calibration-record/record"
+          stop() {
+            echo "::error title=record of the calibration set::$1 Nothing was recorded."
+            exit 1
+          }
+          [ -n "${BRANCH}" ] && [ "${BRANCH}" != "main" ] || stop "The branch is main."
+          [[ "${NAME}" =~ ^[a-z0-9]+(-[a-z0-9]+)*$ ]] && [ "${#NAME}" -le 40 ] || stop "The name of the calibration set handed over is not valid."
+          [[ "${COMMIT}" =~ ^[0-9a-f]{40}$ ]] || stop "The commit handed over is not valid."
+          [[ "${SUM}" =~ ^[0-9a-f]{64}$ ]] || stop "The SHA-256 handed over is not valid."
+          [ -f "${record}/${NAME}.json" ] || stop "The artifact lacks ${NAME}.json."
+          [ "$(find "${record}" -mindepth 1 | wc -l)" -eq 1 ] \
+            || stop "The folder of the record in the artifact holds more than ${NAME}.json."
+          [ "$(sha256sum "${record}/${NAME}.json" | cut --delimiter=' ' --fields=1)" = "${SUM}" ] \
+            || stop "${NAME}.json of the artifact does not have the SHA-256 of the file that was handed over."
+          [ "$(jq --raw-output '.name' "${record}/${NAME}.json")" = "${NAME}" ] \
+            || stop "The record does not name the calibration set ${NAME}."
+
+      # The head of the branch. The name is given as a branch, so that nothing else can be
+      # checked out under it.
+      - name: Check out the head of the branch
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: refs/heads/${{ github.head_ref }}
+
+      # One commit with the one file, pushed to the branch the build was started for. The head of
+      # the branch has to be the commit that built the set. A calibration set that is already on
+      # the branch is never replaced: it is written once. When the branch has moved, nothing is
+      # pushed; the record stays in the artifact and is added by hand. The commit is made in the
+      # name of the GitHub Actions bot, and its message names the calibration set and this
+      # workflow run and nothing else.
+      - name: Commit the calibration set to the branch
+        run: |
+          record="${RUNNER_TEMP}/calibration-record/record"
+          file="evals/calibration/${NAME}.json"
+          stop() {
+            echo "::error title=record of the calibration set::$1 Nothing was recorded. The record ${NAME}.json is in the folder record of the artifact ${ARTIFACT} of this run, kept for 30 days, and has to be added as ${file} by hand."
+            exit 1
+          }
+          head="$(git rev-parse HEAD)"
+          [ "${head}" = "${COMMIT}" ] \
+            || stop "The head of ${BRANCH} is ${head}, not ${COMMIT}, the commit that built the calibration set: the branch has moved since the build started."
+          [ ! -e "${file}" ] \
+            || stop "${file} is already on ${BRANCH}; a calibration set is written once."
+
+          mkdir -p evals/calibration
+          cp "${record}/${NAME}.json" "${file}"
+          git add -- "${file}"
+          [ "$(git status --porcelain --untracked-files=all)" = "A  ${file}" ] \
+            || stop "The commit would hold something else than ${file}."
+
+          git -c user.name="github-actions[bot]" \
+            -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
+            commit --message "chore(evals): record the calibration set ${NAME} (workflow run ${GITHUB_RUN_ID})"
+          if ! git push origin "HEAD:refs/heads/${BRANCH}"; then
+            stop "The commit with the calibration set could not be pushed to ${BRANCH}."
+          fi
+          echo "::notice title=record of the calibration set::Commit $(git rev-parse HEAD) on ${BRANCH} adds ${file}."
+
+  # Runs only when the job "make a run" made a judging: "judge make" ended with exit code 0 or 3,
+  # "judge check" passed, and the four files were handed over. It adds them to
+  # evals/runs/<run id>/judgings/<judging id>/ on the branch in one commit. It may write to the
+  # contents of the repository, and it runs no code of the repository: it copies files and calls
+  # git. It never runs for main. After the commit, its last step fails when the judging is
+  # incomplete.
+  record-judging:
+    name: record the judging
+    needs: make-run
+    if: >-
+      ${{ needs.make-run.result == 'success'
+      && needs.make-run.outputs.judging_id != ''
+      && github.event_name == 'pull_request'
+      && github.head_ref != 'main' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    env:
+      JUDGING_ID: ${{ needs.make-run.outputs.judging_id }}
+      RUN_ID: ${{ needs.make-run.outputs.judging_run_id }}
+      SUMS: ${{ needs.make-run.outputs.judging_sums }}
+      COMMIT: ${{ needs.make-run.outputs.judging_commit }}
+      CODE: ${{ needs.make-run.outputs.judging_code }}
+      NAME: ${{ needs.make-run.outputs.judging_name }}
+      ARTIFACT: ${{ needs.make-run.outputs.judging_artifact }}
+      BRANCH: ${{ github.head_ref }}
+
+    steps:
+      - name: Fetch the judging
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: ${{ needs.make-run.outputs.judging_artifact }}
+          path: ${{ runner.temp }}/judging-record
+
+      # The artifact has to hold exactly the four files that were handed over, each with the bytes
+      # that were checked, and the judging has to name itself and its run.
+      - name: Compare the judging with what was checked
+        run: |
+          record="${RUNNER_TEMP}/judging-record/record"
+          stop() {
+            echo "::error title=record of the judging::$1 Nothing was recorded."
+            exit 1
+          }
+          [ -n "${BRANCH}" ] && [ "${BRANCH}" != "main" ] || stop "The branch is main."
+          [[ "${NAME}" =~ ^[a-z0-9]+(-[a-z0-9]+)*$ ]] && [ "${#NAME}" -le 40 ] || stop "The name of the judging handed over is not valid."
+          [[ "${JUDGING_ID}" =~ ^[0-9]{8}T[0-9]{6}Z-${NAME}$ ]] || stop "The judging identifier handed over is not valid."
+          [[ "${RUN_ID}" =~ ^[0-9]{8}T[0-9]{6}Z-[a-z0-9]+(-[a-z0-9]+)*$ ]] || stop "The run identifier handed over is not valid."
+          [[ "${COMMIT}" =~ ^[0-9a-f]{40}$ ]] || stop "The commit handed over is not valid."
+          [ "${CODE}" = "0" ] || [ "${CODE}" = "3" ] || stop "The exit code handed over is neither 0 nor 3."
+          read -r -a sums <<< "${SUMS}"
+          [ "${#sums[@]}" -eq 4 ] || stop "Four SHA-256 values were not handed over."
+          files=(judging.json items.jsonl questions.jsonl summary.json)
+          for position in 0 1 2 3; do
+            file="${files[${position}]}"
+            [[ "${sums[${position}]}" =~ ^[0-9a-f]{64}$ ]] || stop "A SHA-256 handed over is not valid."
+            [ -f "${record}/${file}" ] || stop "The artifact lacks ${file}."
+            actual="$(sha256sum "${record}/${file}" | cut --delimiter=' ' --fields=1)"
+            [ "${actual}" = "${sums[${position}]}" ] \
+              || stop "${file} of the artifact does not have the SHA-256 of the file that was checked."
+          done
+          [ "$(find "${record}" -mindepth 1 | wc -l)" -eq 4 ] \
+            || stop "The judging in the artifact holds more than its four files."
+          [ "$(jq --raw-output '.judging_id' "${record}/judging.json")" = "${JUDGING_ID}" ] \
+            || stop "judging.json does not name the judging ${JUDGING_ID}."
+          [ "$(jq --raw-output '.run_id' "${record}/judging.json")" = "${RUN_ID}" ] \
+            || stop "judging.json does not name the run ${RUN_ID}."
+
+      # The head of the branch. The name is given as a branch, so that nothing else can be
+      # checked out under it.
+      - name: Check out the head of the branch
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: refs/heads/${{ github.head_ref }}
+
+      # One commit with the four files, pushed to the branch the judging was started for. The head
+      # of the branch has to be the commit that made the judging, and the run has to be recorded
+      # there. A judging that is already on the branch is never replaced. When the branch has
+      # moved, nothing is pushed; the judging stays in the artifact and is added by hand. The
+      # commit is made in the name of the GitHub Actions bot, and its message names the judging,
+      # the run and this workflow run and nothing else.
+      - name: Commit the judging to the branch
+        run: |
+          record="${RUNNER_TEMP}/judging-record/record"
+          directory="evals/runs/${RUN_ID}/judgings/${JUDGING_ID}"
+          stop() {
+            echo "::error title=record of the judging::$1 Nothing was recorded. The four files of the judging ${JUDGING_ID} are in the folder record of the artifact ${ARTIFACT} of this run, kept for 30 days, and have to be added to ${directory}/ by hand."
+            exit 1
+          }
+          head="$(git rev-parse HEAD)"
+          [ "${head}" = "${COMMIT}" ] \
+            || stop "The head of ${BRANCH} is ${head}, not ${COMMIT}, the commit that made the judging: the branch has moved since the judging started."
+          [ -f "evals/runs/${RUN_ID}/run.json" ] \
+            || stop "The run ${RUN_ID} is not recorded on ${BRANCH}."
+          [ ! -e "${directory}" ] \
+            || stop "${directory} is already on ${BRANCH}; a recorded judging is never replaced."
+
+          mkdir -p "${directory}"
+          files=()
+          for file in items.jsonl judging.json questions.jsonl summary.json; do
+            cp "${record}/${file}" "${directory}/${file}"
+            files+=("${directory}/${file}")
+          done
+          git add -- "${files[@]}"
+          staged="$(git status --porcelain --untracked-files=all)"
+          expected="$(printf 'A  %s\n' "${files[@]}" | LC_ALL=C sort)"
+          [ "$(LC_ALL=C sort <<< "${staged}")" = "${expected}" ] \
+            || stop "The commit would hold something else than the four files of the judging."
+
+          git -c user.name="github-actions[bot]" \
+            -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
+            commit --message "chore(evals): record the judging ${JUDGING_ID} of ${RUN_ID} (workflow run ${GITHUB_RUN_ID})"
+          if ! git push origin "HEAD:refs/heads/${BRANCH}"; then
+            stop "The commit with the judging could not be pushed to ${BRANCH}."
+          fi
+          echo "::notice title=record of the judging::Commit $(git rev-parse HEAD) on ${BRANCH} adds judging.json, items.jsonl, questions.jsonl and summary.json of the judging ${JUDGING_ID} of the run ${RUN_ID}."
+
+      # The judging is on the branch. A judging that stopped at its budget does not give the rates
+      # of the judge on every item, and the workflow must not look as if it were complete: after
+      # exit code 3 the job fails here.
+      - name: An incomplete judging fails the workflow
+        if: ${{ needs.make-run.outputs.judging_code == '3' }}
+        run: |
+          echo "::error title=judging ${NAME}::The judging ${JUDGING_ID} was recorded, and it is incomplete: it stopped at its budget before every item and answer was judged (exit code 3)."
+          exit 1
 
 
   # Label "rerank:digests", free (specs/007-exp-reranker/contracts/workflow.md, "Labels"; task
@@ -2162,7 +2997,7 @@ jobs:
   # pull request.
   remove-label:
     name: remove the label
-    needs: [acceptance, record-index, record-question-sets, make-run, record-run, record-depth, rerank-digests, rerank-check]
+    needs: [acceptance, record-index, record-question-sets, make-run, record-run, record-depth, record-calibration, record-judging, rerank-digests, rerank-check]
     if: >-
       ${{ always()
       && github.event_name == 'pull_request'
