@@ -222,8 +222,8 @@ Rules learned from specs 3 to 008:
 
 ### Implementation (coding agent)
 
-- [ ] T083 (coding agent) In `src/wixqa_rag/calibration.py`: the rule `known-labels-v2` of data-model.md (`RULE`, the web address, the numbering of a list and the removable steps, the renumbering, the courtesy sentence, the names and the eligible sentence, the kinds that apply) and its module docstring; the revision of the dataset copy in `build` and in `check`/`examine`, before anything is made (data-model.md, "The check of a calibration set" and "The revision at the build") (depends on T082)
-- [ ] T084 (coding agent) In `src/wixqa_rag/judging.py`, `make`: steps 14 and 15 of data-model.md, after step 13 and before the bounds are printed; the commit read as data-model.md, "Step 14: how the commit is read" (depends on T082)
+- [x] T083 (coding agent) In `src/wixqa_rag/calibration.py`: the rule `known-labels-v2` of data-model.md (`RULE`, the web address, the numbering of a list and the removable steps, the renumbering, the courtesy sentence, the names and the eligible sentence, the kinds that apply) and its module docstring; the revision of the dataset copy in `build` and in `check`/`examine`, before anything is made (data-model.md, "The check of a calibration set" and "The revision at the build") (depends on T082)
+- [x] T084 (coding agent) In `src/wixqa_rag/judging.py`, `make`: steps 14 and 15 of data-model.md, after step 13 and before the bounds are printed; the commit read as data-model.md, "Step 14: how the commit is read" (depends on T082)
 - [ ] T085 (coding agent) Run the tests of T076 to T079 and every test of the workspace tier, and confirm that each passes with no acceptance test changed by the coding agent; type AC-001 to AC-013 as written and report each; confirm the same in `checks` and report its identifier
 
 ### CI/CD (DevOps agent)
@@ -243,8 +243,8 @@ T057 and T058 of Phase 7 are done here, after T085: `README.md`, and `evals/READ
 
 ### Texts
 
-- [ ] T057 [P] (coding agent) Update `README.md`: the judge and the calibration set among what exists, in the words of the constitution 2.0.0 (no hand labels; the line "an automatic judge whose verdicts are checked against human labels" and the row for `evals/` changed); the status line true to that day (the code exists; no calibration set, judging or threshold is recorded); wherever a rate is mentioned, the note of FR-012 in its own words with its two points
-- [ ] T058 [P] (coding agent) Update `evals/README.md`: rows for `judges/` and `calibration/`; in the row for `runs/`, the folder `judgings/` of a run; remove the row `labels/` and the folder `evals/labels/` with its `.gitkeep` (research.md, section 10); confirm with `grep` that no file names `evals/labels`
+- [x] T057 [P] (coding agent) Update `README.md`: the judge and the calibration set among what exists, in the words of the constitution 2.0.0 (no hand labels; the line "an automatic judge whose verdicts are checked against human labels" and the row for `evals/` changed); the status line true to that day (the code exists; no calibration set, judging or threshold is recorded); wherever a rate is mentioned, the note of FR-012 in its own words with its two points
+- [x] T058 [P] (coding agent) Update `evals/README.md`: rows for `judges/` and `calibration/`; in the row for `runs/`, the folder `judgings/` of a run; remove the row `labels/` and the folder `evals/labels/` with its `.gitkeep` (research.md, section 10); confirm with `grep` that no file names `evals/labels`
 - [ ] T059 (coding agent) Type Part A of `specs/009-judge-and-calibration/quickstart.md` step by step in a workspace; correct in quickstart.md what does not match the commands as built, and replace its first sentence with what was typed, on which commit
 - [ ] T060 (orchestrator) If #25 was merged after T003: rebase onto `main`, resolve the conflicts (`README.md`, `evals/README.md`, `tests/unit/test_skeleton_example_data.py`, the workflows), run the workspace tier, push, and confirm that `checks` is green; report the new base
 

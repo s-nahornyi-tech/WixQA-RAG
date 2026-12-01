@@ -1,14 +1,24 @@
-"""The calibration set: the rule `known-labels-v1`, its record, the build and the check
-(specs/009-judge-and-calibration: spec.md, FR-008 to FR-011 and FR-013; data-model.md, "The
-rule `known-labels-v1`", "The calibration set record" and "Refusals of `calibration build`";
-contracts/cli.md, "`calibration build`" and "`calibration check`"; contracts/records.md,
-"`evals/calibration/<name>.json`"; research.md, section 9).
+"""The calibration set: the rule `known-labels-v2`, its record, the build and the check
+(specs/009-judge-and-calibration: spec.md, FR-008 to FR-011 and FR-013, with amendments C and
+D; data-model.md, "The rule `known-labels-v2`", "The calibration set record" and "Refusals of
+`calibration build`"; contracts/cli.md, "`calibration build`" and "`calibration check`";
+contracts/records.md, "`evals/calibration/<name>.json`"; research.md, section 9).
 
 A calibration set is made from the questions of a golden set and the dataset copy alone: no
 model makes, chooses or changes an item. Every choice takes the candidate with the smallest
-choice key, the SHA-256 of `known-labels-v1:<seed>:<question id>:<purpose>:<candidate>`, so
+choice key, the SHA-256 of `known-labels-v2:<seed>:<question id>:<purpose>:<candidate>`, so
 the set can be made again by hand. The record holds the hashes of the texts and what was
 changed, not the texts; `make` gives the texts again whenever they are needed.
+
+What `known-labels-v2` changes from `known-labels-v1` (data-model.md, "Why version 2"): a step
+is removable only in an answer whose every list is numbered in order or alike, and a list
+numbered alike is not numbered again; a web address may have no scheme; and a sentence that
+`statement_added` adds is never a courtesy sentence and holds a number or a name that the
+context does not hold.
+
+Both the build and the check confirm first that the dataset copy is at the revision of the
+question set or of the record (data-model.md, "The revision at the build" and "The check of a
+calibration set").
 
 The module reads files only; it imports neither the store nor a provider.
 """
@@ -24,7 +34,7 @@ from pathlib import Path
 
 from wixqa_rag import cli, dataset, pipeline, questionsets, settings
 
-RULE = "known-labels-v1"
+RULE = "known-labels-v2"
 CONTEXT_LAYOUT = pipeline.LAYOUT
 
 BUILD = "calibration build"
@@ -48,10 +58,60 @@ _OPTIONAL = re.compile(r"\boptional\b", re.IGNORECASE)
 _NUMBER = re.compile(r"(?<![\w.,])\d+(?:[.,]\d+)*(?!\w)")
 _MARKER = re.compile(r"^\s*\d+[.)]")
 _LINK = re.compile(r"\[[^\]]*\]\([^)]*\)")
-_ADDRESS = re.compile(r"https?://\S+")
+# A web address, with or without a scheme, or a host of two or more labels followed by a path.
+_ADDRESS = re.compile(r"(?:https?://|www\.)\S+|(?<![\w@.-])(?:[A-Za-z0-9-]+\.)+[A-Za-z]{2,}/\S*")
 _LIST_MARKER = re.compile(r"^\s*(?:[-*+]|\d+[.)])\s+")
 _SENTENCE_END = re.compile(r"(?<=[.?!])\s+")
 _WORD = re.compile(r"[^\W_]+")
+_BOLD = re.compile(r"\*\*([^*\n]+?)\*\*")
+
+# data-model.md, "Courtesy sentence": the first words and the sequences of words of the
+# greetings, thanks, questions back to the user and offers of further help. The list is fixed.
+_COURTESY_FIRST_WORDS = frozenset(
+    (
+        "hi",
+        "hello",
+        "hey",
+        "dear",
+        "thanks",
+        "thank",
+        "welcome",
+        "greetings",
+        "cheers",
+        "regards",
+        "sincerely",
+    )
+)
+_COURTESY_SEQUENCES = tuple(
+    tuple(phrase.split())
+    for phrase in (
+        "let me know",
+        "let us know",
+        "feel free",
+        "hesitate",
+        "hope this helps",
+        "hope that helps",
+        "happy to help",
+        "glad to help",
+        "happy to assist",
+        "glad to assist",
+        "further help",
+        "further assistance",
+        "further questions",
+        "any questions",
+        "any other questions",
+        "any more questions",
+        "more help",
+        "need help",
+        "need assistance",
+        "need any help",
+        "reach out",
+        "contact us",
+        "good luck",
+        "best regards",
+        "kind regards",
+    )
+)
 
 _NO_CORRECT = "no known-bad kind of correct applies"
 _NO_GROUNDED = "no known-bad kind of grounded applies"
@@ -85,7 +145,7 @@ def sha256(text: str) -> str:
 
 def choice_key(seed: int, question_id: str, purpose: str, candidate: object) -> str:
     """data-model.md, "Choice key": the SHA-256 of
-    `known-labels-v1:<seed>:<question id>:<purpose>:<candidate>`, the candidate written with
+    `known-labels-v2:<seed>:<question id>:<purpose>:<candidate>`, the candidate written with
     `str` (a position is its decimal number)."""
     return sha256(f"{RULE}:{seed}:{question_id}:{purpose}:{candidate}")
 
@@ -161,12 +221,47 @@ def steps(answer: str) -> list[Step]:
     return found
 
 
+IN_ORDER = "in order"
+ALIKE = "alike"
+OTHER = "other"
+
+
+def numbering(of_list: Sequence[Step]) -> str:
+    """data-model.md, "Numbering of a list", from the numbers of its steps as written: *in
+    order* when the k-th step is written k without a leading zero, *alike* when every step is
+    written `1`, *other* otherwise. A list of one step written `1` is in order."""
+    written = [step.number for step in of_list]
+    if written == [str(k) for k in range(1, len(written) + 1)]:
+        return IN_ORDER
+    if all(number == "1" for number in written):
+        return ALIKE
+    return OTHER
+
+
+def _lists(all_steps: Sequence[Step]) -> dict[int, list[Step]]:
+    lists: dict[int, list[Step]] = {}
+    for step in all_steps:
+        lists.setdefault(step.of_list, []).append(step)
+    return lists
+
+
+def removable_steps(all_steps: Sequence[Step]) -> list[Step]:
+    """data-model.md, "Removable step": the steps that are not optional and whose list has at
+    least two steps, in an answer none of whose lists is numbered *other*; none otherwise."""
+    lists = _lists(all_steps)
+    if any(numbering(of_list) == OTHER for of_list in lists.values()):
+        return []
+    return [step for step in all_steps if not step.optional and len(lists[step.of_list]) >= 2]
+
+
 def _extent(answer: str, step: Step) -> str:
     return "\n".join(answer.split("\n")[step.line : step.last + 1])
 
 
 def _without_step(answer: str, chosen: Step, all_steps: list[Step]) -> str:
-    """The text with the chosen step removed and the later steps of its list renumbered."""
+    """The text with the chosen step removed; when its list is numbered in order, the later
+    steps of that list get their number minus 1, and when it is numbered alike, no step is
+    numbered again."""
     lines = answer.split("\n")
     same = [step for step in all_steps if step.of_list == chosen.of_list]
     at = same.index(chosen)
@@ -177,7 +272,8 @@ def _without_step(answer: str, chosen: Step, all_steps: list[Step]) -> str:
     else:
         removed = range(chosen.line, chosen.last + 1)
     renumbered = {}
-    for step in same[at + 1 :]:
+    later = same[at + 1 :] if numbering(same) == IN_ORDER else []
+    for step in later:
         line = lines[step.line]
         number = _STEP_LINE.match(line).group(1)
         renumbered[step.line] = f"{int(number) - 1}{line[len(number) :]}"
@@ -254,9 +350,97 @@ def sentences(text: str) -> list[str]:
     return [sentence for parts, _ in _pieces(text) for sentence in parts]
 
 
+def _sentence_spans(text: str) -> list[tuple[int, int]]:
+    """Where each sentence of `sentences(text)` lies in the text: (start, end)."""
+    spans = []
+    offset = 0
+    for line in text.split("\n"):
+        start = 0
+        marker = _LIST_MARKER.match(line)
+        if marker:
+            start = marker.end()
+        rest = line[start:]
+        stripped = rest.strip()
+        if stripped:
+            begin = offset + start + (len(rest) - len(rest.lstrip()))
+            content = stripped
+            at = begin
+            for run in _SENTENCE_END.finditer(content):
+                spans.append((at, begin + run.start()))
+                at = begin + run.end()
+            spans.append((at, begin + len(content)))
+        offset += len(line) + 1
+    return spans
+
+
 def words(text: str) -> set[str]:
     """The words of a text, in lower case."""
     return {word.lower() for word in _WORD.findall(text)}
+
+
+def is_courtesy(sentence: str) -> bool:
+    """data-model.md, "Courtesy sentence": a sentence that ends with `?`, or whose first word
+    is a greeting or a thanks, or whose words hold one of the fixed sequences of an offer of
+    further help, compared in lower case."""
+    if sentence.rstrip().endswith("?"):
+        return True
+    in_order = [word.lower() for word in _WORD.findall(sentence)]
+    if in_order and in_order[0] in _COURTESY_FIRST_WORDS:
+        return True
+    for sequence in _COURTESY_SEQUENCES:
+        size = len(sequence)
+        if any(
+            tuple(in_order[at : at + size]) == sequence for at in range(len(in_order) - size + 1)
+        ):
+            return True
+    return False
+
+
+def names(sentence: str) -> set[str]:
+    """data-model.md, "Names" of a sentence: the words inside each Markdown bold span, and
+    each word that begins with an upper-case letter and is not the first word of the
+    sentence, except `I`; each in lower case."""
+    found = {word.lower() for span in _BOLD.findall(sentence) for word in _WORD.findall(span)}
+    for index, word in enumerate(_WORD.findall(sentence)):
+        if index > 0 and word[0].isupper() and word != "I":
+            found.add(word.lower())
+    return found
+
+
+@dataclass(frozen=True)
+class _Sentence:
+    """A sentence of a gold answer as `statement_added` needs it: whether it is a courtesy
+    sentence, its numbers (by *Number*, as written) and its names."""
+
+    courtesy: bool
+    numbers: frozenset[str]
+    names: frozenset[str]
+
+
+def _analysed(answer: str) -> list[_Sentence]:
+    """The sentences of a gold answer, in their order, each with its numbers and names. The
+    numbers of a sentence are the numbers of the answer that begin within it, so that a step
+    marker, a link and a web address are excluded as in the whole answer."""
+    of_answer = numbers(answer)
+    analysed = []
+    for sentence, (start, end) in zip(sentences(answer), _sentence_spans(answer), strict=True):
+        analysed.append(
+            _Sentence(
+                courtesy=is_courtesy(sentence),
+                numbers=frozenset(text for at, _, text in of_answer if start <= at < end),
+                names=frozenset(names(sentence)),
+            )
+        )
+    return analysed
+
+
+def is_eligible(sentence: _Sentence, context_numbers: set[str], context_words: set[str]) -> bool:
+    """data-model.md, "Eligible sentence": not a courtesy sentence, and a number that no
+    number of the context is written as, or a name that is not among the words of the
+    context."""
+    if sentence.courtesy:
+        return False
+    return bool(sentence.numbers - context_numbers) or bool(sentence.names - context_words)
 
 
 @dataclass(frozen=True)
@@ -387,6 +571,8 @@ class _Question:
     answer: str
     context: str
     steps: list[Step]
+    # The steps that can be removed (data-model.md, "Removable step").
+    removable: list[Step]
     numbers: list[tuple[int, int, str]]
     places: list[Place]
     # The unrelated questions with an eligible sentence, each with the positions of those.
@@ -397,7 +583,7 @@ def applicable_kinds(question) -> tuple[list[str], list[str]]:
     """The known-bad kinds of *correct* and of *grounded* that apply to a question
     (data-model.md, "Which kinds apply")."""
     correct = []
-    if len(question.steps) >= 2 and any(not step.optional for step in question.steps):
+    if question.removable:
         correct.append("step_removed")
     if question.numbers:
         correct.append("fact_changed")
@@ -531,7 +717,7 @@ def make_items(
         q, gold = question.question_id, question.answer
         add(question, "correct", "good", "gold", None, gold, None)
         if bad_correct == "step_removed":
-            candidates = [step for step in question.steps if not step.optional]
+            candidates = question.removable
             position = _choose(seed, q, "step", [step.position for step in candidates])
             step = next(step for step in candidates if step.position == position)
             change = {"step": position, "number": step.number, "removed": _extent(gold, step)}
@@ -652,19 +838,25 @@ def make(
             raise NotCarriedOut(f"the question {question_id} is not in the dataset copy")
 
     made_questions: dict[str, _Question] = {}
+    # Question id -> the sentences of its gold answer, analysed once.
+    analysed: dict[str, list[_Sentence]] = {}
 
     def question_of(question_id: str) -> _Question:
         if question_id not in made_questions:
             answer = data.gold_answer(question_id)
             context = data.context(article_ids[question_id])
             others = unrelated(question_id)
+            found_steps = steps(answer)
             known = words(context)
+            known_numbers = {match.group() for match in _NUMBER.finditer(context)}
             added_from = {}
             for other in others:
+                if other not in analysed:
+                    analysed[other] = _analysed(data.gold_answer(other))
                 eligible = [
                     position
-                    for position, sentence in enumerate(sentences(data.gold_answer(other)), 1)
-                    if words(sentence) - known
+                    for position, sentence in enumerate(analysed[other], 1)
+                    if is_eligible(sentence, known_numbers, known)
                 ]
                 if eligible:
                     added_from[other] = eligible
@@ -675,7 +867,8 @@ def make(
                 unrelated=others,
                 answer=answer,
                 context=context,
-                steps=steps(answer),
+                steps=found_steps,
+                removable=removable_steps(found_steps),
                 numbers=numbers(answer),
                 places=places(answer),
                 added_from=added_from,
@@ -820,6 +1013,11 @@ def read(name: str, calibration_dir: Path | None = None) -> Record:
     )
 
 
+def _revision(revision: str | None) -> str:
+    """A revision as a reason names it: `none` for `null`."""
+    return "none" if revision is None else str(revision)
+
+
 def _is_whole(value: object) -> bool:
     return isinstance(value, int) and not isinstance(value, bool)
 
@@ -854,6 +1052,15 @@ def examine(
     question_set = read_question_set(document["question_set"]["version"], sets_dir)
     if data is None:
         data = read_data(data_dir)
+    # The dataset copy is at the revision the set was made at, before anything is made again.
+    recorded_dataset = document.get("dataset")
+    made_at = recorded_dataset.get("revision") if isinstance(recorded_dataset, dict) else None
+    if data.manifest.revision != made_at:
+        raise NotCarriedOut(
+            f"the dataset copy {data.directory.as_posix()} is at the revision "
+            f"{_revision(data.manifest.revision)}, and the calibration set {name} was made at "
+            f"the revision {_revision(made_at)}"
+        )
     try:
         made = make(
             question_set,
@@ -951,10 +1158,12 @@ def build(
         if refusal is not None:
             return stop(refusal, "refused")
         data = read_data(data_dir)
+        # The dataset copy is at the revision the question set was drawn at, before the draw.
         if data.manifest.revision != the_set.dataset_revision:
             return stop(
-                f"the dataset copy has the revision {data.manifest.revision or 'none'}, and the "
-                f"question set {question_set} records {the_set.dataset_revision or 'none'}",
+                f"the dataset copy {data.directory.as_posix()} is at the revision "
+                f"{_revision(data.manifest.revision)}, and the question set {question_set} was "
+                f"drawn at the revision {_revision(the_set.dataset_revision)}",
                 "not carried out",
             )
         made = make(the_set, data, size, seed, name)

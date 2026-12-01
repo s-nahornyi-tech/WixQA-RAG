@@ -3,10 +3,14 @@ spec.md, FR-003, FR-007, FR-014 to FR-017, FR-019, FR-026 and FR-027; data-model
 "Judging"; contracts/cli.md, "`judge make`" and "`judge check`"; contracts/records.md, "A
 judging"; research.md, sections 6, 8, 10 and 11).
 
-`make` works through the 13 steps of data-model.md and ends at the first that does not hold;
-nothing is written and nothing is called before all 13 hold. It then judges the items of the
-calibration set in their order and the questions of the run in the order of its question set,
-one request at a time, and compares the budget before each item and each answered question.
+`make` works through the 15 steps of data-model.md and ends at the first that does not hold;
+nothing is written and nothing is called before all 15 hold. Step 14 reads the commit of the
+code with Git in the folder of the package, with the environment of the command (so `GIT_DIR`
+and `GIT_WORK_TREE` are honoured); step 15 refuses a judging identifier that exists or is left
+over, so that no paid call is made for a record that could not be written or moved. It then
+judges the items of the calibration set in their order and the questions of the run in the order
+of its question set, one request at a time, and compares the budget before each item and each
+answered question.
 The record is written next to its place, checked, and moved into the run's directory by one
 rename. It changes no file of the run and no file of the calibration set.
 
@@ -80,7 +84,9 @@ def _sha256(text: str) -> str:
 
 def _code_commit() -> tuple[str | None, bool | None]:
     """The commit of the checkout that holds the code, and whether its working tree differs
-    from it; (None, None) when the code is not in a Git checkout."""
+    from it; (None, None) when the code is not in a Git checkout (data-model.md, "Step 14: how
+    the commit is read"). Git runs in the folder of the package, not in the current directory,
+    and with the environment of the command, so it honours `GIT_DIR` and `GIT_WORK_TREE`."""
     folder = Path(__file__).resolve().parent
     try:
         commit = subprocess.run(
@@ -682,6 +688,24 @@ def make(
     if judge_file is None and not os.environ.get("OPENAI_API_KEY", ""):
         return _stop(str(settings.MissingSetting("OPENAI_API_KEY")), "not carried out")
 
+    # Step 14: the commit of the code can be read; for the registry of the study, the code does
+    # not differ from that commit.
+    commit, uncommitted_changes = _code_commit()
+    if commit is None:
+        return _stop("the commit of the code cannot be read", "not carried out")
+    if for_the_study and uncommitted_changes:
+        return _stop(f"the code differs from its commit {commit}", "refused")
+
+    # Step 15: no judging of this identifier exists or is left over.
+    run_dir = registry / run_id
+    for parent in (
+        run_dir / JUDGINGS,
+        run_dir / f"{JUDGINGS}.writing",
+        settings.REJECTED_JUDGINGS_DIR / run_id,
+    ):
+        if os.path.lexists(parent / judging_id):
+            return _stop(f"the judging {judging_id} exists in {parent.as_posix()}", "refused")
+
     # The judge.
     if judge_file is None:
         judge = providers.OpenAIJudge(
@@ -774,8 +798,8 @@ def make(
         cli.result("spent_usd", usd(spent.spent))
         return _stop(failure.reason, "not carried out")
 
-    # The record, written next to its place, checked, and moved into the run's directory.
-    commit, uncommitted_changes = _code_commit()
+    # The record, written next to its place, checked, and moved into the run's directory. The
+    # commit is the one read at step 14.
     document = {
         "judging_id": judging_id,
         "run_id": run_id,
@@ -800,7 +824,6 @@ def make(
         "replies_off_price": spent.replies_off_price,
     }
     summary = summary_of(item_entries, question_entries, run, len(items))
-    run_dir = registry / run_id
     writing = run_dir / f"{JUDGINGS}.writing"
     written = writing / judging_id
     written.mkdir(parents=True)
