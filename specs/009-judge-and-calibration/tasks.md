@@ -206,7 +206,7 @@ Rules learned from specs 3 to 008:
 
 ### Spec agent
 
-- [ ] T075 (spec agent) Put amendments C (FR-010) and D (FR-011) of `specs/009-judge-and-calibration/spec.md` before the owner, with the reason, a summary in plain words and a full translation kept outside the repository (plan.md, "Points the spec leaves open", 19). After the owner's explicit approval: write the approved words into `spec.md` (FR-010, FR-011, "Clarifications", the status line with the day, and the row of FR-010, FR-011 in "Evidence"); the orchestrator commits it. Until then `spec.md` is not changed; the tests and the code follow the plan's reading (data-model.md), as for amendments A and B (T002a); T064, the build of `calibration-001`, waits for the approval
+- [x] T075 (spec agent) Put amendments C (FR-010) and D (FR-011) of `specs/009-judge-and-calibration/spec.md` before the owner, with the reason, a summary in plain words and a full translation kept outside the repository (plan.md, "Points the spec leaves open", 19). After the owner's explicit approval: write the approved words into `spec.md` (FR-010, FR-011, "Clarifications", the status line with the day, and the row of FR-010, FR-011 in "Evidence"); the orchestrator commits it. Until then `spec.md` is not changed; the tests and the code follow the plan's reading (data-model.md), as for amendments A and B (T002a); T064, the build of `calibration-001`, waits for the approval
 
 ### Tests (testing agent) ⚠️
 

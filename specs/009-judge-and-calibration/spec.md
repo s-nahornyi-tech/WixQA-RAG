@@ -4,7 +4,7 @@
 
 **Created**: 2026-11-30
 
-**Status**: Approved by the owner on 2026-11-30, together with the amendment of the constitution to 2.0.0 and the changes to `PROJECT.md` that it lists. Amended on 2026-12-01 (amendments A and B, approved by the owner on 2026-12-01; see "Clarifications").
+**Status**: Approved by the owner on 2026-11-30, together with the amendment of the constitution to 2.0.0 and the changes to `PROJECT.md` that it lists. Amended on 2026-12-01 (amendments A and B, approved by the owner on 2026-12-01; amendments C and D, approved by the owner on 2026-12-01; see "Clarifications").
 
 **Input**: User description: "Row 4 of "Spec order" in PROJECT.md, Judge and calibration: a rubric for step-by-step answers, the format of a human label, the judge, TPR and TNR. Acceptance: tests; the owner sets the calibration threshold after the first labelling. Settle open decisions 1 (how many answers the owner hand-labels on a labelled run, and how they are drawn) and 4 (the judge model), and what the rubric judges: correctness against the gold answer, groundedness against the context the generator saw, completeness of the steps, and whether each is a verdict of its own. Also: how the owner labels (a file, no application), what TPR and TNR are computed on, what is reported before calibration passes the owner's threshold, how a judging is recorded and checked, and that no held-out set is used. Measurement invariants 4 and 5 bind it. The owner asked for this spec on 2026-11-30."
 
@@ -18,6 +18,7 @@
 - The owner's answer to the first question asked for a MINOR amendment of the constitution. Under "Governance", "Versioning", an amendment that redefines a principle or a metric definition is MAJOR, and this one redefines Principles IV and V and the definition of calibration. The amendment below is therefore written as version 2.0.0, and the owner confirms the number with the approval; if the owner reads the rule otherwise, the number is 1.5.0 and no other text changes.
 - The dates of the owner's decisions and answers in this spec are the owner's local dates.
 - Amendment of 2026-12-01 (A and B), approved by the owner on 2026-12-01. A (User Story 1, scenario 2; FR-007; AC-005): under FR-011 the answer to check of the *grounded* items of the kinds `gold_with_articles` and `other_context` is the gold answer itself, so their requests cannot be free of its text; what FR-007 keeps from the *grounded* verdict is the gold answer as a reference. B ("Acceptance Checks", "The example data"): taken literally, "`data/` absent" would also remove the pinned dataset copy that other checks need. No requirement changes.
+- Amendment of 2026-12-01 (C and D), approved by the owner on 2026-12-01. The code review of commit `d3c8c21` found that FR-010 and FR-011 as written allowed a sentence of courtesy to be added under `statement_added`, which FR-006 does not count as a statement, and left a step numbered `0.` after `step_removed` in a list numbered 1, 1, 1. The owner decided on 2026-12-01 to fix the rule before the calibration set is built. C narrows the steps that can be removed and how a list is numbered again; D narrows the sentences that can be added. No calibration set had been built; the rule is named `known-labels-v2`.
 
 ## User Scenarios & Testing *(mandatory)*
 
@@ -162,7 +163,7 @@ The operator builds `calibration-001` from `golden-001`, and it enters the repos
 - **FR-010**: The items for *correct*. The answer of every item is judged against the gold answer of the question it was made from.
   - Known-good, kind `gold`: the gold answer, unchanged.
   - Known-bad, one of three kinds:
-    - `step_removed`: the gold answer with one of its steps removed. A *step* is an item of a numbered list. The kind applies when the gold answer has at least two steps. The step is chosen with the seed among the steps that the gold answer does not mark as optional; the later steps are numbered again so that no gap shows.
+    - `step_removed`: the gold answer with one of its steps removed. A *step* is an item of a numbered list. A step can be removed when the gold answer does not mark it as optional, its list has at least two steps, and every numbered list of the gold answer is numbered 1, 2, 3, … in order or gives every step the number 1. The kind applies when the gold answer has a step that can be removed, and the step is chosen with the seed among those. In a list numbered 1, 2, 3, … the later steps are numbered again so that no gap shows; in a list that gives every step the number 1, no step is numbered again. The removal leaves no mark in the numbering.
     - `fact_changed`: the gold answer with one number replaced by another. The kind applies when the gold answer has a number that is not the number of a step and not part of a link. The number is chosen with the seed among those, and replaced by a different number by a fixed rule that the plan states.
     - `other_answer`: the gold answer of another question of the same part of the golden set that has no gold article in common with the question, chosen with the seed.
 
@@ -170,7 +171,7 @@ The operator builds `calibration-001` from `golden-001`, and it enters the repos
 - **FR-011**: The items for *grounded*. The context of every item is the full text of a list of articles of the corpus, each with its url and title, in the layout in which a run's context is passed to the generator.
   - Known-good, kind `gold_with_articles`: the gold answer, with the context made of the question's own gold articles in the order of its `article_ids`.
   - Known-bad, one of two kinds:
-    - `statement_added`: the gold answer with one sentence added, with the context made of the question's own gold articles. The sentence is taken from the gold answer of another question of the same part that has no gold article in common with the question, chosen with the seed among those of its sentences that hold a number or a word that occurs nowhere in the context, and put between two sentences or lines of the gold answer at a place chosen with the seed.
+    - `statement_added`: the gold answer with one sentence added, with the context made of the question's own gold articles. The sentence is taken from the gold answer of another question of the same part that has no gold article in common with the question, chosen with the seed among those of its sentences that state a fact which the context does not hold: the sentence holds a number, or a name (a word in bold, or a word that begins with a capital letter and is not the first of its sentence), that occurs nowhere in the context, and it is not a question, a greeting, a thanks or an offer of further help, which FR-006 does not count as statements; a fixed list in the plan recognises these, and no model decides, and put between two sentences or lines of the gold answer at a place chosen with the seed.
     - `other_context`: the gold answer, with the context made of the gold articles of another question of the same part that has no gold article in common with the question, chosen with the seed.
 
     The two kinds take turns in the order of the drawing, as far as both apply. The count of each kind is recorded.
@@ -312,7 +313,7 @@ The stand-in's verdicts on the 16 items of `example`: it accepts every known-goo
 | FR-003: the judge model is not the generation model of the run | chosen as a starting point, no run | none |
 | FR-008 to FR-011: calibration on a made calibration set instead of hand labels; the kinds of items | the owner's decision of 2026-11-30, no run | none |
 | FR-009: Q = 100 questions, 50 from each part; the seed 20261130 | chosen as a starting point, no run | none |
-| FR-010, FR-011: the rules that choose a kind and what is changed | chosen as a starting point, no run | none |
+| FR-010, FR-011: the rules that choose a kind and what is changed | chosen as a starting point, no run; narrowed on 2026-12-01 (amendments C and D) after the code review of commit `d3c8c21`, no run | none |
 | FR-017, FR-018: the judge model `gpt-6.1-terra` and the budget of at most 2.00 US dollars for one judging | the owner's decision of 2026-11-30, no run | none |
 | FR-022: two verdicts | the owner's decision of 2026-11-30, no run | none |
 | FR-024: the calibration threshold | the owner's decision after the first judging of the baseline run `20261129T223523Z-baseline` with `calibration-001`; not yet made | none |
