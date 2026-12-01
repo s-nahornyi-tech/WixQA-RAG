@@ -33,7 +33,15 @@ amendments C and D of spec.md):
 - the even counts of the three kinds of *correct* on hand-made cases where a greedy choice would
   be less even, and Hall's condition on a set of two kinds;
 - the turns of the two kinds of *grounded*, also when `statement_added` does not apply;
-- the contexts in the layout of spec 3, in the order of `article_ids`.
+- the contexts in the layout of spec 3, in the order of `article_ids`;
+- (T088, second code review of `48f17ee`) the marker inside a line of data-model.md, *Number*:
+  `Open **Settings**. 2. Click **Save**.`, `Open **Settings**. 2) Click **Save**.` and
+  `Is it on? 3) Restart it.` have no number, and in `Open **Settings**. 2. Wait 5 minutes.` the
+  one number is `5`; the `2` of `Version 2. Then open it.`, the `2.5` of `It is 2.5 GB.` and the
+  `1` and `2` of `Steps: 1) Open it 2) Click it` stay numbers; `Open the menu. 2. Click it.`
+  has no eligible sentence and `Open the menu. 2. Wait 72 hours.` has one, `Wait 72 hours.`
+  (*Numbers of a sentence*); a gold answer that has a marker inside a line has no removable
+  step (*Step line*, *Removable step*), and the same answers without it have.
 
 **Readings that these tests rest on.** contracts/records.md, "Python names", fixes the names of
 the module and says "signatures are the coding agent's". These tests therefore call only two
@@ -47,6 +55,12 @@ has more than one candidate is computed with `hashlib` by the rule's own definit
 
 What fails before the feature is implemented: `wixqa_rag.calibration` does not exist and the
 command group `calibration` is unknown (exit code 2, `invalid choice: 'calibration'`).
+
+What fails before T091 (the tests of T088): in the code of `48f17ee` a marker inside a line is
+still a number, so `fact_changed` can double it and `statement_added` can count it as a missing
+number, and a gold answer that has one can still lose a step. The cases that read what stays a
+number, and the answers without a marker inside a line, pass already: the amendment does not
+change them.
 """
 
 import importlib
@@ -922,3 +936,225 @@ def test_the_first_takes_other_context_when_statement_added_does_not_apply(run_c
         "other_context",
         "statement_added",
     ]
+
+
+# --- The marker inside a line (task T088, second code review of `48f17ee`) -----------------------
+
+# data-model.md, *Number*: "a *marker inside a line*: a list marker that begins a sentence inside
+# a line, that is an integer followed by `.` or `)` and white space, at the start of a sentence
+# as *Sentences* splits a line (after `.`, `?` or `!` and white space)".
+MARKER_LINE = (
+    'data-model.md, *Number*: "In `Open **Settings**. 2. Click **Save**.`, `Open **Settings**.'
+    ' 2) Click **Save**.` and `Is it on? 3) Restart it.` the `2` and the `3` are no numbers."'
+)
+
+
+@pytest.mark.parametrize(
+    "answer",
+    [
+        "Open **Settings**. 2. Click **Save**.",
+        "Open **Settings**. 2) Click **Save**.",
+        "Is it on? 3) Restart it.",
+    ],
+    ids=["dot-after-a-sentence", "bracket-after-a-sentence", "bracket-after-a-question"],
+)
+def test_a_marker_inside_a_line_is_no_number_for_fact_changed(run_command, tmp_path, answer):
+    """data-model.md, *Number*: "In `Open **Settings**. 2. Click **Save**.`, `Open
+    **Settings**. 2) Click **Save**.` and `Is it on? 3) Restart it.` the `2` and the `3` are no
+    numbers." Their only digit run is a marker inside a line, so no number is chosen and
+    `fact_changed` does not apply ("Which kinds apply": "The gold answer has at least one
+    number"). No line starts with a step marker, so `step_removed` does not apply either, and
+    `other_answer` is left. (In `48f17ee`'s code the marker is a number and the subject takes
+    `fact_changed`.)"""
+    world = world_with(tmp_path, Row(answer, ["kb-001"]))
+    build(run_command, world)
+    item = world.item(f"{world.first('pa')}/correct/known-bad")
+    assert item["kind"] == "other_answer", f"{MARKER_LINE}; got {item}"
+
+
+def test_beside_a_marker_inside_a_line_the_other_number_is_the_one_number(run_command, tmp_path):
+    """data-model.md, *Number*: the marker inside a line is "the number of a step", which FR-010
+    excludes from `fact_changed`; "Numbers are counted in text order from 1". In `Open
+    **Settings**. 2. Wait 5 minutes.` the one number is `5`: occurrence 1, replacement `10`
+    ("its first digit run d becomes 2 × d"); the marker `2.` is kept. (In `48f17ee`'s code
+    the answer has two numbers, `2` and `5`, and the seed chooses between them.)"""
+    answer = "Open **Settings**. 2. Wait 5 minutes."
+    world = world_with(tmp_path, Row(answer, ["kb-001"]))
+    build(run_command, world)
+    item = world.item(f"{world.first('pa')}/correct/known-bad")
+    assert item["kind"] == "fact_changed", item
+    assert item["change"] == {"occurrence": 1, "number": "5", "replacement": "10"}, MARKER_LINE
+    assert item["answer_sha256"] == sha256("Open **Settings**. 2. Wait 10 minutes.")
+
+
+@pytest.mark.parametrize(
+    ("answer", "found"),
+    [
+        ("Version 2. Then open it.", [("2", "4", "Version 4. Then open it.")]),
+        ("It is 2.5 GB.", [("2.5", "4.5", "It is 4.5 GB.")]),
+        (
+            "Steps: 1) Open it 2) Click it",
+            [
+                ("1", "2", "Steps: 2) Open it 2) Click it"),
+                ("2", "4", "Steps: 1) Open it 4) Click it"),
+            ],
+        ),
+    ],
+    ids=["no-sentence-ends-before", "a-digit-follows-the-dot", "markers-that-begin-no-sentence"],
+)
+def test_what_is_no_marker_inside_a_line_stays_a_number(run_command, tmp_path, answer, found):
+    """data-model.md, *Number*: "These stay numbers: `Version 2. Then open it.` (no sentence
+    ends before the `2`), `It is 2.5 GB.` (a digit follows the `.`), `Steps: 1) Open it 2) Click
+    it` (neither marker begins a sentence)". So they can be chosen by `fact_changed`; when there
+    are two, the occurrence is chosen with the seed among 1 and 2."""
+    world = world_with(tmp_path, Row(answer, ["kb-001"]))
+    build(run_command, world)
+    subject = world.first("pa")
+    occurrence = chosen(SEED, subject, "number", list(range(1, len(found) + 1)))
+    number, replacement, changed = found[occurrence - 1]
+    item = world.item(f"{subject}/correct/known-bad")
+    assert item["kind"] == "fact_changed", item
+    assert item["change"] == {
+        "occurrence": occurrence,
+        "number": number,
+        "replacement": replacement,
+    }
+    assert item["answer_sha256"] == sha256(changed)
+
+
+# The context of the subject's own gold article in the tests of *Numbers of a sentence*: it holds
+# every word of the sentences below and none of their digits (`2`, `72`); its passage line gives
+# it the numbers `1` and `001`.
+MENU_CONTEXT = "Open the menu\n\nOpen the menu and click it. Wait some hours, then save it."
+# A seed under which the choice between the sentences 2 (`2.`) and 3 (`Wait 72 hours.`), if both
+# were eligible, would fall on 2, so that the test tells the two rules apart.
+SENTENCE_SEED = 4
+
+
+def grounded_bad_with_seed(tmp_path, run_command, seed: int, sentences: list[str]) -> tuple:
+    """As `grounded_bad_of`, with this seed and `MENU_CONTEXT` as the subject's context."""
+    articles = dict(ARTICLES, **{"kb-001": MENU_CONTEXT})
+    subject = Row("Open the editor. Select Publish.", ["kb-001"])
+    others = [Row(text, [f"kb-00{n}"]) for n, text in enumerate(sentences, 2)]
+    world = RuleWorld(tmp_path, seed, articles, {"pa": [subject, *others], "pb": pb_rows()})
+    build(run_command, world)
+    first = world.first("pa")
+    unrelated = [world.first("pa", n) for n in range(1, len(sentences) + 1)]
+    return world.item(f"{first}/grounded/known-bad"), first, unrelated, world
+
+
+def test_a_marker_inside_a_line_is_no_missing_number_of_a_sentence(run_command, tmp_path):
+    """data-model.md, *Numbers of a sentence*: "the numbers of the whole gold answer (by
+    *Number*, found in the whole answer ...) that begin within the sentence"; "a number whose
+    meaning depends on the text around the sentence (a marker inside a line ...) is treated as
+    in the whole answer". `Open the menu. 2. Click it.` is cut into `Open the menu.`, `2.` and
+    `Click it.`; against a context that holds none of their digits and all of their words, none
+    is eligible (*Eligible sentence*): `2.` has no number, and its neighbours have no number and
+    no name. So `statement_added` does not apply to a question whose unrelated questions have
+    only such answers ("Which kinds apply"), and the turns rule gives `other_context`, the
+    question chosen with the seed. (In `48f17ee`'s code the `2` of `2.` is a missing number and
+    the sentence `2.` is added.)"""
+    item, first, unrelated, world = grounded_bad_with_seed(
+        tmp_path,
+        run_command,
+        SENTENCE_SEED,
+        ["Open the menu. 2. Click it.", "Open the menu. 2. Click it."],
+    )
+    assert item["kind"] == "other_context", (
+        f"data-model.md, *Numbers of a sentence*: the marker `2.` is no number; got {item}"
+    )
+    other = chosen(SENTENCE_SEED, first, "other-context", sorted(unrelated))
+    assert item["change"] == {
+        "question_id": other,
+        "article_ids": world.rows[other].article_ids,
+    }
+
+
+def test_beside_a_marker_inside_a_line_the_sentence_with_a_missing_number_is_eligible(
+    run_command, tmp_path
+):
+    """data-model.md, *Numbers of a sentence* and *Eligible sentence*: `Open the menu. 2. Wait
+    72 hours.` has one eligible sentence against the same context, the sentence `Wait 72 hours.`
+    (position 3 among the sentences of its answer), whose `72` the context lacks; `2.` is not
+    eligible, as its `2` is a marker inside a line. With one candidate it is the one added, at
+    the subject's one place. Under the seed 4 a choice between the sentences 2 and 3 would fall
+    on 2. (In `48f17ee`'s code both are eligible and the sentence `2.` is added.)"""
+    item, _, unrelated, world = grounded_bad_with_seed(
+        tmp_path, run_command, SENTENCE_SEED, ["Open the menu. 2. Wait 72 hours."]
+    )
+    assert chosen(SENTENCE_SEED, world.first("pa"), "added-sentence", [2, 3]) == 2
+    assert item["kind"] == "statement_added", item
+    assert item["change"] == {
+        "question_id": unrelated[0],
+        "sentence": 3,
+        "text": "Wait 72 hours.",
+        "place": 1,
+    }, "data-model.md, *Numbers of a sentence*: the marker `2.` is no missing number"
+    assert item["answer_sha256"] == sha256("Open the editor. Wait 72 hours. Select Publish.")
+    assert item["context_sha256"] == sha256(world.context(["kb-001"]))
+
+
+@pytest.mark.parametrize(
+    "answer",
+    [
+        "1. Open the menu. 2. Click it. 3. Save it.",
+        "1. Open the menu.\n2. Click it. 3. Save it.",
+        "1. Open it. 2) Click it.\n2. Save it.\n3. Done.",
+    ],
+    ids=["one-line", "list-1-2-with-a-3-inside", "list-1-2-3-with-a-2-inside"],
+)
+def test_an_answer_with_a_marker_inside_a_line_has_no_removable_step(run_command, tmp_path, answer):
+    """data-model.md, *Removable step*: "a step that is not optional, whose list has at least
+    two steps, in a gold answer ... that has no *marker inside a line* (*Number*), anywhere in
+    the answer"; *Step line*: "a gold answer that has one has no removable step". So
+    `step_removed` does not apply: to `1. Open the menu. 2. Click it. 3. Save it.` on one line;
+    to `1. Open the menu.` LF `2. Click it. 3. Save it.`, a line-start list `1.`, `2.` in order,
+    whose removal of step 1 would leave `1. Click it. 3. Save it.` ("Marker inside a line": "a
+    removal could leave a mark in its numbering"); and to `1. Open it. 2) Click it.` LF `2. Save
+    it.` LF `3. Done.`. The markers inside a line are no numbers (*Number*), so `fact_changed`
+    does not apply, and `other_answer` is left. (In `48f17ee`'s code the first answer has the
+    numbers `2` and `3` and takes `fact_changed`; the second and third lose a step.)"""
+    world = world_with(tmp_path, Row(answer, ["kb-001"]))
+    build(run_command, world)
+    item = world.item(f"{world.first('pa')}/correct/known-bad")
+    assert item["kind"] == "other_answer", (
+        f"data-model.md, *Removable step*: none with a marker inside a line; got {item}"
+    )
+
+
+@pytest.mark.parametrize(
+    ("answer", "expected"),
+    [
+        (
+            "1. Open the menu.\n2. Click it, then save it.",
+            {1: "1. Click it, then save it.", 2: "1. Open the menu."},
+        ),
+        (
+            "1. Open it, then click it.\n2. Save it.\n3. Done.",
+            {
+                1: "1. Save it.\n2. Done.",
+                2: "1. Open it, then click it.\n2. Done.",
+                3: "1. Open it, then click it.\n2. Save it.",
+            },
+        ),
+    ],
+    ids=["line-start-list-1-2", "line-start-list-1-2-3"],
+)
+def test_the_same_answers_without_a_marker_inside_a_line_have_removable_steps(
+    run_command, tmp_path, answer, expected
+):
+    """data-model.md, *Removable step* and *Numbering of a list*, as T077: the two answers of
+    the test above that have more than one step line, written without their markers inside a
+    line (`… Click it, then save it.`), are lists numbered in order, and each of their steps is
+    removable; the step is chosen with the seed and the later steps are numbered again. (The
+    one-line answer has a single step line, so without its markers it has a list of one step,
+    which has no removable step as before; it has no counterpart here.)"""
+    world = world_with(tmp_path, Row(answer, ["kb-001"]))
+    build(run_command, world)
+    subject = world.first("pa")
+    position = chosen(SEED, subject, "step", sorted(expected))
+    item = world.item(f"{subject}/correct/known-bad")
+    assert item["kind"] == "step_removed", item
+    removed = answer.split("\n")[position - 1]
+    assert item["change"] == {"step": position, "number": str(position), "removed": removed}
+    assert item["answer_sha256"] == sha256(expected[position])

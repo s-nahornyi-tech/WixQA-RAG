@@ -48,6 +48,17 @@ reach"; contracts/records.md, "The stand-in judge"; contracts/cli.md, "`judge ma
   *N* the items plus the questions of the set (24), *n* from 1 over both, every unit with its
   line, after a stop at the budget too.
 
+Added on 2026-12-01 (task T089; second code review of `48f17ee`): the revision at
+steps 8 and 9 of data-model.md, "Steps 8 to 10: the revision", and contracts/cli.md, each before
+any call and with nothing written: a dataset copy at another revision than the run ends as
+`not carried out` with the reason of step 8 in the words of `calibration build` and `calibration
+check`; a calibration set made at another revision than the copy ends as `refused` with the
+reason of step 9, not one of step 10; `judge check` and `judge report` on a copy at another
+revision than the run end as `not carried out` with the reason of step 8. What fails before
+T092: the reason of step 8 has other words in `48f17ee`'s code (`the dataset copy has the
+revision <a>, and the run <run id> records <b>`). The case of step 9 passes already: it checks
+what `48f17ee` does.
+
 Not tested, because no input of `judge make` brings it about: a record that fails its own check
 and is kept in `data/rejected-judgings/` (research.md, section 13: the code review covers it).
 
@@ -80,6 +91,8 @@ from _judge_helpers import (
     request_bound,
     run_entries,
     sha256,
+    sound_judging,
+    write_judging,
 )
 
 KNOWN_KEY = "sk-known-text-that-must-never-be-printed-or-written-77aa"
@@ -248,6 +261,107 @@ def test_step_8_a_dataset_copy_that_cannot_be_read_is_not_carried_out(run_comman
 def test_step_9_a_calibration_set_that_does_not_exist_is_refused(run_command, world):
     command = world.judge_make().replace("--calibration-set example", "--calibration-set absent")
     refused_or_not_carried_out(run_command, world, command, "refused", "absent")
+
+
+# --- Steps 8 and 9: the revision (task T089) -----------------------------------------------------
+
+# Two revisions that are full commit hashes, as a manifest and a record hold them
+# (specs/001, data-model.md, "Pinned revision"); the example data has the revision `null`.
+REVISION_A = "a1" * 20
+REVISION_B = "b2" * 20
+JUDGING = "20261201T093000Z-harness"
+
+
+def at_revision(world: JudgeWorld, revision: str) -> None:
+    """The copy `data/harness` of the temporary root with its manifest naming this revision;
+    its parts, and so the dataset check, are unchanged."""
+    manifest = world.root / world.DATA_DIR / "manifest.json"
+    text = manifest.read_text(encoding="utf-8")
+    assert text.count('"revision": null') == 1
+    manifest.write_text(text.replace('"revision": null', f'"revision": "{revision}"'), "utf-8")
+
+
+def step_8_reason(world: JudgeWorld) -> str:
+    """contracts/cli.md, "`judge make`", the table of steps 8 and 9: `the dataset copy <DIR> is
+    at the revision <a>, and the run <run id> was made at the revision <b>`, `<DIR>` the copy's
+    directory as read and `none` for the revision `null` of the run."""
+    return (
+        f"the dataset copy {world.DATA_DIR} is at the revision {REVISION_A}, and the run {RUN}"
+        " was made at the revision none"
+    )
+
+
+def ended_at_step_8_or_9(run_command, world: JudgeWorld, command: str, verdict: str) -> str:
+    """A command that ends at step 8 or 9: exit code 2, the verdict, one reason just before
+    it; nothing written below the temporary root (no judging, no `judgings.writing`, nothing in
+    `data/rejected-judgings/`), and no line in `data/stand-in-requests/`."""
+    before = paths(world.root)
+    result = run_command(command, cwd=world.root)
+    assert result.exit_code == 2, output(result)
+    assert result.last_line == f"judge make: {verdict}", output(result)
+    assert len(result.reasons) == 1, output(result)
+    assert result.lines[-2] == f"reason: {result.reasons[0]}", output(result)
+    assert paths(world.root) == before, "nothing is written before all 15 steps hold"
+    assert not (world.run_dir / "judgings").exists()
+    assert not (world.run_dir / "judgings.writing").exists()
+    assert not (world.root / "data" / "rejected-judgings").exists()
+    assert not (world.root / "data" / "stand-in-requests").exists(), "no request was sent"
+    return result.reasons[0]
+
+
+def test_step_8_a_dataset_copy_at_another_revision_than_the_run_is_not_carried_out(
+    run_command, world
+):
+    """data-model.md, "The steps of `judge make`", step 8: "The dataset copy can be read, and
+    its revision is the run's"; otherwise `not carried out` with `the dataset copy <DIR> is at
+    the revision <a>, and the run <run id> was made at the revision <b>` ("in the words of
+    `calibration build` and `calibration check`"); contracts/cli.md, the table of steps 8 and
+    9: `judge make: not carried out`, exit code 2, before any call and with nothing written.
+    The copy names the revision `a1a1…`; the run was made at `null`."""
+    at_revision(world, REVISION_A)
+    reason = ended_at_step_8_or_9(run_command, world, world.judge_make(), "not carried out")
+    assert reason == step_8_reason(world)
+
+
+def test_step_9_a_calibration_set_made_at_another_revision_than_the_copy_is_refused(
+    run_command, world
+):
+    """data-model.md, step 9: "a calibration set made at another revision than the dataset
+    copy's is refused with the reason of "The check of a calibration set", `the dataset copy
+    <DIR> is at the revision <a>, and the calibration set <NAME> was made at the revision
+    <b>`"; "Steps 8 to 10: the revision": "Step 10 compares no revision". The record's
+    `dataset.revision` is `b2b2…`, every other field as built; the copy and the run are at
+    `null`. So the reason is that of step 9 and not one of step 10, and the verdict `refused`,
+    exit code 2 (contracts/cli.md, the table of steps 8 and 9). This case passes on `48f17ee`'s
+    code: its step 9 already refuses with these words."""
+    record = world.root / world.CALIBRATION_DIR / "example.json"
+    text = record.read_text(encoding="utf-8")
+    assert text.count('"revision": null') == 1
+    record.write_text(text.replace('"revision": null', f'"revision": "{REVISION_B}"'), "utf-8")
+    reason = ended_at_step_8_or_9(run_command, world, world.judge_make(), "refused")
+    assert reason == (
+        f"the dataset copy {world.DATA_DIR} is at the revision none, and the calibration set"
+        f" example was made at the revision {REVISION_B}"
+    )
+
+
+@pytest.mark.parametrize("command", ["check", "report"])
+def test_judge_check_and_report_on_a_copy_at_another_revision_are_not_carried_out(
+    run_command, world, command
+):
+    """contracts/cli.md, "`judge make`": "`judge check` and `judge report` read the dataset
+    copy as step 8 does and end as `not carried out` with the same reason as step 8 when it is
+    at another revision than the run". The run holds the sound example judging, so that the
+    revision is the only thing that stops the command; nothing is written."""
+    write_judging(world.run_dir, JUDGING, sound_judging(JUDGING))
+    at_revision(world, REVISION_A)
+    typed = world.judge_check() if command == "check" else world.judge_report(JUDGING)
+    before = paths(world.root)
+    result = run_command(typed, cwd=world.root)
+    assert result.exit_code == 2, output(result)
+    assert result.last_line == f"judge {command}: not carried out", output(result)
+    assert result.reasons == [step_8_reason(world)], output(result)
+    assert paths(world.root) == before, "nothing is written"
 
 
 def registry_world(world: JudgeWorld, project: str | None) -> str:
