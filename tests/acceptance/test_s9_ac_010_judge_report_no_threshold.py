@@ -98,10 +98,16 @@ def test_ac_010_the_report_gives_the_rates_and_withholds_every_figure(
 
 
 def test_ac_010_the_report_is_that_of_the_contract(run_command, judge_check_data):
-    """contracts/cli.md, "`judge report`", output of AC-010, line by line."""
+    """contracts/cli.md, "`judge report`", output of AC-010, line by line.
+
+    Changed after the code (2026-12-01): AC-010 is the command of AC-004 followed by the
+    report, and AC-004 ends with `sha256sum -c`, whose `<path>: OK` lines stand in the same
+    block of the output as the report. They are left out here, as the test of AC-006 does; the
+    lines of the report are compared as before."""
     result = run_command(AC_010)
     assert result.exit_code == 0, failure_text(result)
     report = block_ending_with(result, "judge report:")
+    report = [line for line in report if not line.endswith(": OK")]  # `sha256sum -c` before it
     assert report[0] == "run: 20261101T100000Z-example-a"
     assert report[1].startswith("judging: ") and report[1].endswith("Z-harness"), report[1]
     assert [report[0], *report[2:]] == OUTPUT_OF_THE_CONTRACT

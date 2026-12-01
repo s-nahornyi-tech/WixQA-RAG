@@ -308,7 +308,13 @@ def test_tpr_is_named_before_tnr_when_both_are_below(run_command, world):
 
 def test_one_criterion_is_printed_while_the_other_is_withheld(run_command, world):
     """FR-022 and FR-024: a threshold of 0.5 for TPR and 0.8 for TNR: *correct* (TNR 0.75) is
-    withheld, *grounded* (TPR 0.75, TNR 1.0) is printed."""
+    withheld, *grounded* (TPR 0.75, TNR 1.0) is printed.
+
+    Changed after the code (2026-12-01): the test did not write the judging before asking for
+    its report, so the command rightly said that the judging does not exist. `judging(world)`
+    now writes the unchanged example judging first, as every other test through the command
+    does; the expected lines are unchanged."""
+    judging(world)
     lines = report(run_command, world, f"--threshold {threshold(world, 0.5, 0.8)}")
     assert "calibration threshold: TPR 0.5000, TNR 0.8000" in lines
     assert "correct: withheld: TNR 0.7500 is below 0.8000" in lines
@@ -319,7 +325,13 @@ def test_one_criterion_is_printed_while_the_other_is_withheld(run_command, world
 
 def test_a_rate_exactly_at_the_threshold_reaches_it(run_command, world):
     """FR-021: "both at or above the threshold"; data-model.md: the threshold is "compared
-    exactly as decimals of their shortest text", so 0.75 = 3 of 4."""
+    exactly as decimals of their shortest text", so 0.75 = 3 of 4.
+
+    Changed after the code (2026-12-01): the test did not write the judging before asking for
+    its report, so the command rightly said that the judging does not exist. `judging(world)`
+    now writes the unchanged example judging first, as every other test through the command
+    does; the expected lines are unchanged."""
+    judging(world)
     lines = report(run_command, world, f"--threshold {threshold(world, 0.75, 0.75)}")
     assert "correct, all questions: 3 of 8 (0.3750)" in lines
     assert "grounded, all questions: 3 of 4 (0.7500)" in lines
