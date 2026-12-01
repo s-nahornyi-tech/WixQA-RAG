@@ -196,6 +196,15 @@ Steps 14 and 15 (data-model.md, "The steps of `judge make`"), before any call an
 | The runs directory is the registry and the working tree differs from its commit | `the code differs from its commit <hash>` | `judge make: refused`, exit code 2 |
 | A judging of the same identifier exists, or is left in `judgings.writing/` or in `data/rejected-judgings/` | `the judging <judging id> exists in <directory>`, for example `the judging 20261201T093000Z-harness exists in data/runs-judge/20261101T100000Z-example-a/judgings` | `judge make: refused`, exit code 2 |
 
+The revision of the dataset copy, at steps 8 and 9 (data-model.md, "Steps 8 to 10: the revision"), before any call and with nothing written; `<DIR>` is the copy's directory as read, a revision `null` is written `none`:
+
+| Case | `reason:` | Verdict |
+|---|---|---|
+| The dataset copy is at another revision than the run (step 8) | `the dataset copy <DIR> is at the revision <a>, and the run <run id> was made at the revision <b>` | `judge make: not carried out`, exit code 2 |
+| The calibration set was made at another revision than the dataset copy (step 9) | `the dataset copy <DIR> is at the revision <a>, and the calibration set <NAME> was made at the revision <b>` | `judge make: refused`, exit code 2 |
+
+`judge check` and `judge report` read the dataset copy as step 8 does and end as `not carried out` with the same reason as step 8 when it is at another revision than the run.
+
 **What exit code 0 says.** `judge make: done`, exit code 0, says that the judging was made and its record passed its check and entered the run's directory; it does not say that the judging is complete. A judging in which an item or an answered question ended as `error`, `timeout` or `call_limit`, without a stop at the budget, also ends with `done` and exit code 0, and its line `judging complete: no` says that it is incomplete (FR-015, FR-027: the verdicts and exit codes are those of specs 1 to 3, and `stopped`, exit code 3, is kept for the stop at the budget). Whoever reads the outcome, a person or the workflow, reads `judging complete:` as well as the exit code (contracts/workflow.md, "What the workflow reads").
 
 A failure about the whole judging (rejected key, unknown model, exhausted quota): the output ends with the three lines `spent_usd:`, `reason:` with the `reason` of the failure as it stands (`the provider …`; with the stand-in's `fails: "for the whole judging"`, `the stand-in prescribes a failure of the whole judging`), and `judge make: not carried out`, exit code 2, no record; `judgings.writing` is removed; the requests the stand-in received stay in `data/stand-in-requests/`. A record that fails its check: `record check: failed`, its `difference:` lines, `reason: the record did not pass the judging check; it is kept in data/rejected-judgings/<run id>/<judging id>`, `judge make: not carried out`.
