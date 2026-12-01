@@ -137,9 +137,6 @@ CONFIG_NAMES_OF_SPEC_6 = (
     "harness-hybrid",
     "harness-method-dense",
     "harness-method-unknown",
-    # A method with a reranking recipe, refused at step 4 until a spec defines the two
-    # together; tests/unit/test_pipelineconfig_method_with_reranking.py tests its content.
-    "harness-hybrid-rerank",
 )
 # The stand-in file and the configs that spec 7 adds (specs/007-exp-reranker/spec.md,
 # "Acceptance Checks", "The example data"); tests/unit/test_rerank_example_data.py tests
@@ -155,6 +152,15 @@ CONFIG_NAMES_OF_SPEC_7 = (
     "harness-rerank-unknown",
     "harness-rerank-n2",
 )
+# The configs that spec 8 adds to the same directory (specs/008-exp-combination/spec.md,
+# "Acceptance Checks", "The example data"); tests/unit/test_combination_example_data.py tests
+# their content.
+CONFIG_NAMES_OF_SPEC_8 = (
+    "harness-titled",
+    "harness-combination",
+    "harness-combination-unmeasured",
+    "harness-hybrid-rerank-n2",
+)
 EXPECTED_FILES = sorted(
     [
         "stand-in/embedding.json",
@@ -169,6 +175,7 @@ EXPECTED_FILES = sorted(
                 *CONFIG_NAMES_OF_SPEC_5,
                 *CONFIG_NAMES_OF_SPEC_6,
                 *CONFIG_NAMES_OF_SPEC_7,
+                *CONFIG_NAMES_OF_SPEC_8,
             )
         ),
         *(
@@ -194,9 +201,9 @@ def test_the_example_data_of_spec_3_is_these_files_and_no_other():
         if file.is_file()
     )
     assert found == EXPECTED_FILES
-    # Spec 006's four configs: its three and `harness-hybrid-rerank.json`; spec 009's stand-in
-    # judge, the last 1.
-    assert len(found) == 2 + 5 + 3 + 2 + 4 + 5 + 3 * 7 + 1 + 4 + 1
+    # Spec 006's three configs (spec 8 removed the config of the guard of spec 006, FR-008);
+    # spec 8's four; spec 009's stand-in judge, the last 1.
+    assert len(found) == 2 + 5 + 3 + 2 + 3 + 5 + 3 * 7 + 1 + 4 + 4 + 1
 
 
 @pytest.mark.parametrize("name", EXPECTED_FILES)
@@ -651,6 +658,7 @@ def test_the_configs_directory_holds_the_five_configs():
             *CONFIG_NAMES_OF_SPEC_5,
             *CONFIG_NAMES_OF_SPEC_6,
             *CONFIG_NAMES_OF_SPEC_7,
+            *CONFIG_NAMES_OF_SPEC_8,
         )
     )
 

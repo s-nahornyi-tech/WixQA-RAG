@@ -15,7 +15,7 @@ A fourth, optional key of `retrieval` in a pipeline config (spec, FR-001). It ch
 | `"dense"` | No | | Refused: `retrieval.method: dense is the method of a config without this setting; write no setting for it` |
 | Any other value, `null` included | No | | Refused: `retrieval.method: <value as JSON> is not a method; the one method that is written is hybrid-rrf-v1` |
 | `"hybrid-rrf-v1"` while *N* is not set | No | | Refused: `retrieval.method: the recipe hybrid-rrf-v1 has no number of candidates per list yet (spec 006, FR-027)` |
-| `"hybrid-rrf-v1"` (or any other method) with `reranking.enabled` other than `false` | No | | Refused: `retrieval.method and reranking.enabled together are not defined by any spec yet` (added when spec 007 was merged in, 2026-11-30; the combination of the two is left to a later spec) |
+| `"hybrid-rrf-v1"` (or any other method) with `reranking.enabled` other than `false` | No | | Refused: `retrieval.method and reranking.enabled together are not defined by any spec yet` (added when spec 007 was merged in, 2026-11-30; the combination of the two is left to a later spec) *(Changed on 2026-11-30 by spec 008, `specs/008-exp-combination`, FR-008: the refusal of this row no longer applies; a config with the method `hybrid-rrf-v1` and a reranking recipe is sound, and the two work together as spec 008, FR-009 and FR-010, says.)* |
 
 A refusal is a config that is not sound (spec 3, step 4): `run make: refused`, exit code 2, nothing retrieved, nothing written.
 

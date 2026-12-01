@@ -1018,6 +1018,71 @@ def titled_indexes_absent():
     _remove_titled_indexes()
 
 
+# --- The example of spec 8 (specs/008-exp-combination, "Acceptance Checks") ---------------------
+
+# The indexes that the shorthand `BUILD` of spec 8 builds from `tests/data/harness`: `harness`,
+# and `harness-titled` with the splitting rule `title-line-pack-v1`.
+COMBINATION_INDEXES = ("harness", "harness-titled")
+
+# The two copies of `data/runs/` that AC-006 of spec 8 makes and edits by hand.
+EDITED_RUNS = (
+    REPOSITORY_ROOT / "data" / "runs-edited-a",
+    REPOSITORY_ROOT / "data" / "runs-edited-b",
+)
+
+
+def _remove_combination_indexes(indexes: tuple[str, ...] = COMBINATION_INDEXES) -> None:
+    import psycopg
+
+    address = os.environ.get("DATABASE_URL", "")
+    if not address:
+        pytest.fail("a test marked `store` needs the environment variable DATABASE_URL")
+    try:
+        connection = psycopg.connect(address, autocommit=True, connect_timeout=15)
+    except psycopg.Error as error:
+        pytest.fail(
+            f"the store cannot be reached through DATABASE_URL ({type(error).__name__})",
+            pytrace=False,
+        )
+    with connection:
+        for index in indexes:
+            schema = "idx_" + index.replace("-", "_")
+            connection.execute(f"DROP SCHEMA IF EXISTS {schema} CASCADE")
+    for index in indexes:
+        shutil.rmtree(REPOSITORY_ROOT / "data" / "indexes" / index, ignore_errors=True)
+
+
+@pytest.fixture
+def combination_indexes_absent():
+    """The indexes `harness` and `harness-titled` are absent before the test, and
+    `harness-titled` is removed after it: neither their schemas in the store that
+    `DATABASE_URL` names nor their build records `data/indexes/<index>/` exist.
+
+    The spec of spec 8 says of its checks: "Every check starts with the directories under
+    `data/` that it names absent or empty, and with a store that holds no index of the names
+    it builds." `harness` is the index of the example data of specs 3 to 007 and
+    `harness-titled` that of spec 8; no index of the study has either name, and no other
+    schema is touched. `harness` is left in place after the test, as the tests of specs 3 to
+    007 leave it, since they build it again themselves. `data/` is ignored by Git. The value
+    of `DATABASE_URL` and the text of a connection error are never shown.
+    """
+    _remove_combination_indexes()
+    yield
+    _remove_combination_indexes(("harness-titled",))
+
+
+@pytest.fixture
+def edited_runs() -> tuple[Path, Path]:
+    """`data/runs-edited-a` and `data/runs-edited-b` of the checkout, absent before the test
+    and removed after it: the two copies of `data/runs/` that AC-006 of spec 8 makes and
+    edits by hand. Both are under `data/`, which Git ignores, and never under `evals/`."""
+    for directory in EDITED_RUNS:
+        _remove_runs_directory(directory)
+    yield EDITED_RUNS
+    for directory in EDITED_RUNS:
+        _remove_runs_directory(directory)
+
+
 # --- The example of spec 009 (specs/009-judge-and-calibration, "Acceptance Checks") -------------
 
 # What the acceptance checks of spec 009 write under `data/` of the checkout, typed at the
