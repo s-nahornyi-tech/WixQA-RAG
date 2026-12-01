@@ -520,23 +520,36 @@ def command(
             "experiment": None,
         }
 
-        # Step 10a: the baseline of an experiment run, only when one is named
-        # (specs/004-exp-more-passages, data-model.md, "Step 10a").
+        # Step 10a: the baseline of an experiment run or of a combination run, only when one
+        # is named (specs/004-exp-more-passages, data-model.md, "Step 10a";
+        # specs/008-exp-combination, data-model.md, "Step 10a, row g").
         if baseline is not None:
-            experiment, refusals = runs.experiment_against(
+            experiment, combination, refusals = runs.against_baseline(
                 recorded_config, baseline, registry, sets
             )
-            if experiment is None:
+            if refusals:
                 for text in refusals:
                     cli.reason(text)
                 return cli.verdict(NAME, "refused")
-            cli.result("baseline", experiment["baseline"])
-            cli.result(
-                "changed parameter",
-                f"{experiment['parameter']}, {json.dumps(experiment['baseline_value'])} -> "
-                f"{json.dumps(experiment['value'])}",
-            )
-            recorded_config["experiment"] = experiment
+            if experiment is not None:
+                cli.result("baseline", experiment["baseline"])
+                cli.result(
+                    "changed parameter",
+                    f"{experiment['parameter']}, {json.dumps(experiment['baseline_value'])} -> "
+                    f"{json.dumps(experiment['value'])}",
+                )
+                recorded_config["experiment"] = experiment
+            else:
+                cli.result("baseline", combination["baseline"])
+                cli.result("combination", f"{len(combination['changes'])} parameters")
+                for change in combination["changes"]:
+                    cli.result(
+                        "changed parameter",
+                        f"{change['parameter']}, {json.dumps(change['baseline_value'])} -> "
+                        f"{json.dumps(change['value'])}, measured by {change['experiment_run']}",
+                    )
+                # The last key of `config`, after `experiment`, which stays null.
+                recorded_config["combination"] = combination
 
         # Step 10b: the reranker of the recipe is ready (specs/007-exp-reranker).
         reranker, runtime = None, None
@@ -704,7 +717,8 @@ def command(
         encoding="utf-8",
     )
     _write_json(written / runs.SUMMARY_FILE, summary)
-    # The baseline of an experiment run stands in the registry, not next to it.
+    # The baseline of an experiment run, and the baseline and the measuring runs of a
+    # combination run, stand in the registry, not next to it.
     if baseline is None:
         of_the_record = runs.examine(run_id, writing, sets)
     else:

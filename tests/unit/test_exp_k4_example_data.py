@@ -120,9 +120,6 @@ CONFIGS_OF_SPEC_6 = (
     "harness-hybrid",
     "harness-method-dense",
     "harness-method-unknown",
-    # A method with a reranking recipe, refused at step 4 until a spec defines the two
-    # together; tests/unit/test_pipelineconfig_method_with_reranking.py tests its content.
-    "harness-hybrid-rerank",
 )
 
 
@@ -135,11 +132,20 @@ CONFIGS_OF_SPEC_7 = (
     "harness-rerank-unknown",
     "harness-rerank-n2",
 )
+# The configs that spec 8 adds to the same directory (specs/008-exp-combination/spec.md,
+# "Acceptance Checks", "The example data"); tests/unit/test_combination_example_data.py tests
+# their content.
+CONFIGS_OF_SPEC_8 = (
+    "harness-titled",
+    "harness-combination",
+    "harness-combination-unmeasured",
+    "harness-hybrid-rerank-n2",
+)
 
 
 def test_the_configs_directory_holds_the_configs_of_spec_3_and_the_three_of_spec_4():
     """tasks.md, T005: three files more in `tests/data/configs/`, and nothing else changes
-    there but the configs of specs 5, 6 and 7."""
+    there but the configs of specs 5, 6, 7 and 8."""
     names = sorted(entry.name for entry in CONFIGS.iterdir())
     assert names == sorted(
         f"{name}.json"
@@ -149,6 +155,7 @@ def test_the_configs_directory_holds_the_configs_of_spec_3_and_the_three_of_spec
             *CONFIGS_OF_SPEC_5,
             *CONFIGS_OF_SPEC_6,
             *CONFIGS_OF_SPEC_7,
+            *CONFIGS_OF_SPEC_8,
         )
     )
 

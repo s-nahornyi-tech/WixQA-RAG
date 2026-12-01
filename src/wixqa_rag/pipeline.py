@@ -14,7 +14,9 @@ does" and "Additions to the run record"; research.md, section 5). The reranker i
 call.
 
 With `retrieve` in `Settings`, a run of the method `hybrid-rrf-v1` retrieves the passages
-through it in place of the search (specs/006-exp-hybrid-search, FR-002 and FR-009).
+through it in place of the search (specs/006-exp-hybrid-search, FR-002 and FR-009). With
+both, `retrieve` is asked for the candidates of the recipe, the first N of the fused list,
+which the reranker then scores (specs/008-exp-combination, FR-009 and FR-010).
 
 The module reads no file and prints nothing. The search, the retrieval, the wait, the clock
 and the reranker come in through `Settings`.
@@ -453,7 +455,7 @@ def _answer(question, settings, partial, attempts, ended, timed_out, left) -> Ou
         if settings.retrieve is None:
             passages = list(settings.search(embedded.vector, wanted, time_left))
         else:
-            retrieval = settings.retrieve(question, embedded.vector, config.top_k, time_left)
+            retrieval = settings.retrieve(question, embedded.vector, wanted, time_left)
             passages, candidates = list(retrieval.passages), retrieval.candidates
     except providers.RunFailure:
         raise

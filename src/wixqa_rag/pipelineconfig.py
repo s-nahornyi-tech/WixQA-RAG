@@ -232,12 +232,6 @@ def read(file: Path) -> PipelineConfig:
     method = DENSE
     if "method" in document["retrieval"]:
         method = _method(document["retrieval"]["method"])
-    # A method of spec 006 with a reranking recipe of spec 007: no spec defines the two
-    # together, so such a config is not sound until one does.
-    if method != DENSE and values["reranking.enabled"] is not False:
-        raise NotSound(
-            "retrieval.method and reranking.enabled together are not defined by any spec yet"
-        )
 
     # The prices: one for each of the two models, none twice.
     if "prices" not in document:

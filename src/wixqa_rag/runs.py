@@ -75,6 +75,12 @@ _SUMMARY_FIELDS = (
     "questions_without_gold_articles",
 )
 _EXPERIMENT_FIELDS = ("baseline", "parameter", "baseline_value", "value")
+# The combination entry of a combination run (specs/008-exp-combination, data-model.md, "The
+# combination entry").
+_COMBINATION_FIELDS = ("baseline", "changes")
+_CHANGE_FIELDS = ("parameter", "baseline_value", "value", "experiment_run")
+# The keys of `config` that are not parameters.
+_NOT_PARAMETERS = ("experiment", "combination")
 _AUDIT_FIELDS = (
     "index",
     "dataset",
@@ -166,7 +172,9 @@ def summary_document(
 
 def _leaves(config: dict) -> dict[str, object]:
     """The parameters of a config: every leaf under its dotted path. Objects are descended
-    into; every other value, a list included, is a leaf. `experiment` is not a parameter."""
+    into; every other value, a list included, is a leaf. `experiment` and `combination` are
+    not parameters (specs/008-exp-combination, data-model.md, "The combination entry",
+    rule 3)."""
     found: dict[str, object] = {}
 
     def descend(value: object, path: str) -> None:
@@ -177,7 +185,7 @@ def _leaves(config: dict) -> dict[str, object]:
             found[path] = value
 
     for key, value in config.items():
-        if key != "experiment":
+        if key not in _NOT_PARAMETERS:
             descend(value, str(key))
     return found
 
@@ -190,7 +198,7 @@ def _same(first: object, second: object) -> bool:
 def config_differences(first_config: dict, second_config: dict) -> list[str]:
     """The parameters in which two configs differ, as a sorted list of dotted paths: a
     parameter differs when its value differs or when only one config has it. `experiment`
-    is not compared."""
+    and `combination` are not compared."""
     first, second = _leaves(first_config), _leaves(second_config)
     return sorted(
         path
@@ -954,6 +962,201 @@ def _differences_of_an_experiment(
     return found
 
 
+def _differences_of_the_combination_form(combination: object) -> tuple[list[str], list[dict]]:
+    """The lines of difference 22 about the form of `config.combination`, and the items of
+    `changes` that are objects with a `parameter` that is a text (specs/008-exp-combination,
+    contracts/cli.md, "The lines of difference 22")."""
+    if not isinstance(combination, dict):
+        return [f"{RUN_FILE}: config.combination is not an object with baseline and changes"], []
+    found = [
+        f"{RUN_FILE} lacks the field config.combination.{field}"
+        for field in _COMBINATION_FIELDS
+        if field not in combination
+    ]
+    found.extend(
+        f"{RUN_FILE}: config.combination has the field {field}, which is not a field of a "
+        "combination"
+        for field in combination
+        if field not in _COMBINATION_FIELDS
+    )
+    if "baseline" in combination and not isinstance(combination["baseline"], str):
+        found.append(f"{RUN_FILE}: config.combination.baseline is not a text")
+    changes = combination.get("changes")
+    if "changes" not in combination:
+        return found, []
+    if not isinstance(changes, list):
+        found.append(f"{RUN_FILE}: config.combination.changes is not a list")
+        return found, []
+
+    named = []
+    for place, item in enumerate(changes):
+        at = f"config.combination.changes[{place}]"
+        if not isinstance(item, dict):
+            found.append(
+                f"{RUN_FILE}: {at} is not an object with parameter, baseline_value, value and "
+                "experiment_run"
+            )
+            continue
+        found.extend(
+            f"{RUN_FILE} lacks the field {at}.{field}"
+            for field in _CHANGE_FIELDS
+            if field not in item
+        )
+        found.extend(
+            f"{RUN_FILE}: {at} has the field {field}, which is not a field of a combination"
+            for field in item
+            if field not in _CHANGE_FIELDS
+        )
+        for field in ("parameter", "experiment_run"):
+            if field in item and not isinstance(item[field], str):
+                found.append(f"{RUN_FILE}: {at}.{field} is not a text")
+        if isinstance(item.get("parameter"), str):
+            named.append(item)
+
+    if len(changes) < 2:
+        noun = "parameter" if len(changes) == 1 else "parameters"
+        found.append(
+            f"the combination names {len(changes)} {noun}; a combination run changes at least two"
+        )
+    paths = [item["parameter"] for item in named]
+    if paths != sorted(paths):
+        found.append("the combination names its parameters out of the order of their dotted paths")
+    found.extend(
+        f"the combination names {path} more than once"
+        for path, times in Counter(paths).items()
+        if times > 1
+    )
+    return found, named
+
+
+def _differences_of_a_combination(
+    name: str,
+    config: dict,
+    question_set: questionsets.QuestionSet | None,
+    runs: Path,
+    sets: Path,
+    examining: frozenset[str],
+) -> list[str]:
+    """Difference 22 of a record whose `config` has the key `combination`
+    (specs/008-exp-combination, data-model.md, "The check of a run record: difference 22";
+    contracts/cli.md, "The lines of difference 22"). The baseline and the measuring runs are
+    looked for in `runs`. The check does not look for further measuring runs. `examining`
+    holds the runs whose check is under way, this one included: a measuring run among them
+    is not examined again inside its own check (data-model.md, "The measuring run", step
+    3), and only what its `run.json` records is compared."""
+    combination = config["combination"]
+    found, named = _differences_of_the_combination_form(combination)
+
+    if config.get("experiment") is not None:
+        found.append("a combination run has an experiment entry")
+    recorded = _question_set_of(config)
+    role = recorded.get("role") if question_set is None else question_set.role
+    if role is not None and role != "golden":
+        found.append(
+            f"the run is a combination run on the {role} set {recorded.get('version')}; "
+            "a combination run is made on a golden set"
+        )
+
+    # The baseline: the lines of differences 13, 14 and 20.
+    baseline = combination.get("baseline") if isinstance(combination, dict) else None
+    of_baseline, on_another_set = None, False
+    if isinstance(baseline, str):
+        if baseline == name:
+            found.append(f"the baseline {baseline} is the run itself")
+        elif not is_valid_run_id(baseline) or not (runs / baseline).is_dir():
+            found.append(f"the baseline {baseline} does not exist in {runs.as_posix()}")
+        else:
+            examination = _examine(baseline, runs, sets, with_experiment=False)
+            if examination.differences:
+                found.append(f"the baseline {baseline} does not pass its own check")
+            if examination.incomplete:
+                found.append(f"the baseline {baseline} is {_incomplete(examination)}")
+            of_baseline = _config_of(examination.run_document)
+            if of_baseline is not None:
+                of_the_set = _differences_of_the_baseline_set(baseline, of_baseline, config)
+                found.extend(of_the_set)
+                on_another_set = bool(of_the_set)
+
+    # The parameters: exactly those named differ, with the recorded values.
+    changes = combination.get("changes") if isinstance(combination, dict) else None
+    paths = [item["parameter"] for item in named]
+    if of_baseline is not None and isinstance(changes, list):
+        found.extend(
+            f"the config differs from the baseline {baseline} in {path}, a parameter that the "
+            "combination does not name"
+            for path in _parameters_that_differ(of_baseline, config, on_another_set)
+            if path not in paths
+        )
+        differing = config_differences(of_baseline, config)
+        found.extend(
+            f"the config does not differ from the baseline {baseline} in {path}"
+            for path in dict.fromkeys(paths)
+            if path not in differing
+        )
+    of_config = _leaves(config)
+    of_the_baseline = None if of_baseline is None else _leaves(of_baseline)
+    for item in named:
+        path = item["parameter"]
+        if "baseline_value" in item and of_the_baseline is not None:
+            in_baseline = of_the_baseline.get(path)
+            if not _same(item["baseline_value"], in_baseline):
+                found.append(
+                    f"the combination records the baseline_value {_show(item['baseline_value'])} "
+                    f"for {path}, the config of the baseline {baseline} has {_show(in_baseline)}"
+                )
+        if "value" in item and not _same(item["value"], of_config.get(path)):
+            found.append(
+                f"the combination records the value {_show(item['value'])} for {path}, "
+                f"the config has {_show(of_config.get(path))}"
+            )
+
+    # The measuring runs: each exists, passes its check, is complete, and measured its
+    # parameter with the two recorded values on the baseline.
+    examined: dict[str, RunExamination] = {}
+    for item in named:
+        path, run = item["parameter"], item.get("experiment_run")
+        if not isinstance(run, str):
+            continue
+        if not is_valid_run_id(run) or not (runs / run).is_dir():
+            found.append(f"the experiment run {run} of {path} does not exist in {runs.as_posix()}")
+            continue
+        if run in examining:
+            document = _read_object(runs / run / RUN_FILE, [])
+        else:
+            if run not in examined:
+                examined[run] = _examine(run, runs, sets, examining=examining)
+            examination = examined[run]
+            if examination.differences:
+                found.append(f"the experiment run {run} of {path} does not pass its check")
+            if examination.incomplete:
+                found.append(f"the experiment run {run} of {path} is {_incomplete(examination)}")
+            document = examination.run_document
+        if not (isinstance(baseline, str) and "baseline_value" in item and "value" in item):
+            continue
+        experiment = (_config_of(document) or {}).get("experiment")
+        if not _measures(experiment, baseline, path, item["baseline_value"], item["value"]):
+            found.append(
+                f"{run} is not an experiment run that measured {path} from "
+                f"{_show(item['baseline_value'])} to {_show(item['value'])} on the baseline "
+                f"{baseline}"
+            )
+    return found
+
+
+def _measures(experiment: object, baseline: str, path: str, first: object, second: object) -> bool:
+    """Whether an experiment entry names the baseline, the parameter and its two values, each
+    the same JSON value (data-model.md, "The measuring run of a changed parameter", step 2)."""
+    return (
+        isinstance(experiment, dict)
+        and experiment.get("baseline") == baseline
+        and experiment.get("parameter") == path
+        and "baseline_value" in experiment
+        and "value" in experiment
+        and _same(experiment["baseline_value"], first)
+        and _same(experiment["value"], second)
+    )
+
+
 def _differences_of_reranking(run_document: dict, config: dict, entries: list[dict]) -> list[str]:
     """Difference 21 of a run whose `config.reranking.enabled` is a text: the recipe is
     recorded under that name, no retrieved list holds more than its candidates, and the
@@ -1035,13 +1238,19 @@ def _examine(
     with_experiment: bool = True,
     any_name: bool = False,
     baselines: Path | None = None,
+    examining: frozenset[str] = frozenset(),
 ) -> RunExamination:
     """The check of the record in the directory `name` of the registry. A file that cannot
     be read stops the examination of what depends on it; every difference that can still be
     found is reported. `with_experiment` is False for the record of a baseline, which is
     checked by the differences 1 to 12 only. `any_name` lets the check of the registry
     examine a directory whose name is not a run identifier. `baselines` is the runs
-    directory in which the baseline of an experiment run is looked for; without it, `runs`."""
+    directory in which the baseline of an experiment run, and the baseline and the measuring
+    runs of a combination run, are looked for; without it, `runs`. `examining` holds the
+    runs whose check is under way around this one: a measuring run passes its whole check,
+    difference 22 included, but no run is examined again inside its own check, so records
+    that name each other cannot make the check loop (data-model.md, "The measuring run",
+    step 3)."""
     directory = runs / name
     differences: list[str] = []
 
@@ -1183,6 +1392,20 @@ def _examine(
             )
         )
 
+    # Difference 22: a combination run (specs/008-exp-combination), only for a record whose
+    # `config` has the key `combination`.
+    if with_experiment and config is not None and "combination" in config:
+        differences.extend(
+            _differences_of_a_combination(
+                name,
+                config,
+                question_set,
+                runs if baselines is None else baselines,
+                sets,
+                examining | {name},
+            )
+        )
+
     # The entries that were asked; counted when every line could be read.
     asked = sum(1 for entry in entries if entry.get("status") != metrics.NOT_ASKED)
     return RunExamination(
@@ -1225,7 +1448,143 @@ def experiment_against(
     `config` object that the run will record, `baseline` the identifier given with
     `--baseline`. Returns the experiment block and an empty list, or None and every reason
     line of the step that can be examined, in the order of its table. Reads files only."""
+    reasons, of_baseline, differing = _rows_a_to_f(
+        config, baseline, _runs_directory(runs_dir), _sets_directory(sets_dir)
+    )
+    if differing is not None and len(differing) > 1:
+        reasons.append(_row_g(baseline, differing))
+    if reasons:
+        return None, reasons
+    return _experiment_block(baseline, of_baseline, config, differing[0]), []
+
+
+def against_baseline(
+    config: dict, baseline: str, runs_dir: Path | None = None, sets_dir: Path | None = None
+) -> tuple[dict | None, dict | None, list[str]]:
+    """Step 10a of `run make` with row g of specs/008-exp-combination (data-model.md, "Step
+    10a, row g, for two or more parameters"). Returns `(experiment, combination, reasons)`,
+    exactly one of which is not None or not empty: spec 004's experiment block for one
+    changed parameter; the combination entry for two or more, each with exactly one
+    measuring run; or every reason line of the step that can be examined, in the order of
+    contracts/cli.md, "The refusals of AC-005". Reads files only."""
     runs, sets = _runs_directory(runs_dir), _sets_directory(sets_dir)
+    reasons, of_baseline, differing = _rows_a_to_f(config, baseline, runs, sets)
+    combination = None
+    if differing is not None and len(differing) > 1:
+        found = measuring_runs(baseline, of_baseline, config, differing, runs, sets)
+        if all(len(found[path]) == 1 for path in differing):
+            of_the_baseline, of_config = _leaves(of_baseline), _leaves(config)
+            combination = {
+                "baseline": baseline,
+                "changes": [
+                    {
+                        "parameter": path,
+                        "baseline_value": of_the_baseline.get(path),
+                        "value": of_config.get(path),
+                        "experiment_run": found[path][0],
+                    }
+                    for path in differing
+                ],
+            }
+        else:
+            reasons.append(_row_g(baseline, differing))
+            if any(found[path] for path in differing):
+                reasons.extend(
+                    _of_a_parameter(baseline, of_baseline, config, path, found[path])
+                    for path in differing
+                    if len(found[path]) != 1
+                )
+    if reasons:
+        return None, None, reasons
+    if combination is not None:
+        return None, combination, []
+    return _experiment_block(baseline, of_baseline, config, differing[0]), None, []
+
+
+def measuring_runs(
+    baseline: str,
+    of_baseline: dict,
+    config: dict,
+    parameters: Sequence[str],
+    runs_dir: Path | None = None,
+    sets_dir: Path | None = None,
+) -> dict[str, list[str]]:
+    """The measuring runs of each changed parameter (specs/008-exp-combination,
+    data-model.md, "The measuring run of a changed parameter"): for each dotted path of
+    `parameters`, in their order, the sorted identifiers of the runs of the runs directory
+    that are not the baseline, whose `run.json` names an experiment on the baseline of that
+    parameter from its value in `of_baseline` to its value in `config`, and whose record
+    passes its whole check and is complete. Reads files only."""
+    runs, sets = _runs_directory(runs_dir), _sets_directory(sets_dir)
+    found: dict[str, list[str]] = {path: [] for path in parameters}
+    if not runs.is_dir():
+        return found
+    of_the_baseline, of_config = _leaves(of_baseline), _leaves(config)
+    for run in run_ids(runs):
+        # Steps 1 and 2: `run.json` only.
+        if run == baseline or not is_valid_run_id(run):
+            continue
+        document = _read_object(runs / run / RUN_FILE, [])
+        experiment = (_config_of(document) or {}).get("experiment")
+        measured = [
+            path
+            for path in found
+            if _measures(experiment, baseline, path, of_the_baseline.get(path), of_config.get(path))
+        ]
+        if not measured:
+            continue
+        # Step 3: the whole check of an experiment run, and a complete record.
+        examination = _examine(run, runs, sets)
+        if examination.differences or examination.incomplete:
+            continue
+        for path in measured:
+            found[path].append(run)
+    return found
+
+
+def _row_g(baseline: str, differing: list[str]) -> str:
+    """Spec 004's line of row g, word for word."""
+    return (
+        f"the config differs from the baseline {baseline} in {len(differing)} "
+        f"parameters: {', '.join(differing)}; an experiment run differs in exactly one"
+    )
+
+
+def _of_a_parameter(
+    baseline: str, of_baseline: dict, config: dict, path: str, found: list[str]
+) -> str:
+    """The line of a changed parameter without exactly one measuring run
+    (specs/008-exp-combination, contracts/cli.md, "The refusals of AC-005")."""
+    values = (
+        f"{json.dumps(_leaves(of_baseline).get(path))} -> {json.dumps(_leaves(config).get(path))}"
+    )
+    if not found:
+        return (
+            f"no experiment run on the baseline {baseline} measured {path} with these values: "
+            f"{values}"
+        )
+    return (
+        f"more than one experiment run on the baseline {baseline} measured {path} with these "
+        f"values: {values}; the runs are {', '.join(sorted(found))}"
+    )
+
+
+def _experiment_block(baseline: str, of_baseline: dict, config: dict, parameter: str) -> dict:
+    """Spec 004's experiment block of a run that differs from its baseline in one parameter."""
+    return {
+        "baseline": baseline,
+        "parameter": parameter,
+        "baseline_value": _leaves(of_baseline).get(parameter),
+        "value": _leaves(config).get(parameter),
+    }
+
+
+def _rows_a_to_f(
+    config: dict, baseline: str, runs: Path, sets: Path
+) -> tuple[list[str], dict | None, list[str] | None]:
+    """Rows a to f of spec 004's step 10a: their reason lines in the order of its table, the
+    config of the baseline, and the parameters that differ, or None when row g is not
+    examined because the config of the baseline cannot be read."""
     reasons: list[str] = []
 
     # Row a: the baseline is a run of the runs directory of this run.
@@ -1252,9 +1611,10 @@ def experiment_against(
             "an experiment run is made on a golden set"
         )
 
-    # Rows e to g: the question set of the baseline, and exactly one parameter.
+    # Rows e and f: the question set of the baseline, and at least one parameter. Row g is
+    # left to the caller, with the parameters that differ.
     of_baseline = None if examination is None else _config_of(examination.run_document)
-    differing: list[str] = []
+    differing = None
     if of_baseline is not None:
         of_the_set = _differences_of_the_baseline_set(baseline, of_baseline, config)
         reasons.extend(of_the_set)
@@ -1263,21 +1623,7 @@ def experiment_against(
             reasons.append(
                 f"the config does not differ from the baseline {baseline} in any parameter"
             )
-        elif len(differing) > 1:
-            reasons.append(
-                f"the config differs from the baseline {baseline} in {len(differing)} "
-                f"parameters: {', '.join(differing)}; an experiment run differs in exactly one"
-            )
-
-    if reasons:
-        return None, reasons
-    parameter = differing[0]
-    return {
-        "baseline": baseline,
-        "parameter": parameter,
-        "baseline_value": _leaves(of_baseline).get(parameter),
-        "value": _leaves(config).get(parameter),
-    }, []
+    return reasons, of_baseline, differing
 
 
 # --- The three commands -------------------------------------------------------------------------
@@ -1327,8 +1673,15 @@ def check(
             return cli.verdict(name, "not carried out")
         cli.result("run", run)
         _print_identity(examination)
-        experiment = (_config_of(examination.run_document) or {}).get("experiment")
-        if isinstance(experiment, dict) and isinstance(experiment.get("baseline"), str):
+        of_config = _config_of(examination.run_document) or {}
+        experiment, combination = of_config.get("experiment"), of_config.get("combination")
+        if "combination" in of_config:
+            # A combination run (specs/008-exp-combination, contracts/cli.md, "`run check`").
+            if isinstance(combination, dict) and isinstance(combination.get("baseline"), str):
+                cli.result("baseline", combination["baseline"])
+            if isinstance(combination, dict) and isinstance(combination.get("changes"), list):
+                cli.result("combination", f"{len(combination['changes'])} parameters")
+        elif isinstance(experiment, dict) and isinstance(experiment.get("baseline"), str):
             cli.result("baseline", experiment["baseline"])
         _print_incomplete(examination)
         for text in examination.differences:
