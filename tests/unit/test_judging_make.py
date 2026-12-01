@@ -18,6 +18,15 @@ Covers data-model.md, "Judging", and research.md, sections 6 and 8:
   after a judging;
 - SC-007: with `OPENAI_API_KEY` set to a known text, no line of the output and no file written
   holds it.
+- (task T079, G3 and G4) steps 14 and 15, each before any call, with nothing written and no
+  request received: the commit that cannot be read (`GIT_DIR` naming a folder that is no
+  repository), outside the registry and in it; in the registry, a temporary checkout named by
+  `GIT_DIR` and `GIT_WORK_TREE` whose working tree differs from its commit (refused), and a
+  clean one (the command goes on to step 15); a judging identifier that exists in `judgings/`,
+  in `judgings.writing/` or in `data/rejected-judgings/<run id>/`; step 13 before 14 and 14
+  before 15; the commit recorded is that of the folder of the package. A command that has to
+  pass step 13 in the registry gets a key that is not a key and a provider address on this
+  machine at which nothing listens (`OPENAI_BASE_URL`), so that no request can leave it.
 
 Every command is typed in a temporary repository root (`JudgeWorld` of
 tests/unit/_judge_helpers.py: copies of the example data, the calibration set `example`, the
@@ -45,9 +54,13 @@ and is kept in `data/rejected-judgings/` (research.md, section 13: the code revi
 What fails before the feature is implemented: the command group `judge` is unknown.
 """
 
+import datetime
+import os
 import re
 import shutil
+import subprocess
 from fractions import Fraction
+from pathlib import Path
 
 import pytest
 from _judge_helpers import (
@@ -288,6 +301,250 @@ def test_step_11_holds_and_step_13_ends_without_the_key(run_command, world):
 def test_step_13_without_stand_ins_and_without_the_key_is_not_carried_out(run_command, world):
     command = f"env -u OPENAI_API_KEY {world.judge_make(stand_in=False)}"
     refused_or_not_carried_out(run_command, world, command, "not carried out", "OPENAI_API_KEY")
+
+
+# --- Steps 14 and 15 (task T079; data-model.md, "The steps of `judge make`") ---------------------
+
+# The provider's address for a command that passes step 13 with a key that is not a key: a port
+# of this machine on which nothing listens, so that no request can leave it, even from code in
+# which steps 14 and 15 are missing (the red run, tasks.md, T082).
+NO_PROVIDER = {"OPENAI_API_KEY": KNOWN_KEY, "OPENAI_BASE_URL": "http://127.0.0.1:9/v1"}
+PROJECT_EXAMPLE = (
+    "# P\n\n- Calibration set: `example`, built on 2026-12-01 from `harness`, 4 questions,"
+    " seed 7.\n"
+)
+PACKAGE = Path(__file__).resolve().parents[2] / "src" / "wixqa_rag"
+
+
+def _git(folder: Path, *arguments: str) -> str:
+    """Git in a temporary checkout, with no configuration of the machine and no `GIT_*` of the
+    test run."""
+    environment = {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}
+    environment |= {"GIT_CONFIG_GLOBAL": os.devnull, "GIT_CONFIG_NOSYSTEM": "1"}
+    completed = subprocess.run(
+        [
+            "git",
+            "-c",
+            "user.name=test",
+            "-c",
+            "user.email=test@example.invalid",
+            "-c",
+            "commit.gpgsign=false",
+            *arguments,
+        ],
+        cwd=folder,
+        env=environment,
+        capture_output=True,
+        text=True,
+        check=True,
+    )
+    return completed.stdout.strip()
+
+
+def temporary_checkout(folder: Path, *, differs: bool) -> tuple[dict[str, str], str]:
+    """A Git checkout with one commit; with `differs`, a file of its working tree is changed
+    after the commit. Returns the environment that points a command's Git at it (`GIT_DIR` and
+    `GIT_WORK_TREE`, data-model.md, "Step 14: how the commit is read") and its commit."""
+    folder.mkdir(parents=True)
+    _git(folder, "init", "-q", ".")
+    (folder / "code.py").write_text("VALUE = 1\n", encoding="utf-8")
+    _git(folder, "add", "code.py")
+    _git(folder, "commit", "-q", "-m", "the code")
+    if differs:
+        (folder / "code.py").write_text("VALUE = 2\n", encoding="utf-8")
+    commit = _git(folder, "rev-parse", "--verify", "HEAD")
+    assert re.fullmatch(r"[0-9a-f]{40}", commit), commit
+    return {"GIT_DIR": str(folder / ".git"), "GIT_WORK_TREE": str(folder)}, commit
+
+
+def no_repository(tmp_path: Path) -> dict[str, str]:
+    """`GIT_DIR` naming a folder that is no repository: the commit cannot be read."""
+    folder = tmp_path / "no-repository"
+    folder.mkdir()
+    return {"GIT_DIR": str(folder)}
+
+
+def occupy(parent: Path, name: str = "harness", seconds: int = 60) -> list[str]:
+    """Make a directory for every judging identifier that a judging of this name can get if
+    it starts within the next seconds (as `occupy` of tests/unit/test_making_steps.py): the
+    start time is taken by the command, so the test cannot know the second."""
+    now = datetime.datetime.now(datetime.UTC).replace(microsecond=0)
+    made = []
+    for second in range(-2, seconds):
+        time = (now + datetime.timedelta(seconds=second)).strftime("%Y%m%dT%H%M%SZ")
+        (parent / f"{time}-{name}").mkdir(parents=True)
+        made.append(f"{time}-{name}")
+    return made
+
+
+def paths(root: Path) -> dict[str, bytes | None]:
+    """Every file and folder below the root: its path inside it -> its bytes (None for a
+    folder), so that a test also sees a folder made by the command."""
+    return {
+        path.relative_to(root).as_posix(): (path.read_bytes() if path.is_file() else None)
+        for path in sorted(root.rglob("*"))
+    }
+
+
+def ended_before_any_call(run_command, world, command, env, verdict) -> str:
+    """A command that ends at step 14 or 15: exit code 2, the verdict, one reason; nothing
+    written below the temporary root (no judging, no `judgings.writing`, no record in
+    `data/rejected-judgings/`), and no request received by the stand-in."""
+    before = paths(world.root)
+    result = run_command(command, cwd=world.root, env=env, timeout=120)
+    assert result.exit_code == 2, output(result)
+    assert result.last_line == f"judge make: {verdict}", output(result)
+    assert len(result.reasons) == 1, output(result)
+    assert result.lines[-2] == f"reason: {result.reasons[0]}"
+    assert paths(world.root) == before, "nothing is written before all 15 steps hold"
+    assert not (world.root / "data" / "stand-in-requests").exists(), "no request was sent"
+    assert result.settings_printed == (), "SC-007: no value of a setting is printed"
+    return result.reasons[0]
+
+
+@pytest.fixture
+def built_world(run_command, world) -> JudgeWorld:
+    """`JudgeWorld` whose calibration set `example` is the one that `calibration build` of the
+    code at hand writes (the command of AC-001), not the copy of `harness-s7.json`: steps 14 and
+    15 do not depend on the rule of the calibration set, so these tests reach them whatever rule
+    the code has (under `known-labels-v2` the two records are the same file)."""
+    (world.root / world.CALIBRATION_DIR / "example.json").unlink()
+    result = run_command(
+        "python -m wixqa_rag calibration build --question-set harness --size 4 --seed 7"
+        f" --name example --out-dir {world.CALIBRATION_DIR} --data-dir {world.DATA_DIR}"
+        f" --sets-dir {world.SETS_DIR}",
+        cwd=world.root,
+        env={"OPENAI_API_KEY": None},
+    )
+    assert result.exit_code == 0, output(result)
+    return world
+
+
+def test_step_14_the_commit_cannot_be_read_outside_the_registry(run_command, built_world, tmp_path):
+    """Step 14 (G3): "The commit of the code can be read"; otherwise `not carried out:` `the
+    commit of the code cannot be read`, for a runs directory that is not the registry too
+    (contracts/cli.md, steps 14 and 15). `GIT_DIR` names a folder that is no repository."""
+    world = built_world
+    reason = ended_before_any_call(
+        run_command, world, world.judge_make(), no_repository(tmp_path), "not carried out"
+    )
+    assert reason == "the commit of the code cannot be read"
+
+
+def test_step_14_the_commit_cannot_be_read_in_the_registry(run_command, built_world, tmp_path):
+    """Step 14 in the registry `evals/runs` of a temporary repository root, past step 13 with
+    a key: `not carried out`, `the commit of the code cannot be read`."""
+    world = built_world
+    command = registry_world(world, PROJECT_EXAMPLE)
+    reason = ended_before_any_call(
+        run_command, world, command, NO_PROVIDER | no_repository(tmp_path), "not carried out"
+    )
+    assert reason == "the commit of the code cannot be read"
+
+
+def test_step_14_in_the_registry_code_that_differs_from_its_commit_is_refused(
+    run_command, built_world, tmp_path_factory
+):
+    """Step 14 (G3): "when the runs directory is the registry, the working tree does not differ
+    from that commit"; otherwise `refused:` `the code differs from its commit <hash>`, with the
+    commit of the checkout that `GIT_DIR` and `GIT_WORK_TREE` name."""
+    world = built_world
+    git_env, commit = temporary_checkout(tmp_path_factory.mktemp("git") / "c", differs=True)
+    command = registry_world(world, PROJECT_EXAMPLE)
+    reason = ended_before_any_call(run_command, world, command, NO_PROVIDER | git_env, "refused")
+    assert reason == f"the code differs from its commit {commit}"
+
+
+def test_step_14_holds_in_the_registry_for_a_clean_checkout_and_step_15_follows(
+    run_command, built_world, tmp_path_factory
+):
+    """With a checkout whose working tree is its commit, step 14 holds in the registry and the
+    command goes on: here to step 15, which refuses, since every judging identifier the
+    command can get exists in `judgings/` (so no request is sent)."""
+    world = built_world
+    git_env, _ = temporary_checkout(tmp_path_factory.mktemp("git") / "c", differs=False)
+    command = registry_world(world, PROJECT_EXAMPLE)
+    occupied = occupy(world.root / "evals" / "runs" / RUN / "judgings")
+    reason = ended_before_any_call(run_command, world, command, NO_PROVIDER | git_env, "refused")
+    found = re.fullmatch(rf"the judging (\S+) exists in evals/runs/{RUN}/judgings", reason)
+    assert found and found.group(1) in occupied, reason
+
+
+@pytest.mark.parametrize(
+    ("where", "directory"),
+    [
+        ("judgings", f"data/runs/{RUN}/judgings"),
+        ("judgings.writing", f"data/runs/{RUN}/judgings.writing"),
+        ("rejected", f"data/rejected-judgings/{RUN}"),
+    ],
+)
+def test_step_15_a_judging_that_exists_or_is_left_over_is_refused(
+    run_command, built_world, where, directory
+):
+    """Step 15 (G4): "No judging of this identifier exists or is left over: none of `<runs
+    dir>/<run id>/judgings/<judging id>`, `<runs dir>/<run id>/judgings.writing/<judging id>`
+    and `data/rejected-judgings/<run id>/<judging id>` exists"; otherwise `refused:` `the
+    judging <judging id> exists in <directory>`, the directory as a path."""
+    world = built_world
+    occupied = occupy(world.root / directory)
+    reason = ended_before_any_call(run_command, world, world.judge_make(), None, "refused")
+    found = re.fullmatch(r"the judging (\S+) exists in (\S+)", reason)
+    assert found, reason
+    assert found.group(1) in occupied and found.group(1).endswith("-harness"), reason
+    assert found.group(2) == directory, reason
+
+
+def test_step_13_comes_before_step_14(run_command, built_world, tmp_path):
+    """Without `--stand-in` and without the key, and with a commit that cannot be read: step
+    13 is named (the key), not step 14."""
+    world = built_world
+    command = f"env -u OPENAI_API_KEY {world.judge_make(stand_in=False)}"
+    reason = ended_before_any_call(
+        run_command, world, command, no_repository(tmp_path), "not carried out"
+    )
+    assert "OPENAI_API_KEY" in reason and "commit" not in reason, reason
+
+
+def test_step_14_comes_before_step_15(run_command, built_world, tmp_path):
+    """A commit that cannot be read and an identifier that exists: step 14 is named."""
+    world = built_world
+    occupy(world.run_dir / "judgings")
+    reason = ended_before_any_call(
+        run_command, world, world.judge_make(), no_repository(tmp_path), "not carried out"
+    )
+    assert reason == "the commit of the code cannot be read"
+
+
+def test_a_judging_with_the_stand_in_records_the_commit_of_the_package(run_command, built_world):
+    """data-model.md, "Step 14: how the commit is read": in the folder of the package, not in
+    the current directory (a temporary root that is no checkout). `judging.json` records the
+    commit that `git rev-parse HEAD` gives in `src/wixqa_rag/`."""
+    world = built_world
+    environment = {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}
+    expected = subprocess.run(
+        ["git", "rev-parse", "HEAD"],
+        cwd=PACKAGE,
+        env=environment,
+        capture_output=True,
+        text=True,
+        check=True,
+    ).stdout.strip()
+    make(run_command, world)
+    document = read_json(world.judging_file(world.only_judging(), "judging.json"))
+    assert document["commit"] == expected
+
+
+def test_outside_the_registry_code_that_differs_from_its_commit_is_judged(
+    run_command, built_world, tmp_path_factory
+):
+    """Step 14 outside the registry: only "can be read" matters, so a working tree that differs
+    from its commit does not stop the judging; `judging.json` records that commit and
+    `uncommitted_changes` true."""
+    world = built_world
+    git_env, commit = temporary_checkout(tmp_path_factory.mktemp("git") / "c", differs=True)
+    make(run_command, world, env=git_env)
+    document = read_json(world.judging_file(world.only_judging(), "judging.json"))
+    assert (document["commit"], document["uncommitted_changes"]) == (commit, True)
 
 
 # --- The order of judging and the statuses -------------------------------------------------------

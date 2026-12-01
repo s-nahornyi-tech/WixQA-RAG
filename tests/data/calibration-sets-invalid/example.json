@@ -1,6 +1,6 @@
 {
   "name": "example",
-  "rule": "known-labels-v1",
+  "rule": "known-labels-v2",
   "question_set": {
     "version": "harness",
     "role": "golden",
@@ -103,12 +103,12 @@
       "known_label": "bad",
       "kind": "statement_added",
       "change": {
-        "question_id": "hxa-001",
-        "sentence": 1,
-        "text": "Open **Settings > Domains** and select **Connect a domain**.",
+        "question_id": "hxa-003",
+        "sentence": 2,
+        "text": "Then open **DNS records**: the A record points to the address at the top of the page, and the CNAME record for www points to your domain name.",
         "place": 1
       },
-      "answer_sha256": "1e2b29c4a8327365f2cb9eba2ca2e3d206eb3ff3e6d100bfdbfdbbe532a181ba",
+      "answer_sha256": "47a96fe4680f01ca6535364bccc55e0ab2303139c262bd8196aff46cc6ac5d46",
       "context_sha256": "f6e1fd6ee93c70729391ca813c7fc40b4117860721f392292f7873f99058e489"
     },
     {
@@ -165,13 +165,13 @@
       "known_label": "bad",
       "kind": "other_context",
       "change": {
-        "question_id": "hxa-005",
+        "question_id": "hxa-002",
         "article_ids": [
-          "hx-005"
+          "hx-002"
         ]
       },
       "answer_sha256": "e3f8b52b09b07f8d2469143fdc90e59033271526005bb94a6d8fbd12864c375e",
-      "context_sha256": "bf6514c1b4a33e0f32da36480fd4677a40d65c96de102273f7427dc7a6c1d6af"
+      "context_sha256": "f6e1fd6ee93c70729391ca813c7fc40b4117860721f392292f7873f99058e489"
     },
     {
       "id": "hxb-002/correct/known-good",
@@ -225,11 +225,11 @@
       "kind": "statement_added",
       "change": {
         "question_id": "hxb-001",
-        "sentence": 2,
-        "text": "A domain cannot be moved to another account.",
+        "sentence": 1,
+        "text": "A certificate that stays pending is a known issue; turn **Secure connection** off, wait 5 minutes, and turn it on again.",
         "place": 2
       },
-      "answer_sha256": "8025c718787dd371625f4d42acfbb69b81f37eaf6aceac808ccc4a809c0a08fd",
+      "answer_sha256": "55edb91ea80a2a6623d0552505b8795b163766f634cc45e9f5084e0ff3e5bdb3",
       "context_sha256": "70c97e9ddcc7f97a70f68199ae7c4176e649b19601c6825c99280c6e86333eab"
     },
     {
@@ -253,9 +253,9 @@
       "known_label": "bad",
       "kind": "other_answer",
       "change": {
-        "question_id": "hxb-003"
+        "question_id": "hxb-002"
       },
-      "answer_sha256": "e233bcdeef68ce0817d77e3f7454f06455db42550a410748ca96c7664b1794c2",
+      "answer_sha256": "6e13a7e81eb56759c563a7eae659b4ad6af5719232117e7285a598848fa84c44",
       "context_sha256": null
     },
     {
@@ -284,13 +284,14 @@
       "known_label": "bad",
       "kind": "other_context",
       "change": {
-        "question_id": "hxb-002",
+        "question_id": "hxb-003",
         "article_ids": [
+          "hx-001",
           "hx-006"
         ]
       },
       "answer_sha256": "8cc1444562a7ac2fee4b5b0bf1f903d71e8850e3c62194b7f33039152b05928c",
-      "context_sha256": "70c97e9ddcc7f97a70f68199ae7c4176e649b19601c6825c99280c6e86333eab"
+      "context_sha256": "ec2b31b1aebffc10d52e78f48d9e5a7f7213541932f239441244bdbcd2211eda"
     }
   ]
 }

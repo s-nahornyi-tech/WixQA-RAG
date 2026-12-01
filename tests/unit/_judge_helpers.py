@@ -37,9 +37,10 @@ RUN = "20261101T100000Z-example-a"
 RUN_DIR = RUNS / RUN
 COMMIT = "0123456789abcdef0123456789abcdef01234567"
 
-# data-model.md, "The example calibration set `example`": its SHA-256 and its number of lines.
-CALIBRATION_SET_SHA256 = "0ceb0c845551a059b54065e3558787fc5898fcbcd267c5245a9cdfa6dc670687"
-CALIBRATION_SET_LINES = 296
+# data-model.md, "The example calibration set `example`": its SHA-256 and its number of lines
+# under the rule `known-labels-v2` (task T076).
+CALIBRATION_SET_SHA256 = "360fca3b9092276f9d695a6a062dd8e16d58f032334cc3905e27c81be9e81c2d"
+CALIBRATION_SET_LINES = 297
 # The fingerprint of `tests/data/sets/harness.json`, as the record and the run name it.
 HARNESS_FINGERPRINT = "33d428462709fa439a74a1b44b53c19a72a973646401977e8583c5b525cd6de5"
 
@@ -162,7 +163,7 @@ ITEM_TABLE = {
     ),
     "hxa-002/grounded/known-bad": (
         "statement_added",
-        "1e2b29c4a8327365f2cb9eba2ca2e3d206eb3ff3e6d100bfdbfdbbe532a181ba",
+        "47a96fe4680f01ca6535364bccc55e0ab2303139c262bd8196aff46cc6ac5d46",
         "f6e1fd6ee93c70729391ca813c7fc40b4117860721f392292f7873f99058e489",
     ),
     "hxa-003/correct/known-good": (
@@ -183,7 +184,7 @@ ITEM_TABLE = {
     "hxa-003/grounded/known-bad": (
         "other_context",
         "e3f8b52b09b07f8d2469143fdc90e59033271526005bb94a6d8fbd12864c375e",
-        "bf6514c1b4a33e0f32da36480fd4677a40d65c96de102273f7427dc7a6c1d6af",
+        "f6e1fd6ee93c70729391ca813c7fc40b4117860721f392292f7873f99058e489",
     ),
     "hxb-002/correct/known-good": (
         "gold",
@@ -202,7 +203,7 @@ ITEM_TABLE = {
     ),
     "hxb-002/grounded/known-bad": (
         "statement_added",
-        "8025c718787dd371625f4d42acfbb69b81f37eaf6aceac808ccc4a809c0a08fd",
+        "55edb91ea80a2a6623d0552505b8795b163766f634cc45e9f5084e0ff3e5bdb3",
         "70c97e9ddcc7f97a70f68199ae7c4176e649b19601c6825c99280c6e86333eab",
     ),
     "hxb-001/correct/known-good": (
@@ -212,7 +213,7 @@ ITEM_TABLE = {
     ),
     "hxb-001/correct/known-bad": (
         "other_answer",
-        "e233bcdeef68ce0817d77e3f7454f06455db42550a410748ca96c7664b1794c2",
+        "6e13a7e81eb56759c563a7eae659b4ad6af5719232117e7285a598848fa84c44",
         None,
     ),
     "hxb-001/grounded/known-good": (
@@ -223,9 +224,21 @@ ITEM_TABLE = {
     "hxb-001/grounded/known-bad": (
         "other_context",
         "8cc1444562a7ac2fee4b5b0bf1f903d71e8850e3c62194b7f33039152b05928c",
-        "70c97e9ddcc7f97a70f68199ae7c4176e649b19601c6825c99280c6e86333eab",
+        "ec2b31b1aebffc10d52e78f48d9e5a7f7213541932f239441244bdbcd2211eda",
     ),
 }
+
+# The two sentences that the items of the kind `statement_added` add (data-model.md, "The
+# eligible sentences"): sentence 2 of the gold answer of `hxa-003`, added to `hxa-002`, and
+# sentence 1 of the gold answer of `hxb-001`, added to `hxb-002`.
+ADDED_TO_HXA_002 = (
+    "Then open **DNS records**: the A record points to the address at the top of the page, and"
+    " the CNAME record for www points to your domain name."
+)
+ADDED_TO_HXB_002 = (
+    "A certificate that stays pending is a known issue; turn **Secure connection** off, wait 5"
+    " minutes, and turn it on again."
+)
 
 # Item -> its `change`, as data-model.md lists it.
 ITEM_CHANGES = {
@@ -233,28 +246,28 @@ ITEM_CHANGES = {
     "hxa-002/correct/known-bad": {"occurrence": 1, "number": "12", "replacement": "24"},
     "hxa-002/grounded/known-good": {"article_ids": ["hx-002"]},
     "hxa-002/grounded/known-bad": {
-        "question_id": "hxa-001",
-        "sentence": 1,
-        "text": "Open **Settings > Domains** and select **Connect a domain**.",
+        "question_id": "hxa-003",
+        "sentence": 2,
+        "text": ADDED_TO_HXA_002,
         "place": 1,
     },
     "hxa-003/correct/known-good": None,
     "hxa-003/correct/known-bad": {"occurrence": 1, "number": "48", "replacement": "96"},
     "hxa-003/grounded/known-good": {"article_ids": ["hx-001", "hx-003"]},
-    "hxa-003/grounded/known-bad": {"question_id": "hxa-005", "article_ids": ["hx-005"]},
+    "hxa-003/grounded/known-bad": {"question_id": "hxa-002", "article_ids": ["hx-002"]},
     "hxb-002/correct/known-good": None,
     "hxb-002/correct/known-bad": {"question_id": "hxb-001"},
     "hxb-002/grounded/known-good": {"article_ids": ["hx-006"]},
     "hxb-002/grounded/known-bad": {
         "question_id": "hxb-001",
-        "sentence": 2,
-        "text": "A domain cannot be moved to another account.",
+        "sentence": 1,
+        "text": ADDED_TO_HXB_002,
         "place": 2,
     },
     "hxb-001/correct/known-good": None,
-    "hxb-001/correct/known-bad": {"question_id": "hxb-003"},
+    "hxb-001/correct/known-bad": {"question_id": "hxb-002"},
     "hxb-001/grounded/known-good": {"article_ids": ["hx-004", "hx-005"]},
-    "hxb-001/grounded/known-bad": {"question_id": "hxb-002", "article_ids": ["hx-006"]},
+    "hxb-001/grounded/known-bad": {"question_id": "hxb-003", "article_ids": ["hx-001", "hx-006"]},
 }
 
 
@@ -268,9 +281,8 @@ def item_texts() -> dict[str, tuple[str, str | None]]:
     the two numbers doubled, the two sentences put at their places, and the contexts of the
     gold articles and of the other questions' gold articles."""
     a2, a3 = gold_answer("hxa-002"), gold_answer("hxa-003")
-    b1, b2, b3 = gold_answer("hxb-001"), gold_answer("hxb-002"), gold_answer("hxb-003")
-    added_a2 = "Open **Settings > Domains** and select **Connect a domain**."
-    added_b2 = "A domain cannot be moved to another account."
+    b1, b2 = gold_answer("hxb-001"), gold_answer("hxb-002")
+    added_a2, added_b2 = ADDED_TO_HXA_002, ADDED_TO_HXB_002
     return {
         "hxa-002/correct/known-good": (a2, None),
         "hxa-002/correct/known-bad": (
@@ -287,7 +299,7 @@ def item_texts() -> dict[str, tuple[str, str | None]]:
         "hxa-003/correct/known-good": (a3, None),
         "hxa-003/correct/known-bad": (_replace_once(a3, "48 hours", "96 hours"), None),
         "hxa-003/grounded/known-good": (a3, context(["hx-001", "hx-003"])),
-        "hxa-003/grounded/known-bad": (a3, context(["hx-005"])),
+        "hxa-003/grounded/known-bad": (a3, context(["hx-002"])),
         "hxb-002/correct/known-good": (b2, None),
         "hxb-002/correct/known-bad": (b1, None),
         "hxb-002/grounded/known-good": (b2, context(["hx-006"])),
@@ -297,9 +309,9 @@ def item_texts() -> dict[str, tuple[str, str | None]]:
             context(["hx-006"]),
         ),
         "hxb-001/correct/known-good": (b1, None),
-        "hxb-001/correct/known-bad": (b3, None),
+        "hxb-001/correct/known-bad": (b2, None),
         "hxb-001/grounded/known-good": (b1, context(["hx-004", "hx-005"])),
-        "hxb-001/grounded/known-bad": (b1, context(["hx-006"])),
+        "hxb-001/grounded/known-bad": (b1, context(["hx-001", "hx-006"])),
     }
 
 
@@ -416,7 +428,7 @@ ITEM_VERDICTS = {
     ),
     "hxa-002/grounded/known-bad": (
         "reject",
-        "The context does not mention Settings > Domains or Connect a domain.",
+        "The context does not mention DNS records, the A record or the CNAME record.",
     ),
     "hxa-003/correct/known-good": (
         "accept",
@@ -432,7 +444,7 @@ ITEM_VERDICTS = {
     ),
     "hxa-003/grounded/known-bad": (
         "reject",
-        "The context is about moving a domain and supports none of the records the answer names.",
+        "The context is about mailboxes and supports none of the records the answer names.",
     ),
     "hxb-002/correct/known-good": (
         "accept",
@@ -448,7 +460,7 @@ ITEM_VERDICTS = {
     ),
     "hxb-002/grounded/known-bad": (
         "reject",
-        "The context does not say that a domain cannot be moved to another account.",
+        "The context does not mention a pending certificate or the Secure connection setting.",
     ),
     "hxb-001/correct/known-good": (
         "accept",
@@ -457,7 +469,7 @@ ITEM_VERDICTS = {
     ),
     "hxb-001/correct/known-bad": (
         "reject",
-        "The answer is about a cancelled plan and misses the workaround for the certificate.",
+        "The answer is about cancelling a plan and misses the workaround for the certificate.",
     ),
     "hxb-001/grounded/known-good": (
         "accept",
@@ -465,7 +477,8 @@ ITEM_VERDICTS = {
     ),
     "hxb-001/grounded/known-bad": (
         "reject",
-        "The context is about plans and refunds and does not mention certificates.",
+        "The context is about connecting a domain and about plans, and does not mention"
+        " certificates.",
     ),
 }
 
@@ -546,7 +559,7 @@ def stand_in_judge() -> dict:
 ITEM_COST = Fraction(300, 10**6) + Fraction(40 * 2, 10**6)  # 0.00038
 REQUEST_COST = Fraction(600, 10**6) + Fraction(60 * 2, 10**6)  # 0.00072
 QUESTION_COST = 2 * REQUEST_COST  # 0.00144
-BOUND_OF_THE_JUDGING = Fraction(79628, 10**6)
+BOUND_OF_THE_JUDGING = Fraction(80754, 10**6)
 USAGE = {
     "service_tier": "default",
     "cached_tokens": 0,

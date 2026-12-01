@@ -124,19 +124,19 @@ ITEM_BOUNDS = [
     "0.002874",
     "0.002874",
     "0.003158",
-    "0.003280",
+    "0.003444",
     "0.003404",
     "0.003404",
     "0.004312",
-    "0.003336",
+    "0.003464",
     "0.002884",
     "0.002840",
     "0.003240",
-    "0.003330",
+    "0.003482",
     "0.002916",
-    "0.003000",
+    "0.002960",
     "0.003844",
-    "0.003316",
+    "0.004038",
 ]
 ANSWER_BOUNDS = {
     "hxa-001": "0.006836",
@@ -154,8 +154,8 @@ def record() -> dict:
 
 
 def test_the_example_calibration_set_has_its_hash_and_its_lines():
-    """data-model.md: "Written in the canonical form, the file has 296 lines and the SHA-256
-    0ceb0c84…"."""
+    """data-model.md: "Written in the canonical form, the file has 297 lines and the SHA-256
+    360fca3b…" (the rule `known-labels-v2`, task T076)."""
     data = CALIBRATION_SET.read_bytes()
     assert sha256(data.decode("utf-8")) == CALIBRATION_SET_SHA256
     assert data.count(b"\n") == CALIBRATION_SET_LINES
@@ -177,7 +177,7 @@ def test_the_example_calibration_set_has_its_top_level_values_in_their_order():
         "items",
     ]
     assert document["name"] == "example"
-    assert document["rule"] == "known-labels-v1"
+    assert document["rule"] == "known-labels-v2"
     assert document["question_set"] == {
         "version": "harness",
         "role": "golden",
@@ -247,10 +247,18 @@ def test_the_hashes_of_the_items_follow_from_their_texts():
         assert sha256(answer) == item["answer_sha256"], item["id"]
         expected = None if context is None else sha256(context)
         assert item["context_sha256"] == expected, item["id"]
-    # The two `statement_added` answers of data-model.md, word for word at their start.
+    # The two `statement_added` answers of data-model.md: the first word for word at its
+    # start, the second whole.
     assert texts["hxa-002/grounded/known-bad"][0].startswith(
-        "Connect the domain first. Open **Settings > Domains** and select **Connect a domain**."
+        "Connect the domain first. Then open **DNS records**: the A record points to the address"
+        " at the top of the page, and the CNAME record for www points to your domain name."
         " Then open **Settings > Mailboxes**, "
+    )
+    assert texts["hxb-002/grounded/known-bad"][0] == (
+        "Open **Settings > Plans** and select **Cancel plan**. A yearly plan that is cancelled"
+        " within 14 days is refunded in full. A certificate that stays pending is a known issue;"
+        " turn **Secure connection** off, wait 5 minutes, and turn it on again. Otherwise the"
+        " plan stays active until the end of the paid period."
     )
 
 
@@ -269,8 +277,8 @@ def test_the_gold_answers_and_the_run_entries_have_the_hashes_of_data_model():
 
 def test_the_byte_counts_of_the_build_lines():
     """contracts/cli.md, the output of AC-001: `gold articles: 6 distinct, mean 300 bytes,
-    longest 345 bytes` and `item texts: answers 3446 bytes, contexts 3488 bytes, longest
-    context 762 bytes`."""
+    longest 345 bytes` and `item texts: answers 3584 bytes, contexts 3913 bytes, longest
+    context 762 bytes` (the rule `known-labels-v2`)."""
     found = articles()
     gold = sorted(
         {
@@ -287,7 +295,7 @@ def test_the_byte_counts_of_the_build_lines():
     texts = item_texts()
     answers = sum(len(answer.encode()) for answer, _ in texts.values())
     contexts = [len(context.encode()) for _, context in texts.values() if context is not None]
-    assert (answers, sum(contexts), max(contexts)) == (3446, 3488, 762)
+    assert (answers, sum(contexts), max(contexts)) == (3584, 3913, 762)
 
 
 def test_the_invalid_copy_differs_in_exactly_the_two_fields():
@@ -429,6 +437,112 @@ def test_the_stand_in_judge_prescribes_the_verdicts_and_tokens_of_the_spec():
             assert (reply["input_tokens"], reply["output_tokens"]) == (600, 60)
 
 
+# data-model.md, "The stand-in judge": the five items that `known-labels-v2` changed ("(v2)" in
+# the table of the items), each with its key (criterion, answer hash, reference hash), its
+# verdict and the reason that the testing agent wrote for it (task T076). The reference of a
+# *correct* item is its question's gold answer; of a *grounded* item, its context.
+V2_PRESCRIPTIONS = {
+    "hxa-002/grounded/known-bad": (
+        (
+            "grounded",
+            "47a96fe4680f01ca6535364bccc55e0ab2303139c262bd8196aff46cc6ac5d46",
+            "f6e1fd6ee93c70729391ca813c7fc40b4117860721f392292f7873f99058e489",
+        ),
+        "reject",
+        "The context does not mention DNS records, the A record or the CNAME record.",
+    ),
+    "hxa-003/grounded/known-bad": (
+        (
+            "grounded",
+            "e3f8b52b09b07f8d2469143fdc90e59033271526005bb94a6d8fbd12864c375e",
+            "f6e1fd6ee93c70729391ca813c7fc40b4117860721f392292f7873f99058e489",
+        ),
+        "reject",
+        "The context is about mailboxes and supports none of the records the answer names.",
+    ),
+    "hxb-002/grounded/known-bad": (
+        (
+            "grounded",
+            "55edb91ea80a2a6623d0552505b8795b163766f634cc45e9f5084e0ff3e5bdb3",
+            "70c97e9ddcc7f97a70f68199ae7c4176e649b19601c6825c99280c6e86333eab",
+        ),
+        "reject",
+        "The context does not mention a pending certificate or the Secure connection setting.",
+    ),
+    "hxb-001/correct/known-bad": (
+        (
+            "correct",
+            "6e13a7e81eb56759c563a7eae659b4ad6af5719232117e7285a598848fa84c44",
+            "8cc1444562a7ac2fee4b5b0bf1f903d71e8850e3c62194b7f33039152b05928c",
+        ),
+        "reject",
+        "The answer is about cancelling a plan and misses the workaround for the certificate.",
+    ),
+    "hxb-001/grounded/known-bad": (
+        (
+            "grounded",
+            "8cc1444562a7ac2fee4b5b0bf1f903d71e8850e3c62194b7f33039152b05928c",
+            "ec2b31b1aebffc10d52e78f48d9e5a7f7213541932f239441244bdbcd2211eda",
+        ),
+        "reject",
+        "The context is about connecting a domain and about plans, and does not mention"
+        " certificates.",
+    ),
+}
+
+
+def test_the_five_items_of_v2_have_their_new_keys_and_reasons_in_the_stand_in():
+    """Task T076: the prescriptions of the five items that `known-labels-v2` changed carry the
+    hashes of v2 and reasons that fit the new items, each keeping its verdict `reject` and its
+    300 and 40 tokens; none of the keys of v1 is left, and the 24 keys stay all different."""
+    replies = read_json(STAND_IN_JUDGE)["replies"]
+    by_item = dict(zip(ITEM_IDS, replies[:16], strict=True))
+    for item_id, (key, verdict, reason) in V2_PRESCRIPTIONS.items():
+        reply = by_item[item_id]
+        assert (reply["criterion"], reply["answer_sha256"], reply["reference_sha256"]) == key
+        assert json.loads(reply["reply"]) == {"reason": reason, "verdict": verdict}, item_id
+        assert (reply["input_tokens"], reply["output_tokens"]) == (300, 40)
+    # The three hashes that no item of v2 has (tasks.md, T076).
+    text = STAND_IN_JUDGE.read_text(encoding="utf-8")
+    for old in ("1e2b29c4", "bf6514c1", "8025c718"):
+        assert old not in text, f"the hash {old}… of known-labels-v1 is not in the stand-in"
+    keys = {(r["criterion"], r["answer_sha256"], r["reference_sha256"]) for r in replies}
+    assert len(keys) == 24
+
+
+# data-model.md, "The example calibration set `example`": the choices that had more than one
+# candidate, with the first 12 characters of their keys, the SHA-256 of
+# `known-labels-v2:7:<question>:<purpose>:<candidate>`, and the candidate chosen.
+CHOICES = [
+    ("hxa-002", "added-from", {"hxa-001": "54bc4987d1ab", "hxa-003": "4c5c960bffac"}, "hxa-003"),
+    ("hxa-002", "added-sentence", {1: "8333557d55ea", 2: "11e1f5e78c52", 3: "56537f8f2202"}, 2),
+    ("hxa-003", "other-context", {"hxa-002": "2ef126205dd8", "hxa-005": "cb831f5c03ef"}, "hxa-002"),
+    ("hxb-001", "other-answer", {"hxb-002": "16d1b04f2bfe", "hxb-003": "e23e77372ed9"}, "hxb-002"),
+    ("hxb-001", "other-context", {"hxb-002": "fb30d0d5b676", "hxb-003": "c0f142ed834f"}, "hxb-003"),
+    ("hxb-002", "added-place", {1: "a7fa1d692d10", 2: "52c42278cc47"}, 2),
+]
+
+
+@pytest.mark.parametrize(("question_id", "purpose", "keys", "chosen"), CHOICES)
+def test_the_choice_keys_of_the_example_are_those_of_data_model(question_id, purpose, keys, chosen):
+    """data-model.md, the table of the choices: each key recomputed by `hashlib`, and the
+    candidate with the smallest key is the one the record states."""
+    for candidate, start in keys.items():
+        key = sha256(f"known-labels-v2:7:{question_id}:{purpose}:{candidate}")
+        assert key[:12] == start, (question_id, purpose, candidate)
+    smallest = min(keys, key=lambda c: sha256(f"known-labels-v2:7:{question_id}:{purpose}:{c}"))
+    assert smallest == chosen
+    change = {
+        "added-from": ("grounded/known-bad", "question_id"),
+        "added-sentence": ("grounded/known-bad", "sentence"),
+        "added-place": ("grounded/known-bad", "place"),
+        "other-context": ("grounded/known-bad", "question_id"),
+        "other-answer": ("correct/known-bad", "question_id"),
+    }[purpose]
+    item = next(i for i in record()["items"] if i["id"] == f"{question_id}/{change[0]}")
+    assert item["change"][change[1]] == chosen
+
+
 # --- What the example judging gives ------------------------------------------------------------
 
 
@@ -446,7 +560,8 @@ def answer_bound(question_id: str) -> Fraction:
 def test_the_bounds_of_the_example_judging():
     """data-model.md, "What the example judging gives": the bounds from the bytes of each
     request, the largest bound of a request 0.00215600 (`hxa-003/grounded/known-good`) and
-    the bound of the judging 0.07962800."""
+    the bound of the judging 0.08075400 (0.05313800 for the items and 0.02761600 for the
+    answers; 0.07962800 under `known-labels-v1`)."""
     assert [item_bound(i) for i in ITEM_IDS] == [Fraction(b) for b in ITEM_BOUNDS]
     assert {q: answer_bound(q) for q in ANSWERED} == {
         q: Fraction(b) for q, b in ANSWER_BOUNDS.items()
@@ -459,8 +574,10 @@ def test_the_bounds_of_the_example_judging():
     ]
     assert max(requests) == Fraction("0.002156")
     assert requests.index(max(requests)) == ITEM_IDS.index("hxa-003/grounded/known-good")
+    assert sum(item_bound(i) for i in ITEM_IDS) == Fraction("0.053138")
+    assert sum(answer_bound(q) for q in ANSWERED) == Fraction("0.027616")
     total = sum(item_bound(i) for i in ITEM_IDS) + sum(answer_bound(q) for q in ANSWERED)
-    assert total == Fraction("0.079628")
+    assert total == Fraction("0.080754")
 
 
 def test_the_budget_b_of_ac_008_judges_the_items_and_two_answers():

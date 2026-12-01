@@ -54,7 +54,7 @@ OUTPUT_OF_THE_CONTRACT = [
     "grounded: known-good 4, known-bad 4",
     "grounded kinds: gold_with_articles 4, statement_added 2, other_context 2",
     "gold articles: 6 distinct, mean 300 bytes, longest 345 bytes",
-    "item texts: answers 3446 bytes, contexts 3488 bytes, longest context 762 bytes",
+    "item texts: answers 3584 bytes, contexts 3913 bytes, longest context 762 bytes",
     "record: data/calibration/example.json",
     "calibration build: done",
 ]

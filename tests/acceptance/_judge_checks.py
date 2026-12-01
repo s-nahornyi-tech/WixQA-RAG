@@ -151,3 +151,59 @@ def block_ending_with(result, verdict_start: str) -> list[str]:
         f"{failure_text(result)}"
     )
     return found[0]
+
+
+# --- The checks of User Story 4 on the study's records (AC-016 to AC-018) -----------------------
+
+# The two shell assignments of AC-016 to AC-018, exactly as the spec writes them: the run that
+# PROJECT.md names in its line "- Baseline run:", and the calibration set of its line
+# "- Calibration set:".
+BASELINE_RUN = (
+    r"r=$(sed -n 's/^- Baseline run: `\([^`]*\)`, accepted by the owner on [0-9-]*\.$/\1/p'"
+    r" PROJECT.md)"
+)
+CALIBRATION_SET_OF_PROJECT = r"c=$(sed -n 's/^- Calibration set: `\([^`]*\)`.*$/\1/p' PROJECT.md)"
+# The judge check of AC-016 on the recorded judging, without the paid `judge make` before it.
+AC_016_CHECK = f'{BASELINE_RUN} && python -m wixqa_rag judge check --run "$r"'
+AC_017 = (
+    f'{BASELINE_RUN} && python -m wixqa_rag judge report --run "$r" --judging'
+    ' "$(ls evals/runs/"$r"/judgings)" --threshold none'
+)
+AC_018 = (
+    f"{BASELINE_RUN} && ! grep -q 'TODO(CALIBRATION_THRESHOLD)' .specify/memory/constitution.md"
+    ' && python -m wixqa_rag judge report --run "$r" --judging "$(ls evals/runs/"$r"/judgings)"'
+)
+
+PROJECT = REPOSITORY / "PROJECT.md"
+
+
+def baseline_run_of_project() -> str:
+    """The run that PROJECT.md names, read with the expression of the sed of AC-016: the one
+    line `- Baseline run: \\`<id>\\`, accepted by the owner on <day>.`"""
+    found = [
+        match.group(1)
+        for line in PROJECT.read_text(encoding="utf-8").split("\n")
+        if (
+            match := re.fullmatch(
+                r"- Baseline run: `([^`]*)`, accepted by the owner on [0-9-]*\.", line
+            )
+        )
+    ]
+    assert len(found) == 1, f"PROJECT.md names one baseline run; got {found}"
+    return found[0]
+
+
+def calibration_set_of_project() -> str | None:
+    """The calibration set of the line `- Calibration set:` of PROJECT.md, or None."""
+    found = [
+        match.group(1)
+        for line in PROJECT.read_text(encoding="utf-8").split("\n")
+        if (match := re.fullmatch(r"- Calibration set: `([^`]*)`.*", line))
+    ]
+    assert len(found) <= 1, f"PROJECT.md has at most one line `- Calibration set:`; got {found}"
+    return found[0] if found else None
+
+
+def recorded_judgings(run: str) -> list[str]:
+    """The judgings recorded beside a run of the study's registry `evals/runs/`."""
+    return judgings_of(REPOSITORY / "evals" / "runs", run)

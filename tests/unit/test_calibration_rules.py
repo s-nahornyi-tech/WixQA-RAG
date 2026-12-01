@@ -1,18 +1,34 @@
-"""The rule `known-labels-v1` (task T013 of specs/009-judge-and-calibration/tasks.md): the
-module `wixqa_rag.calibration` and the command `calibration build` on small datasets written in
-each test.
+"""The rule `known-labels-v2` (tasks T013 and T077 of specs/009-judge-and-calibration/tasks.md):
+the module `wixqa_rag.calibration` and the command `calibration build` on small datasets written
+in each test.
 
-Covers data-model.md, "The rule `known-labels-v1`" (research.md, section 9; FR-009 to FR-011):
+Covers data-model.md, "The rule `known-labels-v2`" (research.md, section 9; FR-009 to FR-011;
+amendments C and D of spec.md):
 
-- `choice_key` against the SHA-256 of `known-labels-v1:<seed>:<question id>:<purpose>:<candidate>`
-  computed with `hashlib`; `RULE`;
+- `choice_key` against the SHA-256 of `known-labels-v2:<seed>:<question id>:<purpose>:<candidate>`
+  computed with `hashlib`, and the keys of data-model.md's table of choices; `RULE`;
 - step lines, extents, lists and optional steps; the removal of a middle, a last and a first
   step, with blank lines between steps and with continuation lines, and the renumbering of the
   same list only; a line that starts with white space is no step line;
+- (T077, G2) the numbering of a list: a list written `1.`, `1.`, `1.` keeps its numbers (no
+  `0.`); a list `1.`, `2.`, `3.` is numbered 1, 2 after its first, middle or last step is
+  removed; an answer with a list numbered `3.`, `4.` after `1.`, `2.`, or `1.`, `2.`, `4.`, or
+  `01.`, `02.`, and one whose lists have one step each, has no removable step; two lists each
+  numbered from 1 both give removable steps;
 - numbers, with step markers, Markdown links, web addresses and numbers that touch a letter
   excluded; the doubling of 12, 0, 2.5, 1,024 and 007; the occurrence chosen by the seed;
+- (T077, G2) web addresses without a scheme (`www.wix.com/upgrade/42`,
+  `support.wix.com/en/article/123`, `wix.com/42?x=7`) and with one (`https://x.com/9`), and a
+  Markdown link: none of their numbers is chosen; `2.5` and `12` in `version 2.5` and `e.g. 12`
+  are;
 - sentences and list markers; words compared in lower case; places within a line and at line
   ends, and where the sentence is put;
+- (T077, G1) the eligible sentence of `statement_added`, each against a context written in the
+  test: a courtesy sentence (a question back, a greeting or thanks, an offer of further help)
+  and a sentence with no number and no name that the context lacks are not eligible; a number
+  or a name (a word in bold, or with a capital that is not the first of its sentence) that the
+  context lacks makes a sentence eligible; a question whose unrelated questions have only
+  sentences that are not eligible gets `other_context`;
 - which kinds apply; the drawing with skips and their reasons; a part with too few questions;
 - the even counts of the three kinds of *correct* on hand-made cases where a greedy choice would
   be less even, and Hall's condition on a set of two kinds;
@@ -75,8 +91,10 @@ def world_with(tmp_path, subject: Row, other: Row | None = None, seed: int = SEE
 # --- Choice keys and sentences ----------------------------------------------------------------
 
 
-def test_the_rule_is_named_known_labels_v1():
-    assert calibration().RULE == "known-labels-v1"
+def test_the_rule_is_named_known_labels_v2():
+    """data-model.md, "Why version 2": the record of every calibration set names
+    `known-labels-v2` (task T077; the test of the name `known-labels-v1` is replaced)."""
+    assert calibration().RULE == "known-labels-v2"
 
 
 @pytest.mark.parametrize(
@@ -90,20 +108,34 @@ def test_the_rule_is_named_known_labels_v1():
 )
 def test_choice_key_is_the_sha256_of_its_text(seed, question_id, purpose, candidate):
     """data-model.md, "Choice key": "the SHA-256, as 64 lower-case hexadecimal characters, of
-    the UTF-8 bytes of `known-labels-v1:<seed>:<question id>:<purpose>:<candidate>`"."""
-    expected = sha256(f"known-labels-v1:{seed}:{question_id}:{purpose}:{candidate}")
+    the UTF-8 bytes of `known-labels-v2:<seed>:<question id>:<purpose>:<candidate>`"."""
+    expected = sha256(f"known-labels-v2:{seed}:{question_id}:{purpose}:{candidate}")
     assert calibration().choice_key(seed, question_id, purpose, candidate) == expected
 
 
-def test_choice_key_gives_the_keys_of_data_model():
-    """data-model.md, the table of choices with more than one candidate: the first 12
-    characters of the keys."""
-    key = calibration().choice_key
-    assert key(7, "hxa-002", "added-from", "hxa-001")[:12] == "0c6b2d6050b3"
-    assert key(7, "hxa-003", "other-context", "hxa-005")[:12] == "79ac8cd85b92"
-    assert key(7, "hxb-001", "other-answer", "hxb-003")[:12] == "2f11298049d8"
-    assert key(7, "hxb-002", "added-sentence", 2)[:12] == "d7ddee26c983"
-    assert key(7, "hxb-002", "added-place", 2)[:12] == "269e8d405e29"
+@pytest.mark.parametrize(
+    ("question_id", "purpose", "candidate", "start"),
+    [
+        ("hxa-002", "added-from", "hxa-001", "54bc4987d1ab"),
+        ("hxa-002", "added-from", "hxa-003", "4c5c960bffac"),
+        ("hxa-002", "added-sentence", 1, "8333557d55ea"),
+        ("hxa-002", "added-sentence", 2, "11e1f5e78c52"),
+        ("hxa-002", "added-sentence", 3, "56537f8f2202"),
+        ("hxa-003", "other-context", "hxa-002", "2ef126205dd8"),
+        ("hxa-003", "other-context", "hxa-005", "cb831f5c03ef"),
+        ("hxb-001", "other-answer", "hxb-002", "16d1b04f2bfe"),
+        ("hxb-001", "other-answer", "hxb-003", "e23e77372ed9"),
+        ("hxb-001", "other-context", "hxb-002", "fb30d0d5b676"),
+        ("hxb-001", "other-context", "hxb-003", "c0f142ed834f"),
+        ("hxb-002", "added-place", 1, "a7fa1d692d10"),
+        ("hxb-002", "added-place", 2, "52c42278cc47"),
+    ],
+)
+def test_choice_key_gives_the_keys_of_data_model(question_id, purpose, candidate, start):
+    """data-model.md, "The example calibration set `example`", the table of the choices that had
+    more than one candidate: the first 12 characters of the keys of `known-labels-v2` with the
+    seed 7 (task T077; the keys of v1 are replaced)."""
+    assert calibration().choice_key(7, question_id, purpose, candidate)[:12] == start
 
 
 def test_sentences_strip_list_markers_and_split_after_end_marks():
@@ -218,9 +250,11 @@ def test_the_first_step_is_removed_and_the_others_renumbered_with_their_markers(
 
 def test_a_line_that_starts_with_white_space_is_part_of_the_step_before(run_command, tmp_path):
     """ "Step line: a line of the gold answer that matches `^(\\d+)([.)])(\\s+)` (no white space
-    before the number)"; the extent holds the lines after it that start with white space."""
-    answer = "1. Open the editor.\n 2. This line is not a step.\n3. Optional: publish."
-    expected = "2. Optional: publish."
+    before the number)"; the extent holds the lines after it that start with white space. The
+    two step lines are numbered 1 and 2, in order (under `known-labels-v2` a list numbered 1, 3
+    would have no removable step), and the second becomes 1."""
+    answer = "1. Open the editor.\n 2. This line is not a step.\n2. Optional: publish."
+    expected = "1. Optional: publish."
     item = removed_step(run_command, tmp_path, answer)
     assert item["change"] == {
         "step": 1,
@@ -273,6 +307,131 @@ def test_step_removed_does_not_apply_without_two_steps_and_one_that_is_not_optio
     assert item["kind"] == "other_answer", item
 
 
+# --- Steps under known-labels-v2: the numbering of a list (task T077, G2) -------------------------
+
+
+def test_a_list_numbered_alike_loses_a_step_and_keeps_every_other_number(run_command, tmp_path):
+    """data-model.md, "Numbering of a list": a list is *alike* when every step is written `1`;
+    "when it is numbered alike, no step is numbered again", so the removal leaves no `0.`. The
+    step is chosen with the seed among the three, which are all removable."""
+    lines = ["1. Open the editor.", "1. Select Publish.", "1. Close the tab."]
+    world = world_with(tmp_path, Row("\n".join(lines), ["kb-001"]))
+    build(run_command, world)
+    subject = world.first("pa")
+    position = chosen(SEED, subject, "step", [1, 2, 3])
+    item = world.item(f"{subject}/correct/known-bad")
+    assert item["kind"] == "step_removed", item
+    assert item["change"] == {"step": position, "number": "1", "removed": lines[position - 1]}
+    kept = [line for number, line in enumerate(lines, 1) if number != position]
+    assert all(line.startswith("1. ") for line in kept)
+    assert item["answer_sha256"] == sha256("\n".join(kept)), (
+        "every other step keeps its number `1.`; known-labels-v1 numbered them `0.`"
+    )
+
+
+@pytest.mark.parametrize(
+    ("answer", "position", "expected"),
+    [
+        (
+            "1. Open the editor.\n2. Optional: preview.\n3. Optional: share.",
+            1,
+            "1. Optional: preview.\n2. Optional: share.",
+        ),
+        (
+            "1. Optional: open the help.\n2. Select Publish.\n3. Optional: share.",
+            2,
+            "1. Optional: open the help.\n2. Optional: share.",
+        ),
+        (
+            "1. Optional: open the help.\n2. Optional: preview.\n3. Select Publish.",
+            3,
+            "1. Optional: open the help.\n2. Optional: preview.",
+        ),
+    ],
+    ids=["first", "middle", "last"],
+)
+def test_a_list_numbered_in_order_is_numbered_1_2_after_a_removal(
+    run_command, tmp_path, answer, position, expected
+):
+    """data-model.md, "Numbering of a list": a list is *in order* when its k-th step is written
+    k; "when the list is numbered in order, every later step of the same list gets its number
+    minus 1". The other two steps are optional, so the step that is removed is the first, the
+    middle or the last; the list is numbered 1, 2 after."""
+    item = removed_step(run_command, tmp_path, answer)
+    removed = answer.split("\n")[position - 1]
+    assert item["change"] == {"step": position, "number": str(position), "removed": removed}
+    assert item["answer_sha256"] == sha256(expected)
+
+
+@pytest.mark.parametrize(
+    "answer",
+    [
+        "1. Open the editor.\n2. Select Publish.\nThen:\n3. Close the tab.\n4. Leave the page.",
+        "1. Open the editor.\n2. Select Publish.\n4. Close the tab.",
+        "01. Open the editor.\n02. Select Publish.",
+        "1. Open the editor.\nThen:\n1. Select Publish.",
+    ],
+    ids=["3-4-after-1-2", "1-2-4", "01-02", "lists-of-one-step"],
+)
+def test_an_answer_with_a_list_numbered_otherwise_has_no_removable_step(
+    run_command, tmp_path, answer
+):
+    """data-model.md, "Removable step": "a step that is not optional, whose list has at least
+    two steps, in a gold answer none of whose lists is numbered *other*"; *other* is "`3`, `4`
+    continuing an earlier list; `1`, `2`, `4`; `01`, `02`". So `step_removed` does not apply:
+    to these answers, nor to one whose lists have one step each; the answers hold no number
+    outside the step markers, so only `other_answer` of *correct* is left."""
+    world = world_with(tmp_path, Row(answer, ["kb-001"]))
+    build(run_command, world)
+    item = world.item(f"{world.first('pa')}/correct/known-bad")
+    assert item["kind"] == "other_answer", item
+
+
+@pytest.mark.parametrize(
+    ("optional_list", "answer", "expected"),
+    [
+        (
+            "first",
+            "1. Optional: open the help.\n2. Optional: preview.\nThen:\n"
+            "1. Close the tab.\n2. Leave the page.",
+            {
+                3: "1. Optional: open the help.\n2. Optional: preview.\nThen:\n1. Leave the page.",
+                4: "1. Optional: open the help.\n2. Optional: preview.\nThen:\n1. Close the tab.",
+            },
+        ),
+        (
+            "second",
+            "1. Close the tab.\n2. Leave the page.\nThen:\n"
+            "1. Optional: open the help.\n2. Optional: preview.",
+            {
+                1: "1. Leave the page.\nThen:\n1. Optional: open the help.\n2. Optional: preview.",
+                2: "1. Close the tab.\nThen:\n1. Optional: open the help.\n2. Optional: preview.",
+            },
+        ),
+    ],
+)
+def test_two_lists_each_numbered_from_1_both_give_removable_steps(
+    run_command, tmp_path, optional_list, answer, expected
+):
+    """Two lists, each numbered 1, 2 in order: the steps of each list are removable. With the
+    steps of one list optional, the step is chosen with the seed among those of the other
+    (positions among all steps, from 1), and only the steps of its own list are numbered
+    again."""
+    world = world_with(tmp_path, Row(answer, ["kb-001"]))
+    build(run_command, world)
+    subject = world.first("pa")
+    position = chosen(SEED, subject, "step", sorted(expected))
+    item = world.item(f"{subject}/correct/known-bad")
+    assert item["kind"] == "step_removed", item
+    step_lines = [line for line in answer.split("\n") if line[:1].isdigit()]
+    assert item["change"] == {
+        "step": position,
+        "number": step_lines[position - 1][0],
+        "removed": step_lines[position - 1],
+    }
+    assert item["answer_sha256"] == sha256(expected[position]), optional_list
+
+
 # --- Numbers -----------------------------------------------------------------------------------
 
 
@@ -318,6 +477,54 @@ def test_the_number_is_chosen_with_the_seed_among_the_occurrences(run_command, t
     assert item["answer_sha256"] == sha256(" ".join(words))
 
 
+@pytest.mark.parametrize(
+    "answer",
+    [
+        "Open www.wix.com/upgrade/42 to upgrade.",
+        "Read support.wix.com/en/article/123 first.",
+        "Go to wix.com/42?x=7 now.",
+        "See https://x.com/9 for more.",
+        "See [step 3](https://help.example.com/8) for more.",
+    ],
+    ids=["www", "host-and-path", "host-and-query", "scheme", "markdown-link"],
+)
+def test_no_number_of_a_web_address_or_a_link_is_a_number(run_command, tmp_path, answer):
+    """data-model.md, "Web address" (task T077, G2): "a match of `(?:https?://|www\\.)\\S+`
+    (with or without a scheme), or of `(?<![\\w@.-])(?:[A-Za-z0-9-]+\\.)+[A-Za-z]{2,}/\\S*`"; "A
+    number inside it is not a number of the rule"; nor is a number inside a Markdown link. Each
+    answer has no other number and no step, so `fact_changed` does not apply and
+    `other_answer` is left."""
+    world = world_with(tmp_path, Row(answer, ["kb-001"]))
+    build(run_command, world)
+    item = world.item(f"{world.first('pa')}/correct/known-bad")
+    assert item["kind"] == "other_answer", item
+
+
+def test_the_numbers_beside_web_addresses_are_numbers(run_command, tmp_path):
+    """data-model.md, "Web address": "`2.5` and `e.g. 12` are numbers". The answer holds the
+    five addresses and links of the test above and two numbers; the occurrences are 1 (`2.5`)
+    and 2 (`12`), and one of them is chosen with the seed."""
+    answer = (
+        "See www.wix.com/upgrade/42, support.wix.com/en/article/123, wix.com/42?x=7,"
+        " https://x.com/9 and [step 3](https://help.example.com/8) for version 2.5 and e.g. 12"
+        " more."
+    )
+    world = world_with(tmp_path, Row(answer, ["kb-001"]))
+    build(run_command, world)
+    subject = world.first("pa")
+    occurrence = chosen(SEED, subject, "number", [1, 2])
+    number, replacement = {1: ("2.5", "4.5"), 2: ("12", "24")}[occurrence]
+    item = world.item(f"{subject}/correct/known-bad")
+    assert item["kind"] == "fact_changed", item
+    assert item["change"] == {
+        "occurrence": occurrence,
+        "number": number,
+        "replacement": replacement,
+    }
+    changed = {1: "version 4.5 and e.g. 12", 2: "version 2.5 and e.g. 24"}[occurrence]
+    assert item["answer_sha256"] == sha256(answer.replace("version 2.5 and e.g. 12", changed))
+
+
 # --- other_answer ------------------------------------------------------------------------------
 
 
@@ -350,18 +557,20 @@ def test_other_answer_takes_the_gold_answer_of_an_unrelated_question(run_command
 def test_statement_added_takes_an_eligible_sentence_words_compared_in_lower_case(
     run_command, tmp_path
 ):
-    """`statement_added`: a sentence of an unrelated question "that holds a number or a word
-    that occurs nowhere in the context"; words are compared in lower case, so `OPEN THE
-    EDITOR.` is not eligible against a context that says "Open the editor"; the subject has
-    one place, between its two sentences, where the sentence goes as one space, the sentence,
-    one space."""
+    """`statement_added`: an *eligible sentence* of an unrelated question, one that holds a
+    number or a name that the context does not hold (data-model.md, `known-labels-v2`); names
+    and the words of the context are compared in lower case, so `OPEN THE EDITOR.`, whose
+    names `the` and `editor` are words of a context that says "Open the editor", is not
+    eligible; `Select the **Zebra** font.` (a name in bold) and `Then rest 5 minutes.` (a
+    number) are. The subject has one place, between its two sentences, where the sentence goes
+    as one space, the sentence, one space."""
     subject = Row("Open the editor. Select Publish.", ["kb-001"])
-    other = Row("OPEN THE EDITOR.\n- Select a zebra font. Then rest.", ["kb-002"])
+    other = Row("OPEN THE EDITOR.\n- Select the **Zebra** font. Then rest 5 minutes.", ["kb-002"])
     world = world_with(tmp_path, subject, other)
     build(run_command, world)
     first = world.first("pa")
     sentence = chosen(SEED, first, "added-sentence", [2, 3])
-    text = ["Select a zebra font.", "Then rest."][sentence - 2]
+    text = ["Select the **Zebra** font.", "Then rest 5 minutes."][sentence - 2]
     item = world.item(f"{first}/grounded/known-bad")
     assert item["kind"] == "statement_added", item
     assert item["change"] == {
@@ -374,27 +583,141 @@ def test_statement_added_takes_an_eligible_sentence_words_compared_in_lower_case
     assert item["context_sha256"] == sha256(world.context(["kb-001"]))
 
 
+# The context of the subject's own gold article in the tests of the eligible sentence: it holds
+# no number but those of its passage line (`[1]` and the `001` of its address), and none of the
+# names of the sentences below.
+PLAIN_CONTEXT = "Publish a site\n\nOpen the editor and select Publish."
+# A context that holds the name `Billing` and the number 72.
+BILLING_CONTEXT = "Billing\n\nOpen Billing and wait 72 hours for the change."
+
+
+def grounded_bad_of(run_command, tmp_path, contents: str, sentences: list[str]) -> tuple:
+    """The known-bad item for *grounded* of the subject `Open the editor. Select Publish.`,
+    whose own gold article `kb-001` has these contents and which comes first in item order,
+    and the identifiers of its unrelated questions, whose gold answers are these texts."""
+    articles = dict(ARTICLES, **{"kb-001": contents})
+    subject = Row("Open the editor. Select Publish.", ["kb-001"])
+    others = [Row(text, [f"kb-00{n}"]) for n, text in enumerate(sentences, 2)]
+    world = RuleWorld(tmp_path, SEED, articles, {"pa": [subject, *others], "pb": pb_rows()})
+    build(run_command, world)
+    first = world.first("pa")
+    unrelated = [world.first("pa", n) for n in range(1, len(sentences) + 1)]
+    return world.item(f"{first}/grounded/known-bad"), first, unrelated, world
+
+
+@pytest.mark.parametrize(
+    ("sentence", "contents"),
+    [
+        ("Let me know if you need help with step 2.", PLAIN_CONTEXT),
+        ("Hi Anna, thanks for reaching out.", PLAIN_CONTEXT),
+        ("Feel free to contact Wix Customer Care.", PLAIN_CONTEXT),
+        ("Is it in **Billing**?", PLAIN_CONTEXT),
+        ("Enter the domain name and copy the two name servers.", PLAIN_CONTEXT),
+        ("Open **Billing** and wait 72 hours.", BILLING_CONTEXT),
+        ("Billing is in the menu.", PLAIN_CONTEXT),
+    ],
+    ids=[
+        "courtesy-with-a-missing-number",
+        "greeting",
+        "offer-of-help",
+        "question-back",
+        "missing-words-no-number-no-name",
+        "number-and-name-in-the-context",
+        "capital-only-on-the-first-word",
+    ],
+)
+def test_a_sentence_that_is_not_eligible_is_never_added(run_command, tmp_path, sentence, contents):
+    """data-model.md, "Courtesy sentence" and "Eligible sentence" (task T077, G1): a courtesy
+    sentence is not eligible, even when it holds a number that the context lacks (`step 2`);
+    nor is a sentence whose number or name the context holds, nor one whose only missing words
+    are other words ("it may say nothing that the context does not support"), nor one with a
+    capital only on its first word. The only unrelated question has this one sentence, so
+    `statement_added` does not apply, and the subject, first in item order, gets
+    `other_context`. (`known-labels-v1` took any sentence with a word that the context
+    lacks.)"""
+    item, _, unrelated, world = grounded_bad_of(run_command, tmp_path, contents, [sentence])
+    assert item["kind"] == "other_context", (
+        f"the sentence {sentence!r} is not eligible against the context {contents!r}; got {item}"
+    )
+    assert item["change"] == {
+        "question_id": unrelated[0],
+        "article_ids": world.rows[unrelated[0]].article_ids,
+    }
+
+
+@pytest.mark.parametrize(
+    "sentence",
+    [
+        "It can take up to 72 hours.",
+        "Open **Billing** to see it.",
+        "Then go to Billing and Payments.",
+    ],
+    ids=["missing-number", "missing-name-in-bold", "missing-names-with-capitals"],
+)
+def test_a_sentence_with_a_missing_number_or_name_is_eligible(run_command, tmp_path, sentence):
+    """data-model.md, "Eligible sentence": a sentence that is not a courtesy sentence and holds
+    a number (`72`) or a name (`Billing` in bold; `Billing` and `Payments` with capitals, not
+    the first word) that the context does not hold. It is added at the subject's one place."""
+    item, _, unrelated, world = grounded_bad_of(run_command, tmp_path, PLAIN_CONTEXT, [sentence])
+    assert item["kind"] == "statement_added", item
+    assert item["change"] == {
+        "question_id": unrelated[0],
+        "sentence": 1,
+        "text": sentence,
+        "place": 1,
+    }
+    assert item["answer_sha256"] == sha256(f"Open the editor. {sentence} Select Publish.")
+    assert item["context_sha256"] == sha256(world.context(["kb-001"]))
+
+
+def test_statement_added_does_not_apply_when_no_unrelated_question_has_an_eligible_sentence(
+    run_command, tmp_path
+):
+    """data-model.md, "Which kinds apply": `statement_added` applies when "at least one
+    unrelated question has an eligible sentence for the question". Both unrelated questions
+    have only sentences that are not eligible (a greeting, an offer of help with a number, a
+    question back, missing words without a number or a name), so the turns rule gives the
+    subject, first in item order, `other_context`, its article ids those of the unrelated
+    question chosen with the seed."""
+    item, first, unrelated, world = grounded_bad_of(
+        run_command,
+        tmp_path,
+        PLAIN_CONTEXT,
+        [
+            "Hi Anna, thanks for reaching out. Let me know if you need help with step 2.",
+            "Is it in **Billing**? Enter the domain name and copy the two name servers.",
+        ],
+    )
+    assert item["kind"] == "other_context", item
+    other = chosen(SEED, first, "other-context", sorted(unrelated))
+    assert item["change"] == {
+        "question_id": other,
+        "article_ids": world.rows[other].article_ids,
+    }
+
+
 def test_places_lie_between_sentences_of_a_line_and_at_line_ends(run_command, tmp_path):
     """ "Places": each white-space run between two sentences of one line (the sentence put as one
     space, the sentence, one space), and the end of each line that is not empty and is followed
     by a line that is not empty somewhere after it (put as LF and the sentence); counted in text
     order. Here: place 1 between the two sentences of the first line, place 2 at its end; the
-    empty line and the last line give none."""
+    empty line and the last line give none. The sentence added holds the name `Zebra`, which
+    the context lacks."""
     subject = Row("Open the editor.  Select Publish.\n\nWait for the page", ["kb-001"])
-    other = Row("Choose a zebra font.", ["kb-002"])
+    other = Row("Choose the Zebra font.", ["kb-002"])
     world = world_with(tmp_path, subject, other)
     build(run_command, world)
     first = world.first("pa")
     place = chosen(SEED, first, "added-place", [1, 2])
     expected = {
-        1: "Open the editor. Choose a zebra font. Select Publish.\n\nWait for the page",
-        2: "Open the editor.  Select Publish.\nChoose a zebra font.\n\nWait for the page",
+        1: "Open the editor. Choose the Zebra font. Select Publish.\n\nWait for the page",
+        2: "Open the editor.  Select Publish.\nChoose the Zebra font.\n\nWait for the page",
     }[place]
     item = world.item(f"{first}/grounded/known-bad")
     assert item["change"] == {
         "question_id": world.first("pa", 1),
         "sentence": 1,
-        "text": "Choose a zebra font.",
+        "text": "Choose the Zebra font.",
         "place": place,
     }
     assert item["answer_sha256"] == sha256(expected)
@@ -563,12 +886,14 @@ def test_the_kinds_of_grounded_take_turns_and_repeat_when_one_does_not_apply(run
     `statement_added` when it applies; each next takes the other kind when it applies,
     otherwise the same. The third answer is one sentence on one line: it has no place, so
     `statement_added` does not apply to it and it repeats `other_context`; the fourth then
-    takes `statement_added`."""
+    takes `statement_added`. Every answer's first sentence holds a name (`Zebra`, `Purple`,
+    `Blue`, `Orange`) that the contexts lack, so each question has an unrelated question with
+    an eligible sentence."""
     answers = [
-        "Choose a zebra font. Then rest.",
-        "Open a purple page. Then wait.",
-        "One sentence only",
-        "Close the orange tab. Then leave.",
+        "Choose the Zebra font. Then rest.",
+        "Open the Purple page. Then wait.",
+        "Open the Blue menu",
+        "Close the Orange tab. Then leave.",
     ]
     world = kinds_world(tmp_path, answers)
     assert grounded_kinds(run_command, world) == [
@@ -585,10 +910,10 @@ def test_the_first_takes_other_context_when_statement_added_does_not_apply(run_c
     """The same rule when the first question has no place: it takes `other_context`, and the
     second, to which both apply, takes `statement_added`."""
     answers = [
-        "One sentence only",
-        "Open a purple page. Then wait.",
-        "Choose a zebra font. Then rest.",
-        "Close the orange tab. Then leave.",
+        "Open the Blue menu",
+        "Open the Purple page. Then wait.",
+        "Choose the Zebra font. Then rest.",
+        "Close the Orange tab. Then leave.",
     ]
     world = kinds_world(tmp_path, answers)
     assert grounded_kinds(run_command, world) == [

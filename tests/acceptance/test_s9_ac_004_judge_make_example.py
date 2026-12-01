@@ -145,7 +145,7 @@ OUTPUT_OF_THE_CONTRACT = [
     "questions: 8",
     "answered questions: 4",
     "largest bound of a request: 0.00215600",
-    "bound of the judging: 0.07962800",
+    "bound of the judging: 0.08075400",
     "items judged: 16",
     "items error: 0",
     "items timeout: 0",

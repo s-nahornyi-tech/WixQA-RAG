@@ -1130,3 +1130,19 @@ def judge_check_data():
     _remove_judge_check_paths()
     yield REPOSITORY_ROOT / "data"
     _remove_judge_check_paths()
+
+
+@pytest.fixture
+def judge_check_data_kept():
+    """The paths under `data/` that the checks of spec 009 name, absent before the test and
+    left in place after it.
+
+    For AC-014 alone, the check that calls the judge's provider (task T047): what the command
+    left, the calibration set `data/calibration/`, the judging in `data/runs-judge/` and a record
+    that failed its check in `data/rejected-judgings/`, stays where the command wrote it, so that
+    the workflow of the paid tests can save it and an agent can read it there, as the fixture
+    `provider_runs` does for spec 3's paid check. `data/` is ignored by Git; the next test that
+    uses `judge_check_data` or this fixture removes the paths first.
+    """
+    _remove_judge_check_paths()
+    return REPOSITORY_ROOT / "data"

@@ -1,5 +1,5 @@
-"""Small example datasets written in a test, for the rule `known-labels-v1` of
-specs/009-judge-and-calibration/data-model.md.
+"""Small example datasets written in a test, for the rule `known-labels-v2` of
+specs/009-judge-and-calibration/data-model.md (`known-labels-v1` until 2026-12-01; task T077).
 
 A `RuleWorld` is a temporary repository root with `dataset.json`, a data directory
 `data/rules` (a corpus part `kb` and two question parts `pa` and `pb`, with their manifest) and
@@ -35,8 +35,8 @@ def draw_key(seed: int, identifier: str) -> str:
 
 
 def choice_key(seed: int, question_id: str, purpose: str, candidate: object) -> str:
-    """data-model.md, "Choice key"."""
-    return sha256(f"known-labels-v1:{seed}:{question_id}:{purpose}:{candidate}")
+    """data-model.md, "Choice key": the text starts with the rule's name, `known-labels-v2`."""
+    return sha256(f"known-labels-v2:{seed}:{question_id}:{purpose}:{candidate}")
 
 
 def chosen(seed: int, question_id: str, purpose: str, candidates: list) -> object:

@@ -44,7 +44,7 @@ def test_ac_015_the_record_of_calibration_001_holds_400_items():
     document = json.loads(data)
     assert data == (json.dumps(document, indent=2, ensure_ascii=False) + "\n").encode()
     assert document["name"] == "calibration-001"
-    assert document["rule"] == "known-labels-v1"
+    assert document["rule"] == "known-labels-v2"
     assert document["question_set"]["version"] == "golden-001"
     assert document["question_set"]["role"] == "golden"
     assert document["draw"]["method"] == "sha256-order-v1"

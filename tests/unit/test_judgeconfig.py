@@ -114,24 +114,25 @@ RUBRIC_GROUNDED = (
     "accept or reject."
 )
 
-# data-model.md, "What the example judging gives": the bounds with 2 calls.
+# data-model.md, "What the example judging gives": the bounds with 2 calls, of the items of the
+# calibration set `example` under `known-labels-v2` (task T076).
 ITEM_BOUNDS = [
     "0.002874",
     "0.002874",
     "0.003158",
-    "0.003280",
+    "0.003444",
     "0.003404",
     "0.003404",
     "0.004312",
-    "0.003336",
+    "0.003464",
     "0.002884",
     "0.002840",
     "0.003240",
-    "0.003330",
+    "0.003482",
     "0.002916",
-    "0.003000",
+    "0.002960",
     "0.003844",
-    "0.003316",
+    "0.004038",
 ]
 ANSWER_BOUNDS = {
     "hxa-001": "0.006836",

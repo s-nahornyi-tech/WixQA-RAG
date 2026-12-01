@@ -7,7 +7,7 @@
   "stand_ins": true,
   "calibration_set": {
     "name": "example",
-    "fingerprint": "0ceb0c845551a059b54065e3558787fc5898fcbcd267c5245a9cdfa6dc670687"
+    "fingerprint": "360fca3b9092276f9d695a6a062dd8e16d58f032334cc3905e27c81be9e81c2d"
   },
   "question_set": {
     "version": "harness",
@@ -51,7 +51,7 @@
   },
   "budget_usd": 2.0,
   "spent_usd": 0.01184001,
-  "bound_of_the_judging_usd": 0.079628,
+  "bound_of_the_judging_usd": 0.080754,
   "calls_at_bound": 0,
   "calls_above_bound": 0,
   "replies_off_price": 0

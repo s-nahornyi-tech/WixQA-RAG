@@ -14,6 +14,10 @@ Covers:
   that differs, naming it; one line per item that differs, naming the item and every field
   that differs with both values; a record, a question set or a dataset copy that cannot be
   read ends the check as `not carried out` with exit code 2;
+- (task T078, S1) data-model.md, "The check of a calibration set" and "The revision at the
+  build": a dataset copy at another revision than the record's, or than the question set's,
+  ends the check or the build as `not carried out` with its reason, before anything is made and
+  with nothing written;
 - contracts/records.md, "Python names": `calibration.py` "Reads files only; imports neither the
   store nor a provider".
 
@@ -308,7 +312,9 @@ def test_an_item_with_two_changed_fields_gives_one_line_with_both_values(
     def change(document):
         item = document["items"][7]  # hxa-003/grounded/known-bad, of the kind other_context
         assert item["id"] == "hxa-003/grounded/known-bad"
-        item["change"] = {"question_id": "hxa-002", "article_ids": ["hx-002"]}
+        # Under `known-labels-v2` the record names `hxa-002` (data-model.md, the table of the
+        # items); the change names the other unrelated question, `hxa-005`.
+        item["change"] = {"question_id": "hxa-005", "article_ids": ["hx-005"]}
         item["context_sha256"] = new_hash
 
     change_record(example_dir, change)
@@ -321,7 +327,7 @@ def test_an_item_with_two_changed_fields_gives_one_line_with_both_values(
         "change",
         "context_sha256",
         new_hash,
-        "bf6514c1b4a33e0f32da36480fd4677a40d65c96de102273f7427dc7a6c1d6af",
+        "f6e1fd6ee93c70729391ca813c7fc40b4117860721f392292f7873f99058e489",
         "hxa-002",
         "hxa-005",
     ):
@@ -363,6 +369,74 @@ def test_what_cannot_be_read_ends_the_check_as_not_carried_out(
     assert result.exit_code == 2, output(result)
     assert result.last_line == "calibration check: not carried out", output(result)
     assert result.reasons, "a `reason:` line stands before `not carried out`"
+
+
+# --- The revision of the dataset copy (task T078, S1) --------------------------------------------
+
+# A full commit hash that is neither the revision `null` of the example data nor any pinned one.
+OTHER_REVISION = "0123456789abcdef0123456789abcdef01234567"
+
+
+def set_manifest_revision(harness_copy, revision: str | None) -> None:
+    file = harness_copy.data_dir / "manifest.json"
+    manifest = json.loads(file.read_text(encoding="utf-8"))
+    manifest["revision"] = revision
+    file.write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")
+
+
+def test_a_dataset_copy_at_another_revision_ends_the_check_as_not_carried_out(
+    run_command, harness_copy, example_dir
+):
+    """data-model.md, "The check of a calibration set"; contracts/cli.md, "`calibration
+    check`" (FR-013, "from the dataset copy at the recorded revision"): a copy whose manifest
+    names another revision than the record's `dataset.revision` ends the check as `not carried
+    out`, exit code 2, "before any item is made again", with `reason: the dataset copy <DIR> is
+    at the revision <a>, and the calibration set <NAME> was made at the revision <b>` (`none`
+    for `null`), and no `difference:` line."""
+    assert json.loads((example_dir / "example.json").read_text())["dataset"]["revision"] is None
+    set_manifest_revision(harness_copy, OTHER_REVISION)
+    before = files(harness_copy.root)
+    result = run_command(check_line(), cwd=harness_copy.root)
+    assert result.exit_code == 2, output(result)
+    assert result.last_line == "calibration check: not carried out", output(result)
+    assert result.reasons == [
+        f"the dataset copy data/harness is at the revision {OTHER_REVISION}, and the"
+        " calibration set example was made at the revision none"
+    ], output(result)
+    assert result.lines[-2].startswith("reason: "), "the reason stands before the verdict"
+    assert result.differences == [], "no item is made again, so no `difference:` line"
+    assert files(harness_copy.root) == before, "the check writes nothing"
+
+
+@pytest.mark.parametrize(
+    ("set_revision", "copy_revision"),
+    [(OTHER_REVISION, None), (None, OTHER_REVISION)],
+    ids=["question-set-at-another-revision", "copy-at-another-revision"],
+)
+def test_a_build_from_a_question_set_of_another_revision_is_not_carried_out(
+    run_command, harness_copy, set_revision, copy_revision
+):
+    """data-model.md, "The revision at the build"; contracts/cli.md, "`calibration build`": a
+    dataset copy at another revision than the question set's `dataset.revision` ends the build
+    as `not carried out`, exit code 2, with `reason: the dataset copy <DIR> is at the revision
+    <a>, and the question set <V> was drawn at the revision <b>`, and nothing is written."""
+    if set_revision is not None:
+        harness_copy.change_record(
+            "harness", lambda document: document["dataset"].update(revision=set_revision)
+        )
+    if copy_revision is not None:
+        set_manifest_revision(harness_copy, copy_revision)
+    before = files(harness_copy.root)
+    result = run_command(build_line(), cwd=harness_copy.root)
+    assert result.exit_code == 2, output(result)
+    assert result.last_line == "calibration build: not carried out", output(result)
+    assert result.reasons == [
+        f"the dataset copy data/harness is at the revision {copy_revision or 'none'}, and the"
+        f" question set harness was drawn at the revision {set_revision or 'none'}"
+    ], output(result)
+    assert result.lines[-2].startswith("reason: "), "the reason stands before the verdict"
+    assert files(harness_copy.root) == before, "nothing is written"
+    assert not (harness_copy.root / "data" / "cal").exists()
 
 
 # --- The module ---------------------------------------------------------------------------------

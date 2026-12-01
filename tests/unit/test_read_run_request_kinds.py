@@ -20,6 +20,10 @@ Covers specs/009-judge-and-calibration/contracts/workflow.md, "The request file 
 - the kinds `run` and `depth` and `run:baseline` give what they gave, also next to entries of
   the new kinds, and the request file of this feature (contracts/records.md,
   "`specs/009-judge-and-calibration/runs.json`") gives both of its entries.
+- (task T081; contracts/workflow.md, "The free build needs no key") the notice of the kind
+  `calibration` is titled `calibration set`, of the kind `judging` `judging`, and those of the
+  kinds `run` and `depth` keep `paid run`; a refusal is titled `run label: not made`, since the
+  kind is not known yet.
 
 The script runs as the workflow runs it: `bash`, from the root of a temporary Git checkout,
 with `LABEL`, `BRANCH` and `GITHUB_OUTPUT` in its environment; no network, no key.
@@ -321,3 +325,50 @@ def test_the_request_file_of_this_feature_gives_both_entries(checkout):
     done = checkout.run("run:judge-001")
     assert done.returncode == 0, done.stdout + done.stderr
     assert done.outputs == JUDGING_OUTPUTS
+
+
+# --- The titles of the annotations (task T081) ----------------------------------------------------
+
+
+def notices(done) -> list[str]:
+    return [line for line in done.stdout.splitlines() if line.startswith("::notice")]
+
+
+@pytest.mark.parametrize(
+    ("label", "title"),
+    [
+        ("run:calibration-001", "calibration set"),
+        ("run:judge-001", "judging"),
+        ("run:exp-k10", "paid run"),
+        ("run:depth", "paid run"),
+    ],
+)
+def test_the_notice_of_each_kind_has_its_title(checkout, label, title):
+    """contracts/workflow.md, "The free build needs no key": "`read-run-request.sh` titles (...)
+    its notice for the kind `calibration` `calibration set` and for the kind `judging`
+    `judging`; its other notices keep `paid run`"."""
+    checkout.stand_ins([RUN, DEPTH, CALIBRATION, JUDGING])
+    done = checkout.run(label)
+    assert done.returncode == 0, done.stdout + done.stderr
+    found = notices(done)
+    assert len(found) == 1, done.stdout
+    assert found[0].startswith(f"::notice title={title}::"), found[0]
+
+
+@pytest.mark.parametrize(
+    ("entries", "label"),
+    [
+        ([CALIBRATION | {"size": 99}, JUDGING], "run:calibration-001"),
+        ([CALIBRATION, JUDGING | {"budget": 2.0}], "run:judge-001"),
+        ([CALIBRATION, JUDGING], "run:absent"),
+    ],
+    ids=["calibration", "judging", "no-entry"],
+)
+def test_a_refusal_is_titled_run_label_not_made(checkout, entries, label):
+    """ "`read-run-request.sh` titles its refusals `run label: not made`", because the kind is
+    not known yet when a request is refused."""
+    checkout.stand_ins(entries)
+    done = checkout.run(label)
+    assert_refused(done, label)
+    errors = [line for line in done.stdout.splitlines() if line.startswith("::error")]
+    assert all(line.startswith("::error title=run label: not made::") for line in errors), errors
