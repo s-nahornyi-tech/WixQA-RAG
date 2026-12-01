@@ -33,9 +33,12 @@
 # "example" with one selection of tests, those marked "paid". Today those are two tests: spec 3's,
 # which asks three questions of the example data with the real providers, with a budget of 0.01
 # US dollar, and AC-014 of spec 009, which judges the example run with the judge's provider, with
-# a budget of 0.10 US dollar. What the tests left in data/runs-provider/ and the output of the
-# tests are saved as an artifact. Nothing is recorded in the repository. No other scope runs a
-# test marked "paid".
+# a budget of 0.10 US dollar. What the tests left under data/ (spec 3's run in
+# data/runs-provider/; AC-014's calibration set in data/calibration/ and its judging in
+# data/runs-judge/; a record that failed its check in data/rejected-runs/ or
+# data/rejected-judgings/) and the output of the tests are searched for the provider key and
+# saved as an artifact. Nothing is recorded in the repository. No other scope runs a test marked
+# "paid".
 #
 # Label "run:<name>", after the owner's go-ahead for that run: the job "make a run" reads the
 # request of the label, restores every index that has a snapshot record, fetches the dataset, and
@@ -90,12 +93,25 @@
 # same job judges the run that the line "- Baseline run:" of PROJECT.md names, with the calibration
 # set that its line "- Calibration set:" names and the judge config of the entry. It restores no
 # snapshot, fetches the dataset, and types the command of AC-016 of spec 009 once: "judge make",
-# the only step of the judging that receives the provider key, then "judge check". Exit code 0, a
-# complete judging, or 3, a judging that stopped at its budget, with "judge check: passed": the two
-# reports "judge report --threshold none", without and with "--per-item", are published, every
-# file is searched for the key, and the job "record the judging" adds the four files of
-# evals/runs/<run id>/judgings/<judging id>/ to the branch in one commit. After exit code 3 that
-# job then fails. Anything else records nothing.
+# the only step of the judging that receives the provider key, then "judge check". Exit code 0 or
+# 3, a judging that stopped at its budget, with "judge check: passed": the two reports "judge
+# report --threshold none", without and with "--per-item", are published, every file is searched
+# for the key, and the job "record the judging" adds the four files of
+# evals/runs/<run id>/judgings/<judging id>/ to the branch in one commit. Exit code 0 alone does
+# not say that the judging is complete: an item or an answered question may have ended as error,
+# timeout or call_limit. The judging is complete only when the exit code is 0 and its
+# summary.json says "complete": true, which the job reads and compares with the line "judging
+# complete:" of the output of "judge make"; when they disagree, or exit code 3 comes with true,
+# nothing is recorded. After exit code 3, or after exit code 0 with "complete": false, the job
+# "record the judging" fails after its commit, and its error gives the reason and, for exit code
+# 0, the counts of error, timeout and call_limit from summary.json
+# (specs/009-judge-and-calibration/contracts/workflow.md, "What the workflow reads"). Anything
+# else records nothing.
+#
+# Only the build of a calibration set needs no provider key: for every other kind of request
+# the job "make a run" confirms that the key is set right after it has read the request, before
+# anything is installed (specs/009-judge-and-calibration/contracts/workflow.md, "The free build
+# needs no key").
 #
 # Reasons for each choice: specs/001-corpus-and-audit/research.md, sections 3, 4, 6 and 7,
 # specs/002-evaluation-harness/research.md, sections 13 and 14,
@@ -386,11 +402,13 @@ jobs:
           --verdicts
           "${RUNNER_TEMP}/paid-check/junit-paid.xml"
 
-      # What the paid test left, copied to the folder outside the checkout that holds its output:
-      # the runs directory data/runs-provider/ and, when a record did not pass its check,
-      # data/rejected-runs/. Before anything is saved, every file is searched for the provider
-      # key; when it is found, the files are deleted and nothing is saved. The key is given to
-      # grep through a file descriptor and is not printed.
+      # What the paid tests left, copied to the folder outside the checkout that holds their
+      # output: of spec 3's test, the runs directory data/runs-provider/ and, when a record did
+      # not pass its check, data/rejected-runs/; of AC-014 of spec 009, the calibration set in
+      # data/calibration/, the judging in data/runs-judge/ and, when a judging did not pass its
+      # check, data/rejected-judgings/. Before anything is saved, every file is searched for the
+      # provider key; when it is found, the files are deleted and nothing is saved. The key is
+      # given to grep through a file descriptor and is not printed.
       - name: Collect what the paid tests left
         id: paid_files
         if: ${{ !cancelled() && (steps.tests_paid.outcome == 'success' || steps.tests_paid.outcome == 'failure') }}
@@ -398,7 +416,7 @@ jobs:
           OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
         run: |
           folder="${RUNNER_TEMP}/paid-check"
-          for left in runs-provider rejected-runs; do
+          for left in runs-provider rejected-runs calibration runs-judge rejected-judgings; do
             if [ -d "data/${left}" ]; then
               cp -R "data/${left}" "${folder}/${left}"
             fi
@@ -998,12 +1016,15 @@ jobs:
       # Set only when "judge make" ended with exit code 0 or 3, "judge check" passed, the only new
       # files are the four of the judging and every step of this job succeeded; the job "record
       # the judging" starts only then. The SHA-256 values are those of judging.json, items.jsonl,
-      # questions.jsonl and summary.json, in that order, separated by spaces.
+      # questions.jsonl and summary.json, in that order, separated by spaces. "judging_complete"
+      # is "true" or "false", as "complete" of summary.json says, and agrees with the line
+      # "judging complete:" of the output of "judge make".
       judging_id: ${{ steps.prepared_judging.outputs.judging_id }}
       judging_run_id: ${{ steps.prepared_judging.outputs.run_id }}
       judging_sums: ${{ steps.prepared_judging.outputs.sums }}
       judging_commit: ${{ steps.prepared_judging.outputs.commit }}
       judging_code: ${{ steps.prepared_judging.outputs.code }}
+      judging_complete: ${{ steps.prepared_judging.outputs.complete }}
       judging_name: ${{ steps.prepared_judging.outputs.name }}
       judging_artifact: ${{ steps.prepared_judging.outputs.artifact }}
 
@@ -1029,27 +1050,24 @@ jobs:
       DATABASE_URL: postgresql://postgres@localhost:5432/wixqa
 
     steps:
-      # Before anything is installed or paid for: a run is never made for main, because its
-      # record could not be added there, never without the key, and never for a label that is
-      # not "run:" followed by a name of a run.
+      # Before anything is installed or paid for, the two checks that hold for every kind of
+      # request: nothing is made for main, because its record could not be added there, and
+      # nothing for a label that is not "run:" followed by a name of a run. The kind is not known
+      # yet, so the errors are titled "run label: not made". Whether the provider key is set is
+      # confirmed after the request is read, for every kind but "calibration", which needs no key
+      # (specs/009-judge-and-calibration/contracts/workflow.md, "The free build needs no key").
       - name: Read the label
         env:
           BRANCH: ${{ github.head_ref }}
           LABEL: ${{ github.event.label.name }}
-          # Only "true" or "false" reaches this step, never the key.
-          PROVIDER_KEY_IS_SET: ${{ secrets.OPENAI_API_KEY != '' }}
         run: |
           if [ -z "${BRANCH}" ] || [ "${BRANCH}" = "main" ]; then
-            echo "::error title=paid run: not made::The run is not made: its record is added only to a branch other than main, because main changes only through pull requests."
-            exit 1
-          fi
-          if [ "${PROVIDER_KEY_IS_SET}" != "true" ]; then
-            echo "::error title=paid run: not made::The run is not made: the repository secret OPENAI_API_KEY is not set."
+            echo "::error title=run label: not made::The run is not made: its record is added only to a branch other than main, because main changes only through pull requests."
             exit 1
           fi
           name="${LABEL#run:}"
           if [[ ! "${name}" =~ ^[a-z0-9]+(-[a-z0-9]+)*$ ]] || [ "${#name}" -gt 40 ]; then
-            echo "::error title=paid run: not made::The label ${LABEL} starts no run: \"${name}\" is not a name of a run. Nothing was installed or spent."
+            echo "::error title=run label: not made::The label ${LABEL} starts no run: \"${name}\" is not a name of a run. Nothing was installed or spent."
             exit 1
           fi
 
@@ -1070,6 +1088,26 @@ jobs:
           BRANCH: ${{ github.head_ref }}
           LABEL: ${{ github.event.label.name }}
         run: bash .github/scripts/read-run-request.sh
+
+      # Before anything is installed or paid for, for every request but the build of a
+      # calibration set: the kind "run" (for which the script writes no output "kind"),
+      # "run:baseline", "depth" and "judging". Only "true" or "false" reaches this step, never
+      # the key. The kind "calibration" is free, and no step of it receives the key.
+      - name: Confirm that the provider key is set
+        if: ${{ steps.request.outputs.kind != 'calibration' }}
+        env:
+          KIND: ${{ steps.request.outputs.kind }}
+          PROVIDER_KEY_IS_SET: ${{ secrets.OPENAI_API_KEY != '' }}
+        run: |
+          if [ "${PROVIDER_KEY_IS_SET}" = "true" ]; then
+            exit 0
+          fi
+          if [ "${KIND}" = "judging" ]; then
+            echo "::error title=judging: not made::The judging is not made: the repository secret OPENAI_API_KEY is not set."
+          else
+            echo "::error title=paid run: not made::The run is not made: the repository secret OPENAI_API_KEY is not set."
+          fi
+          exit 1
 
       # From the config of the request, before anything is installed, with no secret: the name of
       # the recipe of a reranker that "reranking.enabled" names, or nothing
@@ -1099,10 +1137,13 @@ jobs:
           fi
           echo "recipe=${recipe}" >> "${GITHUB_OUTPUT}"
 
+      # Titled by the kind of the request: "calibration set" for the free build of a calibration
+      # set, "paid run" for every other kind, as before.
       - name: Publish the commit
         env:
           LABEL: ${{ github.event.label.name }}
-        run: echo "::notice title=paid run::label ${LABEL}, commit $(git rev-parse HEAD)"
+          TITLE: ${{ steps.request.outputs.kind == 'calibration' && 'calibration set' || 'paid run' }}
+        run: echo "::notice title=${TITLE}::label ${LABEL}, commit $(git rev-parse HEAD)"
 
       # The uv version comes from the range in pyproject.toml ([tool.uv] required-version).
       - name: Set up uv
@@ -2119,8 +2160,11 @@ jobs:
 
           cat "${folder}/judge-make.txt"
           section "The judging ${NAME}: what judge make printed (exit code ${CODE:-none})" "${folder}/judge-make.txt"
-          if [ -n "${JUDGING_ID}" ] && [ "${CODE}" = "0" ]; then
+          if [ -n "${JUDGING_ID}" ] && [ "${CODE}" = "0" ] \
+            && grep --quiet --line-regexp --fixed-strings "judging complete: yes" "${folder}/judge-make.txt"; then
             annotate notice "judging ${JUDGING_ID}: complete" "$(first_lines 60 "${folder}/judge-make.txt")"
+          elif [ -n "${JUDGING_ID}" ] && [ "${CODE}" = "0" ]; then
+            annotate warning "judging ${JUDGING_ID}: incomplete, an item or a question was not judged" "$(first_lines 60 "${folder}/judge-make.txt")"
           elif [ -n "${JUDGING_ID}" ] && [ "${CODE}" = "3" ]; then
             annotate warning "judging ${JUDGING_ID}: incomplete, stopped at its budget" "$(first_lines 60 "${folder}/judge-make.txt")"
           else
@@ -2199,6 +2243,14 @@ jobs:
       # exactly its four files, unchanged since the command ended, name its own judging and run,
       # state that it used no stand-in and that the code did not differ from its commit, which has
       # to be the commit of this checkout. Nothing is recorded for main.
+      #
+      # Exit code 0 does not say that the judging is complete: "judge make" also ends with "done"
+      # and exit code 0 when an item or an answered question ended as error, timeout or
+      # call_limit. So "complete" is read from summary.json of the record and handed over next to
+      # the code; it has to agree with the line "judging complete:" of the output of "judge make"
+      # ("yes" with true, "no" with false), and exit code 3 has to come with false. Otherwise
+      # nothing is handed over, and nothing is recorded
+      # (specs/009-judge-and-calibration/contracts/workflow.md, "What the workflow reads").
       - name: Hand the judging over to be recorded
         id: prepared_judging
         if: ${{ success() && steps.judging_outcome.outputs.judging_id != '' }}
@@ -2232,6 +2284,17 @@ jobs:
           commit="$(git rev-parse HEAD)"
           [ "$(jq --raw-output '.commit' "${record}/judging.json")" = "${commit}" ] \
             || stop "judging.json does not name ${commit}, the commit of this checkout."
+          complete="$(jq --raw-output '.complete' "${record}/summary.json" || true)"
+          [ "${complete}" = "true" ] || [ "${complete}" = "false" ] \
+            || stop "summary.json does not state \"complete\" as true or false."
+          line="$(grep --extended-regexp --line-regexp 'judging complete: (yes|no)' \
+            "${RUNNER_TEMP}/judging-record/output/judge-make.txt" || true)"
+          case "${complete}/${line}" in
+            "true/judging complete: yes" | "false/judging complete: no") ;;
+            *) stop "summary.json says \"complete\": ${complete}, and the output of judge make does not say \"judging complete: $([ "${complete}" = "true" ] && echo yes || echo no)\" on one line of its own." ;;
+          esac
+          [ "${CODE}" != "3" ] || [ "${complete}" = "false" ] \
+            || stop "The command ended with exit code 3, and summary.json says that the judging is complete."
           sums=""
           for file in judging.json items.jsonl questions.jsonl summary.json; do
             sums+="${sums:+ }$(sha256sum "${record}/${file}" | cut --delimiter=' ' --fields=1)"
@@ -2242,6 +2305,7 @@ jobs:
             echo "sums=${sums}"
             echo "commit=${commit}"
             echo "code=${CODE}"
+            echo "complete=${complete}"
             echo "name=${NAME}"
             echo "artifact=${ARTIFACT}"
           } >> "${GITHUB_OUTPUT}"
@@ -2565,7 +2629,7 @@ jobs:
   # evals/runs/<run id>/judgings/<judging id>/ on the branch in one commit. It may write to the
   # contents of the repository, and it runs no code of the repository: it copies files and calls
   # git. It never runs for main. After the commit, its last step fails when the judging is
-  # incomplete.
+  # incomplete: after exit code 3, or when "complete" of its summary.json is not true.
   record-judging:
     name: record the judging
     needs: make-run
@@ -2584,6 +2648,7 @@ jobs:
       SUMS: ${{ needs.make-run.outputs.judging_sums }}
       COMMIT: ${{ needs.make-run.outputs.judging_commit }}
       CODE: ${{ needs.make-run.outputs.judging_code }}
+      COMPLETE: ${{ needs.make-run.outputs.judging_complete }}
       NAME: ${{ needs.make-run.outputs.judging_name }}
       ARTIFACT: ${{ needs.make-run.outputs.judging_artifact }}
       BRANCH: ${{ github.head_ref }}
@@ -2610,6 +2675,7 @@ jobs:
           [[ "${RUN_ID}" =~ ^[0-9]{8}T[0-9]{6}Z-[a-z0-9]+(-[a-z0-9]+)*$ ]] || stop "The run identifier handed over is not valid."
           [[ "${COMMIT}" =~ ^[0-9a-f]{40}$ ]] || stop "The commit handed over is not valid."
           [ "${CODE}" = "0" ] || [ "${CODE}" = "3" ] || stop "The exit code handed over is neither 0 nor 3."
+          [ "${COMPLETE}" = "true" ] || [ "${COMPLETE}" = "false" ] || stop "Whether the judging is complete was not handed over as true or false."
           read -r -a sums <<< "${SUMS}"
           [ "${#sums[@]}" -eq 4 ] || stop "Four SHA-256 values were not handed over."
           files=(judging.json items.jsonl questions.jsonl summary.json)
@@ -2627,6 +2693,8 @@ jobs:
             || stop "judging.json does not name the judging ${JUDGING_ID}."
           [ "$(jq --raw-output '.run_id' "${record}/judging.json")" = "${RUN_ID}" ] \
             || stop "judging.json does not name the run ${RUN_ID}."
+          [ "$(jq --raw-output '.complete' "${record}/summary.json")" = "${COMPLETE}" ] \
+            || stop "summary.json of the artifact does not say \"complete\": ${COMPLETE}, as was handed over."
 
       # The head of the branch. The name is given as a branch, so that nothing else can be
       # checked out under it.
@@ -2677,13 +2745,27 @@ jobs:
           fi
           echo "::notice title=record of the judging::Commit $(git rev-parse HEAD) on ${BRANCH} adds judging.json, items.jsonl, questions.jsonl and summary.json of the judging ${JUDGING_ID} of the run ${RUN_ID}."
 
-      # The judging is on the branch. A judging that stopped at its budget does not give the rates
-      # of the judge on every item, and the workflow must not look as if it were complete: after
-      # exit code 3 the job fails here.
+      # The judging is on the branch. An incomplete judging does not give the rates of the judge
+      # on every item, and the workflow must not look as if it were complete: the job fails here
+      # after exit code 3, a judging that stopped at its budget, and after exit code 0 when
+      # "complete" of summary.json is not true, a judging in which an item or an answered question
+      # ended as error, timeout or call_limit. The second message gives those counts from
+      # summary.json (specs/009-judge-and-calibration/contracts/workflow.md, "What the workflow
+      # reads").
       - name: An incomplete judging fails the workflow
-        if: ${{ needs.make-run.outputs.judging_code == '3' }}
+        if: ${{ needs.make-run.outputs.judging_code == '3' || needs.make-run.outputs.judging_complete != 'true' }}
         run: |
-          echo "::error title=judging ${NAME}::The judging ${JUDGING_ID} was recorded, and it is incomplete: it stopped at its budget before every item and answer was judged (exit code 3)."
+          if [ "${CODE}" = "3" ]; then
+            echo "::error title=judging ${NAME}::The judging ${JUDGING_ID} was recorded, and it is incomplete: it stopped at its budget before every item and answer was judged (exit code 3)."
+            exit 1
+          fi
+          summary="${RUNNER_TEMP}/judging-record/record/summary.json"
+          [ -f "${summary}" ] || summary="evals/runs/${RUN_ID}/judgings/${JUDGING_ID}/summary.json"
+          counts="$(jq --raw-output '[
+              "items: error \(.items.error), timeout \(.items.timeout), call_limit \(.items.call_limit)",
+              "questions: error \(.questions.error), timeout \(.questions.timeout), call_limit \(.questions.call_limit)"
+            ] | join("; ")' "${summary}" 2> /dev/null || true)"
+          echo "::error title=judging ${NAME}::The judging ${JUDGING_ID} was recorded, and it is incomplete: judge make ended with exit code 0, and summary.json says \"complete\": ${COMPLETE:-nothing}, because an item or an answered question ended as error, timeout or call_limit (${counts:-the counts could not be read from summary.json})."
           exit 1
 
 

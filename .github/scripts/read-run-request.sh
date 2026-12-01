@@ -33,13 +33,20 @@
 #
 # Anything else fails with an error that names the label, and no output is written. The outputs
 # are written only when every check passed. Without GITHUB_OUTPUT they are printed instead.
+#
+# The titles of the annotations (specs/009-judge-and-calibration/contracts/workflow.md, "The free
+# build needs no key"): a refusal is titled "run label: not made", since the kind of the request
+# is not known yet; the notice of the kind "calibration" is titled "calibration set", of the kind
+# "judging" "judging", and of the kinds "run" and "depth" "paid run". This script never reads
+# whether the provider key is set: the workflow confirms that in a step of its own, for every
+# kind but "calibration".
 
 set -euo pipefail
 
 output="${GITHUB_OUTPUT:-/dev/stdout}"
 
 refuse() {
-  echo "::error title=paid run: not made::The label ${LABEL} starts no run: $1 Nothing was installed or spent."
+  echo "::error title=run label: not made::The label ${LABEL} starts no run: $1 Nothing was installed or spent."
   exit 1
 }
 
@@ -145,7 +152,7 @@ else
       echo "seed=${seed}"
       echo "artifact=${artifact}"
     } >> "${output}"
-    echo "::notice title=paid run::label ${LABEL}: calibration set ${name}, question set ${question_set}, size ${size}, seed ${seed}, artifact ${artifact}"
+    echo "::notice title=calibration set::label ${LABEL}: calibration set ${name}, question set ${question_set}, size ${size}, seed ${seed}, artifact ${artifact}"
     exit 0
   fi
 
@@ -170,7 +177,7 @@ else
       echo "judge_config=${judge_config}"
       echo "artifact=${artifact}"
     } >> "${output}"
-    echo "::notice title=paid run::label ${LABEL}: judging ${name}, judge config ${judge_config}, artifact ${artifact}"
+    echo "::notice title=judging::label ${LABEL}: judging ${name}, judge config ${judge_config}, artifact ${artifact}"
     exit 0
   fi
 
