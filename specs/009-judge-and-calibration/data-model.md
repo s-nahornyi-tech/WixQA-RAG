@@ -73,29 +73,37 @@ The reply format is the JSON schema of research.md, section 4, sent with `strict
 
 ## Calibration item and calibration set
 
-### The rule `known-labels-v1`
+### The rule `known-labels-v2`
+
+**Why version 2.** The rule of the plan of 2026-11-30 was named `known-labels-v1`. The code review of commit `d3c8c21` found two defects in it: a sentence qualified for `statement_added` when it held any word missing from the context, so a greeting or an offer of help ("Let me know if you need help.") could be added and labelled bad, although FR-006 and the rubric say that such a sentence is not a statement; and `step_removed` numbered every later step of the list "minus 1", so in a list written "1. 1. 1." the steps after the removed one became "0. …", and a number inside a web address without `http` (`www.…/42`) could be chosen by `fact_changed`, which FR-010 excludes. On 2026-12-01 the owner decided to fix the rule before any calibration set is built. No calibration set was built with `known-labels-v1`; the fixed rule is `known-labels-v2`, and the record of every calibration set names it. What changes from v1: the choice key's text (it starts with the rule's name), *Web address*, the steps that can be removed and their renumbering, and the sentences that `statement_added` may add; everything else is as in v1. The words of FR-010 and FR-011 that v2 narrows are amendments C and D of spec.md, which wait for the owner's approval (plan.md, "Points the spec leaves open", 19).
 
 Inputs: a question-set record of the role `golden` whose rule is a draw from exactly two parts; the dataset copy at the set's revision; Q, an even whole number from 2; a seed, a whole number from 0; a name.
 
 **Words.**
 
-- *Choice key* of a candidate for a purpose: the SHA-256, as 64 lower-case hexadecimal characters, of the UTF-8 bytes of `known-labels-v1:<seed>:<question id>:<purpose>:<candidate>`. A choice takes the candidate with the smallest key; equal keys are ordered by the candidate text. The purposes and their candidates are named below.
+- *Choice key* of a candidate for a purpose: the SHA-256, as 64 lower-case hexadecimal characters, of the UTF-8 bytes of `known-labels-v2:<seed>:<question id>:<purpose>:<candidate>`. A choice takes the candidate with the smallest key; equal keys are ordered by the candidate text. The purposes and their candidates are named below.
 - *Unrelated questions* of a question: the other questions of the question set in the same part that have no gold article in common with it, in the order of the record.
 - *Context* of a list of article ids: `pipeline.compose_context` of spec 3 with one passage per article, in the order of the list, the passage being the article's `url` and its whole `contents`: the line `Passages:`, then for each article an empty line, the line `[i] <url>` and its contents.
 - *Step line*: a line of the gold answer that matches `^(\d+)([.)])(\s+)` (no white space before the number). *Extent* of a step: its line and the lines after it that are empty or start with white space, up to the next step line or the next line that is not empty and starts with no white space; trailing empty lines are not part of the extent. *List*: steps in a row whose extents are separated only by empty lines. A step is *optional* when its extent holds the word `optional` (any case, whole word).
-- *Number*: a match of `(?<![\w.,])\d+(?:[.,]\d+)*(?!\w)` that does not begin inside the marker `^\s*\d+[.)]` of a line, inside a Markdown link `[...](...)`, or inside a web address `https?://\S+`. Numbers are counted in text order from 1.
+- *Numbering of a list*, from the numbers of its steps as written (the digits before `.` or `)`): *in order* when the k-th step of the list is written as the decimal number k without a leading zero (`1`, `2`, `3`, …); *alike* when every step of the list is written `1`; *other* in every other case (`3`, `4` continuing an earlier list; `1`, `2`, `4`; `01`, `02`). A list of one step written `1` is in order.
+- *Removable step*: a step that is not optional, whose list has at least two steps, in a gold answer none of whose lists is numbered *other*. A gold answer with a list numbered *other* has no removable step: removing a step of an earlier list numbered in order would leave a gap before a later list that continues its numbering, and a list numbered *other* cannot be renumbered without guessing what was meant.
+- *Number*: a match of `(?<![\w.,])\d+(?:[.,]\d+)*(?!\w)` that does not begin inside the marker `^\s*\d+[.)]` of a line, inside a Markdown link `[...](...)`, or inside a web address. Numbers are counted in text order from 1.
+- *Web address*: a match of `(?:https?://|www\.)\S+` (with or without a scheme), or of `(?<![\w@.-])(?:[A-Za-z0-9-]+\.)+[A-Za-z]{2,}/\S*`, a host of two or more labels whose last label is of letters only, followed by `/` and the rest of the address up to white space (`support.wix.com/en/article/123`, `wix.com/42?x=7`). A number inside it is not a number of the rule; `2.5` and `e.g. 12` are numbers.
 - *Sentences* of a gold answer: for each line in order, the line without a leading list marker (`^\s*(?:[-*+]|\d+[.)])\s+`) and without white space at its two ends; an empty line gives none; the rest is split after every `.`, `?` or `!` that is followed by white space. Counted from 1 over the whole answer.
-- *Words* of a text: its matches of `[^\W_]+`, in lower case.
+- *Words* of a text: its matches of `[^\W_]+`, in lower case. The *first word* of a sentence is its first match.
+- *Courtesy sentence*: a sentence that ends with `?` (after white space at its end is removed), or whose first word, in lower case, is one of `hi`, `hello`, `hey`, `dear`, `thanks`, `thank`, `welcome`, `greetings`, `cheers`, `regards`, `sincerely`, or whose words, in lower case, hold one of these sequences as consecutive words: `let me know`, `let us know`, `feel free`, `hesitate`, `hope this helps`, `hope that helps`, `happy to help`, `glad to help`, `happy to assist`, `glad to assist`, `further help`, `further assistance`, `further questions`, `any questions`, `any other questions`, `any more questions`, `more help`, `need help`, `need assistance`, `need any help`, `reach out`, `contact us`, `good luck`, `best regards`, `kind regards`. These are the greetings, thanks, questions back to the user and offers of further help that FR-006 and the rubric do not count as statements. The list is fixed; no model decides.
+- *Names* of a sentence: the words inside each Markdown bold span, a match of `\*\*([^*\n]+?)\*\*`, and each word that begins with an upper-case letter and is not the first word of the sentence, except `I`; each in lower case. (WixQA's gold answers write the names of the product's pages, buttons and settings in bold or with capitals; how often, the free build shows, research.md, "Not checked", 7.)
+- *Eligible sentence* for a question: a sentence of a gold answer that is not a courtesy sentence and holds a fact that the context of the question's own gold articles does not hold: a number of the sentence (by *Number*) that is the text of no match of `(?<![\w.,])\d+(?:[.,]\d+)*(?!\w)` anywhere in the context (links, web addresses and step markers included, so that a number of the context is never taken for a missing one), or a name of the sentence that is not among the words of the context. A sentence whose only missing words are other words, such as "Enter the domain name and copy the two name servers.", is not eligible: it may say nothing that the context does not support.
 - *Places* of a gold answer, in text order and counted from 1: each white-space run between two sentences of one line (the sentence is put there as one space, the sentence, one space), and the end of each line that is not empty and is followed by a line that is not empty somewhere after it (the sentence is put there as LF and the sentence).
 
 **Which kinds apply to a question.**
 
 | Kind | Criterion | Applies when |
 |---|---|---|
-| `step_removed` | correct | The gold answer has at least two step lines, and at least one step is not optional |
+| `step_removed` | correct | The gold answer has at least one removable step |
 | `fact_changed` | correct | The gold answer has at least one number |
 | `other_answer` | correct | The question has at least one unrelated question |
-| `statement_added` | grounded | At least one unrelated question has a sentence that holds a word that the context of the question's own gold articles does not hold, and the gold answer has at least one place |
+| `statement_added` | grounded | At least one unrelated question has an eligible sentence for the question, and the gold answer has at least one place |
 | `other_context` | grounded | The question has at least one unrelated question |
 
 **Drawing.** For each of the two parts, in the order of the set's `rule.take`: the questions of the set in that part, ordered by spec 2's draw key with the seed (`sha256-order-v1:<seed>:<id>`, smallest first, equal keys by identifier). Walking that order, a question is *taken* when at least one known-bad kind of each criterion applies to it, and *skipped* otherwise, with the reason `no known-bad kind of correct applies` or `no known-bad kind of grounded applies` (the first that holds); the walk ends when Q/2 are taken. When a part has fewer than Q/2 questions that can be taken, the build is refused and nothing is written.
@@ -111,11 +119,11 @@ Inputs: a question-set record of the role `golden` whose rule is a draw from exa
 | Kind | Answer text | Context text | `change` | Choices (purpose: candidates) |
 |---|---|---|---|---|
 | `gold` | The gold answer | none | `null` | |
-| `step_removed` | The gold answer without the chosen step: when another step of its list follows, the lines from the step line up to that step line are removed; when it is the last of its list and not the first, the lines from the end of the previous step's extent to the end of its extent; otherwise its extent. Every later step of the same list gets its number minus 1, its marker and spacing kept | none | `step` (its position among all steps, from 1), `number` (its number as written), `removed` (its extent as text) | `step`: the positions of the steps that are not optional |
+| `step_removed` | The gold answer without the chosen step: when another step of its list follows, the lines from the step line up to that step line are removed; when it is the last of its list and not the first, the lines from the end of the previous step's extent to the end of its extent; otherwise its extent. When the list is numbered in order, every later step of the same list gets its number minus 1, its marker and spacing kept; when it is numbered alike, no step is numbered again. Either way the list stays numbered as it was, so the removal leaves no gap and no `0.` | none | `step` (its position among all steps, from 1), `number` (its number as written), `removed` (its extent as text) | `step`: the positions of the removable steps |
 | `fact_changed` | The gold answer with the chosen number replaced: its first digit run *d* becomes 2 × *d* written in decimal, or `1` when *d* is 0; the rest of the number is kept | none | `occurrence`, `number`, `replacement` | `number`: the occurrences 1, 2, … |
 | `other_answer` | The gold answer of the chosen question | none | `question_id` | `other-answer`: the unrelated questions |
 | `gold_with_articles` | The gold answer | Context of the question's `article_ids` | `article_ids` | |
-| `statement_added` | The gold answer with the chosen sentence put at the chosen place | Context of the question's `article_ids` | `question_id`, `sentence`, `text`, `place` | `added-from`: the unrelated questions that have an eligible sentence; `added-sentence`: the positions of the eligible sentences of that question; `added-place`: the places 1, 2, … |
+| `statement_added` | The gold answer with the chosen sentence put at the chosen place | Context of the question's `article_ids` | `question_id`, `sentence`, `text`, `place` | `added-from`: the unrelated questions that have an eligible sentence for the question; `added-sentence`: the positions, among all sentences of that question's gold answer, of its eligible sentences; `added-place`: the places 1, 2, … |
 | `other_context` | The gold answer | Context of the chosen question's `article_ids` | `question_id`, `article_ids` | `other-context`: the unrelated questions |
 
 `answer_sha256` and `context_sha256` (`null` for *correct*) are the SHA-256 of the UTF-8 bytes of the texts. The texts are not stored; they are made again whenever they are needed (FR-008).
@@ -127,7 +135,7 @@ Inputs: a question-set record of the role `golden` whose rule is a draw from exa
 | Field | Meaning |
 |---|---|
 | `name` | The name; the form of a run name of spec 2 |
-| `rule` | `known-labels-v1` |
+| `rule` | `known-labels-v2` |
 | `question_set` | `version`, `role` (`golden`) and `fingerprint` (SHA-256 of the set's file) |
 | `dataset` | `name` and `revision` of the question set |
 | `draw` | `method` (`sha256-order-v1`), `seed`, `questions` (Q), `parts` (each `part` and `questions`, Q/2) |
@@ -136,7 +144,9 @@ Inputs: a question-set record of the role `golden` whose rule is a draw from exa
 | `counts` | `items`; for `correct` and `grounded`: `known_good`, `known_bad`, and `kinds` with the count of each kind (0 included) |
 | `items` | In item order; each: `id`, `question_id`, `part`, `articles` (`single` or `multi`), `criterion`, `known_label` (`good` or `bad`), `kind`, `change`, `answer_sha256`, `context_sha256` |
 
-**The check of a calibration set** (FR-013, `calibration check`): read the record; read the question set it names and confirm its fingerprint; read the dataset copy and confirm its revision; build the set again with the record's question set, Q, seed and name; compare. Each top-level field that differs gives one `difference:` line naming the field. Items are compared by position; each item whose fields differ from the item made again gives one `difference:` line that names the item's identifier in the record and every field that differs, with both values. A record that cannot be read, or whose question set or dataset copy cannot be read, ends the check as `not carried out`.
+**The check of a calibration set** (FR-013, `calibration check`): read the record; read the question set it names and confirm its fingerprint; read the dataset copy and confirm that its revision (the `revision` of its manifest) equals the record's `dataset.revision`; build the set again with the record's question set, Q, seed and name; compare. Each top-level field that differs gives one `difference:` line naming the field. Items are compared by position; each item whose fields differ from the item made again gives one `difference:` line that names the item's identifier in the record and every field that differs, with both values. A record that cannot be read, or whose question set or dataset copy cannot be read, ends the check as `not carried out`. A dataset copy at another revision than the record's ends it as `not carried out` too, before anything is made again, with `reason: the dataset copy <DIR> is at the revision <a>, and the calibration set <NAME> was made at the revision <b>` (`<DIR>` the copy's directory as read, `<a>` and `<b>` the revisions, `none` for `null`): items made from other texts than those the set was made from would differ for a reason that is not a defect of the set (FR-013, "at the recorded revision").
+
+**The revision at the build.** `calibration build` confirms in the same way, once the dataset copy is read and before it draws (so before refusal 5 below), that the dataset copy's revision equals the question set's `dataset.revision`; otherwise it ends as `not carried out` with `reason: the dataset copy <DIR> is at the revision <a>, and the question set <V> was drawn at the revision <b>`, and nothing is written. The record's `dataset.revision` is therefore always the revision of the texts it was made from.
 
 **Refusals of `calibration build`** (nothing written), examined in this order, each with its `reason:` line (`<NAME>`, `<V>` and `<Q>` as typed):
 
@@ -155,7 +165,7 @@ Rows 2 and 6 are the reasons of AC-003 (contracts/cli.md). The tests ask of rows
 
 ### The steps of `judge make`
 
-The command works in this order and ends at the first step that does not hold. Nothing is written and nothing is called until all 13 steps hold.
+The command works in this order and ends at the first step that does not hold. Nothing is written and nothing is called until all 15 steps hold. Steps 14 and 15 were added on 2026-12-01 after the code review of commit `d3c8c21`, as spec 3's steps 6 and 7 of `run make` (spec 3, data-model.md, "The steps before a run"); they stand last so that the numbers of steps 1 to 13, which the tests name, stay as they were.
 
 | Step | Holds when | Otherwise |
 |---|---|---|
@@ -172,6 +182,12 @@ The command works in this order and ends at the first step that does not hold. N
 | 11 | When the runs directory is the registry: `PROJECT.md` has exactly one line `- Calibration set: \`<name>\`…`, and the name is the calibration set's | refused: names the line of `PROJECT.md` |
 | 12 | Every request can be made: each item's texts are made again with the record's hashes, each answered entry has its context; no input limit is above 272,000 | not carried out |
 | 13 | Without `--stand-in`, `OPENAI_API_KEY` is set | not carried out |
+| 14 | The commit of the code can be read; when the runs directory is the registry, the working tree does not differ from that commit | not carried out: `the commit of the code cannot be read`; refused: `the code differs from its commit <hash>` |
+| 15 | No judging of this identifier exists or is left over: none of `<runs dir>/<run id>/judgings/<judging id>`, `<runs dir>/<run id>/judgings.writing/<judging id>` and `data/rejected-judgings/<run id>/<judging id>` exists | refused: `the judging <judging id> exists in <directory>`, `<directory>` the first of the three parents, in that order, that holds it, as a path (`data/runs-judge/20261101T100000Z-example-a/judgings`) |
+
+**Step 14: how the commit is read.** The commit and the state of the working tree are read with `git rev-parse --verify HEAD` and `git status --porcelain`, run in the folder of the package (`src/wixqa_rag/`), not in the current directory, and with the environment of the command. A command typed in a temporary folder that is not a checkout, as the tests do, therefore reads the checkout that holds the package; outside the registry only "can be read" matters there, so the state of the developer's working tree does not change the outcome. Because git honours `GIT_DIR` and `GIT_WORK_TREE`, a test sets them for the command to make the commit unreadable (`GIT_DIR` naming a folder that is no repository) or to point at a temporary checkout whose working tree differs from its commit. An installed copy of the package outside any checkout reads no commit and ends as `not carried out` for every runs directory, as spec 3's rule for `run make` (owner's decision of 2026-11-29). `judging.json` records the commit and `uncommitted_changes`; after step 14 a judging in the registry always records `uncommitted_changes` `false`.
+
+**Step 15: why.** The judging identifier is the start time to the second and the name, so two judgings of one name started in the same second, or a judging left in `judgings.writing/` by a command that was ended from outside, would make the record impossible to write or to move only after every paid call was made. The step refuses before any call.
 
 Then: the bounds are printed; the items are judged in the order of the calibration set, then the questions in the order of the run's question set; before each item and each `answered` question the budget is compared (research.md, section 6); the record is written in `<runs dir>/<run id>/judgings.writing/<judging id>/`, checked, and moved into `<runs dir>/<run id>/judgings/<judging id>/` by one rename, or moved to `data/rejected-judgings/<run id>/<judging id>/` when its check fails; `judgings.writing` is removed when it is empty, as `run make` does with `<runs dir>.writing`; the result lines and the verdict are printed.
 
@@ -267,48 +283,62 @@ The draw keys with the seed 7 are those of spec 2's `harness-half` (specs/002-ev
 
 *Correct*: A(q) = {`fact_changed`, `other_answer`} for all four. The reachable counts with the smallest largest count are (0, 2, 2); in item order `hxa-002` and `hxa-003` take `fact_changed`, `hxb-002` and `hxb-001` `other_answer`. *Grounded*: `statement_added`, `other_context`, `statement_added`, `other_context`.
 
-The choices that had more than one candidate, with their keys (SHA-256 of `known-labels-v1:7:<question>:<purpose>:<candidate>`, first 12 characters):
+The choices that had more than one candidate, with their keys (SHA-256 of `known-labels-v2:7:<question>:<purpose>:<candidate>`, first 12 characters):
 
 | Question | Purpose | Candidates and keys | Chosen |
 |---|---|---|---|
-| `hxa-002` | `added-from` | `hxa-001` 0c6b2d6050b3, `hxa-003` e54ddc18ea9f, `hxa-005` f2a7862b9163 | `hxa-001` |
-| `hxa-002` | `added-sentence` | 1 04b6689f503b, 2 b414d734ee22, 3 df52f5227ec9, 4 9ffb142f7c81 | 1 |
-| `hxa-003` | `other-context` | `hxa-002` a2eef5cda411, `hxa-005` 79ac8cd85b92 | `hxa-005` |
-| `hxb-001` | `other-answer` | `hxb-002` f6219eef5c05, `hxb-003` 2f11298049d8 | `hxb-003` |
-| `hxb-001` | `other-context` | `hxb-002` 329812cf5cd1, `hxb-003` 686159ca11f5 | `hxb-002` |
-| `hxb-002` | `added-sentence` | 1 fce8bea64f0f, 2 d7ddee26c983 | 2 |
-| `hxb-002` | `added-place` | 1 330b9dfa3d08, 2 269e8d405e29 | 2 |
+| `hxa-002` | `added-from` | `hxa-001` 54bc4987d1ab, `hxa-003` 4c5c960bffac | `hxa-003` |
+| `hxa-002` | `added-sentence` | 1 8333557d55ea, 2 11e1f5e78c52, 3 56537f8f2202 | 2 |
+| `hxa-003` | `other-context` | `hxa-002` 2ef126205dd8, `hxa-005` cb831f5c03ef | `hxa-002` |
+| `hxb-001` | `other-answer` | `hxb-002` 16d1b04f2bfe, `hxb-003` e23e77372ed9 | `hxb-002` |
+| `hxb-001` | `other-context` | `hxb-002` fb30d0d5b676, `hxb-003` c0f142ed834f | `hxb-003` |
+| `hxb-002` | `added-place` | 1 a7fa1d692d10, 2 52c42278cc47 | 2 |
 
-The four sentences of `hxa-001`'s gold answer are all eligible for `hxa-002`: each holds a word that the context of `hx-002` does not hold (sentence 1 `domains` and `connect`, sentence 4 `48` among others). Every other choice of the example has one candidate: the number of `hxa-002` (`12`) and of `hxa-003` (`48`); `other-answer` of `hxb-002` (`hxb-003` shares `hx-006` with it, so `hxb-001` is its only unrelated question); `added-from` of `hxb-002` (`hxb-001`, for the same reason); `added-place` of `hxa-002` (its one line has two sentences, so one place). The rows above were computed on 2026-11-30 with `sha256sum`; the record below states the outcome of every choice.
+**The eligible sentences.** For `hxa-002` (context of `hx-002`), the sentences of its three unrelated questions:
 
-The record, in the canonical form, has these top-level values: `name` `example`; `rule` `known-labels-v1`; `question_set` `harness`, `golden`, fingerprint `33d428462709fa439a74a1b44b53c19a72a973646401977e8583c5b525cd6de5`; `dataset` `harness`, revision `null`; `draw` `sha256-order-v1`, seed 7, 4 questions, `hxa` 2 and `hxb` 2; `context_layout` `passages-question-v1`; `skipped` empty; `counts` 16 items, *correct* known-good 4, known-bad 4, kinds `gold` 4, `step_removed` 0, `fact_changed` 2, `other_answer` 2; *grounded* known-good 4, known-bad 4, kinds `gold_with_articles` 4, `statement_added` 2, `other_context` 2. Its items:
+| Question | Sentence | Missing number | Missing names | Eligible |
+|---|---|---|---|---|
+| `hxa-001` | 1 `Open **Settings > Domains** and select **Connect a domain**.` | none | `domains`, `connect` (bold) | yes |
+| `hxa-001` | 2 `Enter the domain name and copy the two name servers that are shown.` | none | none | no (v1: yes) |
+| `hxa-001` | 3 `At the company where you bought the domain, replace its name servers with those two.` | none | none | no (v1: yes) |
+| `hxa-001` | 4 `The connection can take up to 48 hours.` | `48` | none | yes |
+| `hxa-003` | 1 `Check that the name servers … are the two shown under **Settings > Domains**.` | none | `domains` (bold) | yes |
+| `hxa-003` | 2 `Then open **DNS records**: the A record points to …, and the CNAME record for www points to your domain name.` | none | `dns`, `records` (bold), `cname` (capital) | yes |
+| `hxa-003` | 3 `A change can take up to 48 hours.` | `48` | none | yes |
+| `hxa-005` | 1 to 3 (`No.`, `A domain belongs to …`, `Moving a domain to …`) | none | none | no |
+
+So `added-from` has the candidates `hxa-001` and `hxa-003`, and `added-sentence` of `hxa-003` the positions 1, 2 and 3. For `hxb-002` (context of `hx-006`), its one unrelated question `hxb-001` has two sentences: sentence 1 `A certificate that stays pending is a known issue; turn **Secure connection** off, wait 5 minutes, and turn it on again.` is eligible (`5`; `secure`, `connection`), and sentence 2 `A domain cannot be moved to another account.` is not: it holds no number and no name (its capital `A` is its first word), and v1 had chosen it. No sentence of the example is a courtesy sentence, and no gold answer of the example has a step line among the taken questions, so the example does not reach the two other changes of v2; the unit tests do (T077).
+
+Every other choice of the example has one candidate: the number of `hxa-002` (`12`) and of `hxa-003` (`48`); `other-answer` of `hxb-002` (`hxb-003` shares `hx-006` with it, so `hxb-001` is its only unrelated question); `added-from` of `hxb-002` (`hxb-001`, for the same reason); `added-sentence` of `hxb-002` (sentence 1); `added-place` of `hxa-002` (its one line has two sentences, so one place). The rows above were computed on 2026-12-01 with `sha256sum` and with the rule as written here; the record below states the outcome of every choice. The taken questions, the kinds of every item and the counts are those of v1; five items differ from v1, marked "(v2)" below.
+
+The record, in the canonical form, has these top-level values: `name` `example`; `rule` `known-labels-v2`; `question_set` `harness`, `golden`, fingerprint `33d428462709fa439a74a1b44b53c19a72a973646401977e8583c5b525cd6de5`; `dataset` `harness`, revision `null`; `draw` `sha256-order-v1`, seed 7, 4 questions, `hxa` 2 and `hxb` 2; `context_layout` `passages-question-v1`; `skipped` empty; `counts` 16 items, *correct* known-good 4, known-bad 4, kinds `gold` 4, `step_removed` 0, `fact_changed` 2, `other_answer` 2; *grounded* known-good 4, known-bad 4, kinds `gold_with_articles` 4, `statement_added` 2, `other_context` 2. Its items:
 
 | Item | Kind | `change` | `answer_sha256` | `context_sha256` |
 |---|---|---|---|---|
 | `hxa-002/correct/known-good` | `gold` | `null` | `fd568b765df01b820615dba1a32d027c13a1422d37fc97b27071bde65629634b` | `null` |
 | `hxa-002/correct/known-bad` | `fact_changed` | occurrence 1, number `12`, replacement `24` | `8d84ae97b495c08caca6c1bcfeb8cc2b63fb096fb487aec5db7ef17a3e134d49` | `null` |
 | `hxa-002/grounded/known-good` | `gold_with_articles` | article_ids `hx-002` | `fd568b765df01b820615dba1a32d027c13a1422d37fc97b27071bde65629634b` | `f6e1fd6ee93c70729391ca813c7fc40b4117860721f392292f7873f99058e489` |
-| `hxa-002/grounded/known-bad` | `statement_added` | question_id `hxa-001`, sentence 1, text `Open **Settings > Domains** and select **Connect a domain**.`, place 1 | `1e2b29c4a8327365f2cb9eba2ca2e3d206eb3ff3e6d100bfdbfdbbe532a181ba` | `f6e1fd6ee93c70729391ca813c7fc40b4117860721f392292f7873f99058e489` |
+| `hxa-002/grounded/known-bad` (v2) | `statement_added` | question_id `hxa-003`, sentence 2, text `Then open **DNS records**: the A record points to the address at the top of the page, and the CNAME record for www points to your domain name.`, place 1 | `47a96fe4680f01ca6535364bccc55e0ab2303139c262bd8196aff46cc6ac5d46` | `f6e1fd6ee93c70729391ca813c7fc40b4117860721f392292f7873f99058e489` |
 | `hxa-003/correct/known-good` | `gold` | `null` | `e3f8b52b09b07f8d2469143fdc90e59033271526005bb94a6d8fbd12864c375e` | `null` |
 | `hxa-003/correct/known-bad` | `fact_changed` | occurrence 1, number `48`, replacement `96` | `80de308e846d427d5b97db0c357964b0c3310260d17efd6bb0da751bd5e7324d` | `null` |
 | `hxa-003/grounded/known-good` | `gold_with_articles` | article_ids `hx-001`, `hx-003` | `e3f8b52b09b07f8d2469143fdc90e59033271526005bb94a6d8fbd12864c375e` | `eb0888b882678f94f5696ef05d35b591ccb1c2db15a5b42f890997f28ec78754` |
-| `hxa-003/grounded/known-bad` | `other_context` | question_id `hxa-005`, article_ids `hx-005` | `e3f8b52b09b07f8d2469143fdc90e59033271526005bb94a6d8fbd12864c375e` | `bf6514c1b4a33e0f32da36480fd4677a40d65c96de102273f7427dc7a6c1d6af` |
+| `hxa-003/grounded/known-bad` (v2) | `other_context` | question_id `hxa-002`, article_ids `hx-002` | `e3f8b52b09b07f8d2469143fdc90e59033271526005bb94a6d8fbd12864c375e` | `f6e1fd6ee93c70729391ca813c7fc40b4117860721f392292f7873f99058e489` |
 | `hxb-002/correct/known-good` | `gold` | `null` | `6e13a7e81eb56759c563a7eae659b4ad6af5719232117e7285a598848fa84c44` | `null` |
 | `hxb-002/correct/known-bad` | `other_answer` | question_id `hxb-001` | `8cc1444562a7ac2fee4b5b0bf1f903d71e8850e3c62194b7f33039152b05928c` | `null` |
 | `hxb-002/grounded/known-good` | `gold_with_articles` | article_ids `hx-006` | `6e13a7e81eb56759c563a7eae659b4ad6af5719232117e7285a598848fa84c44` | `70c97e9ddcc7f97a70f68199ae7c4176e649b19601c6825c99280c6e86333eab` |
-| `hxb-002/grounded/known-bad` | `statement_added` | question_id `hxb-001`, sentence 2, text `A domain cannot be moved to another account.`, place 2 | `8025c718787dd371625f4d42acfbb69b81f37eaf6aceac808ccc4a809c0a08fd` | `70c97e9ddcc7f97a70f68199ae7c4176e649b19601c6825c99280c6e86333eab` |
+| `hxb-002/grounded/known-bad` (v2) | `statement_added` | question_id `hxb-001`, sentence 1, text `A certificate that stays pending is a known issue; turn **Secure connection** off, wait 5 minutes, and turn it on again.`, place 2 | `55edb91ea80a2a6623d0552505b8795b163766f634cc45e9f5084e0ff3e5bdb3` | `70c97e9ddcc7f97a70f68199ae7c4176e649b19601c6825c99280c6e86333eab` |
 | `hxb-001/correct/known-good` | `gold` | `null` | `8cc1444562a7ac2fee4b5b0bf1f903d71e8850e3c62194b7f33039152b05928c` | `null` |
-| `hxb-001/correct/known-bad` | `other_answer` | question_id `hxb-003` | `e233bcdeef68ce0817d77e3f7454f06455db42550a410748ca96c7664b1794c2` | `null` |
+| `hxb-001/correct/known-bad` (v2) | `other_answer` | question_id `hxb-002` | `6e13a7e81eb56759c563a7eae659b4ad6af5719232117e7285a598848fa84c44` | `null` |
 | `hxb-001/grounded/known-good` | `gold_with_articles` | article_ids `hx-004`, `hx-005` | `8cc1444562a7ac2fee4b5b0bf1f903d71e8850e3c62194b7f33039152b05928c` | `1fc7277802154d806d7e085ffc9ca0d2fc6fee3c37dbed7efc381fde314950b9` |
-| `hxb-001/grounded/known-bad` | `other_context` | question_id `hxb-002`, article_ids `hx-006` | `8cc1444562a7ac2fee4b5b0bf1f903d71e8850e3c62194b7f33039152b05928c` | `70c97e9ddcc7f97a70f68199ae7c4176e649b19601c6825c99280c6e86333eab` |
+| `hxb-001/grounded/known-bad` (v2) | `other_context` | question_id `hxb-003`, article_ids `hx-001`, `hx-006` | `8cc1444562a7ac2fee4b5b0bf1f903d71e8850e3c62194b7f33039152b05928c` | `ec2b31b1aebffc10d52e78f48d9e5a7f7213541932f239441244bdbcd2211eda` |
 
-The answers of the two `statement_added` items: for `hxa-002`, `Connect the domain first. Open **Settings > Domains** and select **Connect a domain**. Then open **Settings > Mailboxes**, …` (the one place of its one line, between its two sentences); for `hxb-002`, the sentence between its second and third sentence. Written in the canonical form, the file has 296 lines and the SHA-256 `0ceb0c845551a059b54065e3558787fc5898fcbcd267c5245a9cdfa6dc670687`; the test of T008 compares the file with this table and the build of AC-001 with the file byte for byte.
+The answers of the two `statement_added` items: for `hxa-002`, `Connect the domain first. Then open **DNS records**: the A record points to the address at the top of the page, and the CNAME record for www points to your domain name. Then open **Settings > Mailboxes**, …` (the one place of its one line, between its two sentences); for `hxb-002`, `Open **Settings > Plans** and select **Cancel plan**. A yearly plan that is cancelled within 14 days is refunded in full. A certificate that stays pending is a known issue; turn **Secure connection** off, wait 5 minutes, and turn it on again. Otherwise the plan stays active until the end of the paid period.` (place 2, between its second and third sentence). Written in the canonical form, the file has 297 lines and the SHA-256 `360fca3b9092276f9d695a6a062dd8e16d58f032334cc3905e27c81be9e81c2d`; the test of T008 compares the file with this table and the build of AC-001 with the file byte for byte. (The v1 record had 296 lines and the SHA-256 `0ceb0c845551a059b54065e3558787fc5898fcbcd267c5245a9cdfa6dc670687`; it is replaced, T076.)
 
-The build's other lines (contracts/cli.md): the six gold articles of the taken questions are `hx-001` to `hx-006`, 314, 282, 345, 321, 218 and 322 bytes of `contents`: `gold articles: 6 distinct, mean 300 bytes, longest 345 bytes`; the item texts: `item texts: answers 3446 bytes, contexts 3488 bytes, longest context 762 bytes`.
+The build's other lines (contracts/cli.md): the six gold articles of the taken questions are `hx-001` to `hx-006`, 314, 282, 345, 321, 218 and 322 bytes of `contents`: `gold articles: 6 distinct, mean 300 bytes, longest 345 bytes`; the item texts: `item texts: answers 3584 bytes, contexts 3913 bytes, longest context 762 bytes`.
 
 ### `tests/data/calibration-sets-invalid/example.json`
 
-`harness-s7.json` with two changes and nothing else: the `answer_sha256` of `hxa-003/correct/known-bad` has its last character `d` replaced by `e`; the `known_label` of `hxb-002/correct/known-good` is `bad`. `counts` stays as in the sound record. The check prints exactly two `difference:` lines (AC-002).
+`harness-s7.json` (the record of `known-labels-v2` above) with two changes and nothing else: the `answer_sha256` of `hxa-003/correct/known-bad` has its last character `d` replaced by `e` (that item is the same under v1 and v2, so the `difference:` lines of AC-002 and contracts/cli.md stay as they were); the `known_label` of `hxb-002/correct/known-good` is `bad`. `counts` stays as in the sound record. The check prints exactly two `difference:` lines (AC-002).
 
 ### Judge configs
 
@@ -318,7 +348,7 @@ The build's other lines (contracts/cli.md): the six gold articles of the taken q
 
 `model` `stand-in-judge`; one prescription per request of the example judging, each with `criterion`, `answer_sha256`, `reference_sha256` (the gold answer's hash for *correct*, the context's for *grounded*), `reply` (a JSON text of the reply format), `input_tokens`, `output_tokens`; no `usage` and no `fails`. Each reply therefore reports the model `stand-in-judge`, the tier `default` and 0 cached, cache-write and reasoning tokens (contracts/records.md, "What a stand-in reply reports"): every entry of the example judging has `model_reported` `stand-in-judge`, `calls` 1 per request, and `usage` `{"service_tier": "default", "cached_tokens": 0, "cache_write_tokens": 0, "reasoning_tokens": 0}`; `replies_off_price` is 0.
 
-- The 16 items: each 300 input and 40 output tokens; the verdict `accept` for every known-good item and `reject` for every known-bad item, except `accept` for `hxa-002/correct/known-bad` and `reject` for `hxb-002/grounded/known-good` (spec, "Acceptance Checks"). The hashes are those of the table above; the reference of a *correct* item is its question's gold answer: `hxa-002` `fd568b76…`, `hxa-003` `e3f8b52b…`, `hxb-002` `6e13a7e8…`, `hxb-001` `8cc14445…` (full values in the table).
+- The 16 items: each 300 input and 40 output tokens; the verdict `accept` for every known-good item and `reject` for every known-bad item, except `accept` for `hxa-002/correct/known-bad` and `reject` for `hxb-002/grounded/known-good` (spec, "Acceptance Checks"). The hashes are those of the table above; the reference of a *correct* item is its question's gold answer: `hxa-002` `fd568b76…`, `hxa-003` `e3f8b52b…`, `hxb-002` `6e13a7e8…`, `hxb-001` `8cc14445…` (full values in the table). The prescriptions of the five items marked "(v2)" in the table above carry the hashes of v2, and their `reason` texts fit the new items (the testing agent writes them, T076); each keeps its verdict `reject`. Texts that fit: `hxa-002/grounded/known-bad` "The context does not mention DNS records, the A record or the CNAME record."; `hxa-003/grounded/known-bad` "The context is about mailboxes and supports none of the records the answer names."; `hxb-002/grounded/known-bad` "The context does not mention a pending certificate or the Secure connection setting."; `hxb-001/correct/known-bad` "The answer is about cancelling a plan and misses the workaround for the certificate."; `hxb-001/grounded/known-bad` "The context is about connecting a domain and about plans, and does not mention certificates."
 - The 8 requests of the run's answers: each 600 input and 60 output tokens; the verdicts of the spec's table. Their hashes:
 
 | Question | `answer_sha256` | Gold answer | Context of the run entry |
@@ -336,15 +366,15 @@ With `harness.json` (prices 1.00 and 2.00, 200 output tokens, 2 calls): an item 
 
 | Unit | Bound (2 calls) |
 |---|---|
-| Items, in order | 0.002874, 0.002874, 0.003158, 0.003280, 0.003404, 0.003404, 0.004312, 0.003336, 0.002884, 0.002840, 0.003240, 0.003330, 0.002916, 0.003000, 0.003844, 0.003316 |
+| Items, in order | 0.002874, 0.002874, 0.003158, 0.003444, 0.003404, 0.003404, 0.004312, 0.003464, 0.002884, 0.002840, 0.003240, 0.003482, 0.002916, 0.002960, 0.003844, 0.004038 |
 | `hxa-001` | 0.006836 |
 | `hxa-002` | 0.006410 |
 | `hxa-003` | 0.007358 |
 | `hxb-003` | 0.007012 |
 
-The largest bound of a request is 0.00215600 (`hxa-003/grounded/known-good`); the bound of the judging 0.07962800. A complete judging spends 0.01184000: 0.00608000 for the calibration set (0.00038000 per item) and 0.00576000 for the answers (0.00072000 per question, over the 8 questions the run asked). No call is above its bound.
+The largest bound of a request is 0.00215600 (`hxa-003/grounded/known-good`); the bound of the judging 0.08075400 (0.05313800 for the items and 0.02761600 for the answers; under v1 it was 0.07962800). A complete judging spends 0.01184000: 0.00608000 for the calibration set (0.00038000 per item) and 0.00576000 for the answers (0.00072000 per question, over the 8 questions the run asked). No call is above its bound.
 
-**The budget B of AC-008 is 0.015.** Before the 18th unit (`hxa-002`) the judging has spent 0.00752000 and the bound is 0.00641000: 0.01393000 ≤ 0.015, so it is judged; before the 19th (`hxa-003`) it has spent 0.00896000 and the bound is 0.00735800: 0.01631800 > 0.015, so it stops. Every earlier unit stays below 0.015 (the largest sum is 0.01393000). Items judged 16, questions judged 2 (`hxa-001`, `hxa-002`), `not_judged` 2 (`hxa-003`, `hxb-003`), `not_answered` 4, spent 0.00896000; the reason line: `reason: the judging stopped at its budget of 0.01500000 before hxa-003: 0.00896000 spent, and this answer can cost 0.00735800`.
+**The budget B of AC-008 is 0.015.** Before the 18th unit (`hxa-002`) the judging has spent 0.00752000 and the bound is 0.00641000: 0.01393000 ≤ 0.015, so it is judged; before the 19th (`hxa-003`) it has spent 0.00896000 and the bound is 0.00735800: 0.01631800 > 0.015, so it stops. Every earlier unit stays below 0.015 (the largest sum is 0.01393000; among the items, the largest is 0.00973800, before the 16th). The bounds of the five items that v2 changed move no stop: B stays 0.015, and the lines of AC-008 stay as they were. Items judged 16, questions judged 2 (`hxa-001`, `hxa-002`), `not_judged` 2 (`hxa-003`, `hxb-003`), `not_answered` 4, spent 0.00896000; the reason line: `reason: the judging stopped at its budget of 0.01500000 before hxa-003: 0.00896000 spent, and this answer can cost 0.00735800`.
 
 **The report of the complete judging** (AC-010 to AC-013):
 
@@ -364,7 +394,7 @@ The largest bound of a request is 0.00215600 (`hxa-003/grounded/known-good`); th
 
 ### `tests/data/judgings-invalid/`
 
-A copy of `tests/data/runs/20261101T100000Z-example-a/` (its three files) with four judgings in `judgings/`, each the complete example judging of AC-004 with the calibration set `example`, written by hand, with one defect, and with a `judging.json` and a `summary.json` that are what J14 and J15 give for its own entries and the run (for the judging without an entry of `hxb-003`, `complete` is `false` and the questions judged are 3), so that each gives exactly one difference:
+A copy of `tests/data/runs/20261101T100000Z-example-a/` (its three files) with four judgings in `judgings/`, each the complete example judging of AC-004 with the calibration set `example` of `known-labels-v2` (its `calibration_set.fingerprint` `360fca3b9092276f9d695a6a062dd8e16d58f032334cc3905e27c81be9e81c2d`, the item hashes of the table above, and `bound_of_the_judging_usd` 0.080754), written by hand, with one defect, and with a `judging.json` and a `summary.json` that are what J14 and J15 give for its own entries and the run (for the judging without an entry of `hxb-003`, `complete` is `false` and the questions judged are 3), so that each gives exactly one difference:
 
 | Judging | Defect | Difference |
 |---|---|---|

@@ -10,7 +10,7 @@ The feature adds the judge of row 4 of "Spec order" and the means to know how fa
 
 The technical approach:
 
-- **The calibration set** (`calibration build`, `calibration check`; module `calibration.py`): the rule `known-labels-v1` of data-model.md: spec 2's draw order with the seed, one SHA-256 key per choice (a step, a number, another question, a sentence, a place), an exact rule that makes the three kinds of *correct* as even as the gold answers allow, and contexts in spec 3's layout `passages-question-v1`. The record holds hashes and what was changed, not the texts, which are made again whenever needed. No model is called (research.md, section 9).
+- **The calibration set** (`calibration build`, `calibration check`; module `calibration.py`): the rule `known-labels-v2` of data-model.md (version 1 was fixed on 2026-12-01 before any set was built; point 19): spec 2's draw order with the seed, one SHA-256 key per choice (a step, a number, another question, a sentence, a place), an exact rule that makes the three kinds of *correct* as even as the gold answers allow, and contexts in spec 3's layout `passages-question-v1`. The record holds hashes and what was changed, not the texts, which are made again whenever needed. No model is called (research.md, section 9).
 - **The judge** (`judgeconfig.py`, `providers.OpenAIJudge`): `gpt-6.1-terra` on the Responses endpoint, reasoning `none`, at most 400 output tokens, no cache writes, the standard tier, and a strict JSON reply `{"reason", "verdict"}`. One request per criterion, so the *correct* request never holds the context and the *grounded* request never holds the gold answer; items and run answers share one layout, `judge-v1` (research.md, sections 1 to 5).
 - **The judging** (`judge make`, `judge check`; module `judging.py`): spec 3's budget rule with a bound per request from its own bytes, the items first, then the answered questions, at most 2.00 US dollars; four files under `<run>/judgings/<judging id>/`, which spec 2's run check does not read (research.md, sections 6, 8 and 10).
 - **The report** (`judge report`; module `judgereport.py`): TPR and TNR in the three breakdowns and per kind, the note, the threshold from `evals/calibration/threshold.json` or `--threshold`, each figure or its withholding line, and `--per-item` (data-model.md, "Calibration and the report").
@@ -72,7 +72,7 @@ Checked against version 2.0.0, approved by the owner on 2026-11-30 with the spec
 | Public texts | Yes | README and `evals/README.md` changed to what the repository holds at each stage, with the note wherever a rate appears (FR-012) |
 | Governance | Yes | The amendment to 2.0.0 is in this branch; the later amendment for the threshold is the owner's (T070) |
 
-**Result before research**: pass. **Result after design**: pass. The design adds what the spec does not name: the rule's name `known-labels-v1`, the layout `judge-v1`, the reply format `verdict-reason-v1`, the bound per request, the files of a judging, the folders `evals/judges/` and `evals/calibration/`, the marker `judging`, and two kinds of the request file. Each serves a requirement (FR-001, FR-007, FR-008 to FR-011, FR-016, FR-017, FR-027) and conflicts with no rule.
+**Result before research**: pass. **Result after design**: pass. The design adds what the spec does not name: the rule's name `known-labels-v2`, the layout `judge-v1`, the reply format `verdict-reason-v1`, the bound per request, the files of a judging, the folders `evals/judges/` and `evals/calibration/`, the marker `judging`, and two kinds of the request file. Each serves a requirement (FR-001, FR-007, FR-008 to FR-011, FR-016, FR-017, FR-027) and conflicts with no rule. **Re-check after the fixes of 2026-12-01** (points 19 to 23): pass. The rule `known-labels-v2` keeps every choice to a fixed rule with a seed and no model (Principle V, FR-008); steps 14 and 15 make every judging record a commit that can be read and refuse, in the registry, code that differs from it ("Run Record Format": the commit of the code), and keep a record from being written twice ("written once"); the workflow records an incomplete judging and never reports it (Principle IX); the free build receives no key ("Stack": secrets). The narrowing of FR-010 and FR-011 waits for the owner (amendments C and D).
 
 ## Project Structure
 
@@ -83,7 +83,7 @@ specs/009-judge-and-calibration/
 ├── spec.md              # Approved by the owner on 2026-11-30
 ├── plan.md              # This file
 ├── research.md          # Choices, facts with sources and days, estimates
-├── data-model.md        # Judge config, the rule known-labels-v1, the calibration set, the judging, the report, the example data
+├── data-model.md        # Judge config, the rule known-labels-v2, the calibration set, the judging, the report, the example data
 ├── quickstart.md        # Part A without a key; Part B on GitHub, in order
 ├── runs.json            # The free build and the paid judging, for the workflow
 ├── contracts/
@@ -106,7 +106,7 @@ PROJECT.md                        # P1 to P11, in this branch; later the line "-
 .github/scripts/read-run-request.sh  # DevOps: the kinds calibration and judging
 pyproject.toml                     # The marker judging
 src/wixqa_rag/
-├── calibration.py                 # New: the rule known-labels-v1, build, read, check
+├── calibration.py                 # New: the rule known-labels-v2, build, read, check
 ├── judgeconfig.py                 # New: the judge config, layout judge-v1, reply format, bounds
 ├── judging.py                     # New: judge make (steps, budget, record), judge check
 ├── judgereport.py                 # New: rates, figures, withholding, the report
@@ -167,10 +167,11 @@ One pull request from `009-judge-and-calibration`, #28, open as a draft.
 | FR-007 | Layout `judge-v1`, one request per criterion, the same words for items and answers; no reference answer in a request of *grounded* (point 17) | AC-005 |
 | FR-008 | The record of a calibration set; written once; held-out refused | AC-001, AC-003 |
 | FR-009 | The drawing, Q/2 per part, skips | AC-001, AC-015; unit tests (T013) |
-| FR-010, FR-011 | The kinds of `known-labels-v1` | AC-001; unit tests (T013) |
+| FR-010, FR-011 | The kinds of `known-labels-v2`; amendments C and D (point 19) | AC-001; unit tests (T013, T077) |
 | FR-012 | `judgereport.NOTE`; the texts (T057, T072) | AC-010, AC-011, AC-017; review of the texts |
-| FR-013 | `calibration.check` | AC-002, AC-015 |
+| FR-013 | `calibration.check`; the dataset copy at the recorded revision, or `not carried out` (point 21) | AC-002, AC-015; unit tests (T078) |
 | FR-014 | Steps 3 to 5, 9 to 11 | AC-009 |
+| FR-016 (the commit; written once) | Steps 14 and 15 (point 20) | Unit tests (T079) |
 | FR-015 | Judging statuses; items first | AC-004, AC-008 |
 | FR-016 | The four files; the check J1 to J15; written whole and moved | AC-004, AC-006, AC-007 |
 | FR-017 | Bounds per request; the stop; at most 2.00 | AC-008, AC-016 |
@@ -182,7 +183,7 @@ One pull request from `009-judge-and-calibration`, #28, open as a draft.
 | FR-024 | `threshold.json`; `--threshold`; the amendment | AC-010, AC-018 |
 | FR-025 | `judge report`, `--per-item` | AC-010, AC-013 |
 | FR-026 | The judging in `judgings/`; no change to `runs.py` | AC-006 |
-| FR-027 | Exit codes; stand-ins; key; GitHub Actions | AC-004, AC-008, AC-009; the workflow |
+| FR-027 | Exit codes; stand-ins; key; GitHub Actions; the workflow reads `complete` (point 22); the free build without the key (point 23) | AC-004, AC-008, AC-009; the workflow; unit tests of the workflow (T080, T081) |
 | FR-028 | Nothing of it is built | Review |
 | SC-001 | | AC-004 |
 | SC-002 | | AC-010 |
@@ -218,9 +219,16 @@ The plan reads them as follows. If the owner or the code review agent reads a po
 17. **The gold answer in a request of *grounded*** (FR-007; User Story 1, scenario 2; AC-005). FR-011 makes the gold answer itself the answer to check of the items of the kinds `gold_with_articles` and `other_context`, so their requests of *grounded* cannot be free of its text, as the words "not the gold answer" and "without the gold answer" ask. The plan reads them as: the gold answer is never shown to *grounded* as a reference; it occurs at most once in such a request, as the answer to check (data-model.md, "The gold answer in a request of *grounded*"); the test of AC-005 (T021) reads it the same way. This changed the words of the approved spec, so amendment A of spec.md, which says this in the three places, was put before the owner (T002a); the owner approved it on 2026-12-01, and spec.md now carries its words.
 18. **The counts and the divisors of a judging's summary** (FR-016, "derived from the entries"): the counts are those of the entries as they stand, and the cost per question divides by the questions the run asked, as the constitution's "Cost" defines it, not by the entries (data-model.md, "What J15 recomputes"). For the judging of `tests/data/judgings-invalid/` without the entry of `hxb-003` that gives `questions.total` 7 and a cost per question over 8.
 
+19. **The rule `known-labels-v2`** (code review of commit `d3c8c21`; owner's decision of 2026-12-01 to fix the rule before the set is built). FR-011 says that the added sentence is chosen "among those of its sentences that hold a number or a word that occurs nowhere in the context"; read literally, that admits a greeting or an offer of help, which FR-006 says is not a statement, so the known label bad of such an item would be wrong. FR-010 says that the step is chosen "among the steps that the gold answer does not mark as optional" and that "the later steps are numbered again so that no gap shows"; numbering again "minus 1" leaves a step "0." in a list written "1. 1. 1.". The plan narrows both (data-model.md, "The rule `known-labels-v2`"; research.md, section 9). Because the narrowing changes which sentences and which steps the approved words allow, it is put before the owner as amendments C (FR-010) and D (FR-011) of spec.md, with their text in the report of the spec agent of 2026-12-01; until the owner approves them, spec.md is not changed, and no calibration set is built (T064 waits for the approval). The rest of FR-010, numbers in a link without a scheme included, is what v1 failed to do and needs no amendment ("not part of a link").
+20. **Steps 14 and 15 of `judge make`** (code review of `d3c8c21`). FR-016 requires the commit of the code in the record and a record written once; spec 3 refuses a run before any call when the commit cannot be read, when the code differs from it in the registry, or when the identifier exists (spec 3, steps 6 and 7). The plan adds the same two steps to `judge make`, before any call (data-model.md, "The steps of `judge make`"), and reads the commit in the folder of the package, so a command typed in a temporary folder reads the checkout that holds the code. No words of the spec change: User Story 1, scenario 6, lists the refusals the spec requires, and these two are refusals of the same kind, made for the same reason as in spec 3.
+21. **The revision of the dataset copy in `calibration build` and `calibration check`** (code review of `d3c8c21`). FR-013 says that the check makes every item again "from the dataset copy at the recorded revision"; the plan reads it as: a copy at another revision ends the check as `not carried out` before anything is made again, and the build likewise confirms that the copy is at the question set's revision (data-model.md, "The check of a calibration set").
+22. **Exit code 0 of `judge make` and an incomplete judging** (code review of `d3c8c21`). FR-015 makes a judging with a failed request incomplete; FR-027 gives `judge make` the verdicts of specs 1 to 3, and `stopped` only for the stop at the budget. The command therefore ends with `done` and exit code 0 for a judging with failed requests and says `judging complete: no`; the workflow reads `complete` from the record and fails the job after recording such a judging (contracts/workflow.md, "What the workflow reads"; research.md, section 12). A new exit code was set aside because it would change the approved spec.
+23. **The free build without the key** (code review of `d3c8c21`). FR-027 says that building a calibration set calls no model and spends nothing; the workflow confirmed the key for every label before reading its kind. The key is now confirmed only for the kinds that call a provider (contracts/workflow.md, "The free build needs no key").
+
 ## The owner's part
 
-1. **Amendments A and B of spec.md** (points 16 and 17 above; task T002a): approve them, or read the points otherwise. Nothing else waits for the owner before T061.
+1. **Amendments A and B of spec.md** (points 16 and 17 above; task T002a): approved on 2026-12-01.
+1a. **Amendments C and D of spec.md** (point 19; task T075): approve them, or read FR-010 and FR-011 otherwise. The calibration set `calibration-001` is not built before the owner's word (T064).
 2. **Before the paid judging (T066)**: read the bound of the judging, which is above 2.00 by construction (about 16 US dollars with three calls per request; research.md, section 7), the estimate of about 1.2 to 1.45, and the gold-article lengths from the free build; the spec asks that this is reported before any paid judging. The stop at the budget keeps the spend at or below 2.00; the risk is a judging that stops before its end and cannot be reported. Confirm the paid judging, or raise the budget, or shorten the rubric.
 3. Read the Standard tab of the provider's pricing page for `gpt-6.1-terra`, if no agent can (research.md, "Not checked", 1).
 4. Set the labels when an agent cannot.
@@ -239,6 +247,8 @@ The plan reads them as follows. If the owner or the code review agent reads a po
 | A known label is wrong (a step that was not needed, a gold answer that its articles do not support) | TPR or TNR lower than the judge deserves | Stated in the note and the texts (FR-012); the owner reads every error with `--per-item` |
 | The judge favours answers of its own model family | Verdicts on `gpt-6-luna`'s answers lean to accept | FR-003 excludes the same model only; the spec accepts this; the calibration set, made of gold answers, does not measure it |
 | The job of the judging passes its limit of 240 minutes | No record; the money is spent | Estimated at 30 to 60 minutes; a request has 60 seconds |
+| Under `known-labels-v2` few sentences of WixQA's gold answers are eligible, or few gold answers have a removable step | `statement_added` or `step_removed` is rare; the known-bad items of *grounded* lean to `other_context`, which is easier to find | The counts are printed by the free build and recorded; T066 puts them before the owner with the bound; a different rule is a new rule and a new calibration set (research.md, section 9, "What v2 costs") |
+| The first paid judging is incomplete because of failed requests | It is recorded, the workflow fails, and a second judging would stand next to it, so AC-016 and AC-017 would read two | The owner decides before any second paid judging how AC-016 and AC-017 name the judging they read (contracts/workflow.md, "What the workflow reads"; T067) |
 | #25 is merged first | Conflicts in README, `evals/README.md`, the inventory test and the workflows | T060 rebases and resolves before the review |
 | The description of the pull request is stale at the merge | The squash commit describes another state | Written and checked against the head before the owner is asked to merge (T074) |
 

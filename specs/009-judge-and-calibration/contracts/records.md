@@ -121,7 +121,7 @@ The modules of the package and what the others use of them. The names are fixed 
 
 | Module | Names | What it does |
 |---|---|---|
-| `wixqa_rag.calibration` | `RULE = "known-labels-v1"`, `choice_key`, `steps`, `numbers`, `sentences`, `places`, `applicable_kinds`, `correct_kinds`, `grounded_kinds`, `make_items`, `build`, `read`, `check` | The rule, the record, the build and the check. Reads files only; imports neither the store nor a provider |
+| `wixqa_rag.calibration` | `RULE = "known-labels-v2"`, `choice_key`, `steps`, `numbers`, `sentences`, `places`, `applicable_kinds`, `correct_kinds`, `grounded_kinds`, `make_items`, `build`, `read`, `check` | The rule, the record, the build and the check. Reads files only; imports neither the store nor a provider |
 | `wixqa_rag.judgeconfig` | `LAYOUT = "judge-v1"`, `REPLY_FORMAT = "verdict-reason-v1"`, `SCHEMA_TEXT`, `read`, `message`, `input_limit`, `request_bound`, `read_reply` | The judge config, the layout, the reply format and the bounds |
 | `wixqa_rag.providers` | `Judge` (protocol), `JudgeReply`, `OpenAIJudge` | One request per call, with the classes of failure of spec 3 |
 | `wixqa_rag.standin` | `JUDGE_FILE = "judge.json"`, the stand-in judge | As spec 3's stand-ins |
@@ -135,7 +135,7 @@ Recorded on 2026-11-30 from the readings of the committed unit tests (`tests/uni
 
 | Name | Signature | Returns, or raises |
 |---|---|---|
-| `calibration.choice_key` | `choice_key(seed: int, question_id: str, purpose: str, candidate: object) -> str` | The 64 lower-case hexadecimal characters of the SHA-256 of `known-labels-v1:<seed>:<question_id>:<purpose>:<candidate>`, the candidate written with `str` (a position is its decimal number) |
+| `calibration.choice_key` | `choice_key(seed: int, question_id: str, purpose: str, candidate: object) -> str` | The 64 lower-case hexadecimal characters of the SHA-256 of `known-labels-v2:<seed>:<question_id>:<purpose>:<candidate>` (`<RULE>:…`; `known-labels-v1` until 2026-12-01, data-model.md, "Why version 2"), the candidate written with `str` (a position is its decimal number) |
 | `calibration.sentences` | `sentences(text: str) -> list[str]` | The sentences of the text (data-model.md, "Sentences"), in their order, each without its list marker and without white space at its ends |
 | `judgeconfig.read` | `read(path) -> config` | The config as read, in the form that `request_bound` takes (a mapping or an object; the coding agent's choice). A config that cannot be read or breaks a rule of data-model.md, "Judge config", raises an exception whose text names the field (`judge make` puts it into the reason of step 6, with the file) |
 | `judgeconfig.message` | `message(criterion: str, question: str, reference: str, answer: str) -> str` | The message of the layout `judge-v1` for the criterion `"correct"` or `"grounded"`; `reference` is the gold answer for `"correct"` and the context for `"grounded"` |

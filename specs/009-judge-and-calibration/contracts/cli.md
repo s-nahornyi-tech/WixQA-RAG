@@ -12,7 +12,7 @@ Shared options, as in spec 2: `--data-dir DIR` (default: the pinned copy `data/w
 python -m wixqa_rag calibration build --question-set V --size Q --seed S --name NAME [--out-dir DIR] [--data-dir DIR] [--sets-dir DIR]
 ```
 
-Builds the calibration set `NAME` from the question set `V` by the rule `known-labels-v1` (data-model.md) and writes `<out-dir>/<NAME>.json`, `--out-dir` defaulting to `evals/calibration`. Calls no model and spends nothing. Refusals and their `reason:` lines: data-model.md, "Refusals of `calibration build`"; nothing is written.
+Builds the calibration set `NAME` from the question set `V` by the rule `known-labels-v2` (data-model.md) and writes `<out-dir>/<NAME>.json`, `--out-dir` defaulting to `evals/calibration`. Calls no model and spends nothing. Refusals and their `reason:` lines: data-model.md, "Refusals of `calibration build`"; nothing is written. A dataset copy at another revision than the question set's ends the build as `not carried out` (exit code 2), with `reason: the dataset copy <DIR> is at the revision <a>, and the question set <V> was drawn at the revision <b>`, and nothing is written (data-model.md, "The revision at the build").
 
 Output of AC-001:
 
@@ -31,7 +31,7 @@ correct kinds: gold 4, step_removed 0, fact_changed 2, other_answer 2
 grounded: known-good 4, known-bad 4
 grounded kinds: gold_with_articles 4, statement_added 2, other_context 2
 gold articles: 6 distinct, mean 300 bytes, longest 345 bytes
-item texts: answers 3446 bytes, contexts 3488 bytes, longest context 762 bytes
+item texts: answers 3584 bytes, contexts 3913 bytes, longest context 762 bytes
 record: data/calibration/example.json
 calibration build: done
 ```
@@ -79,7 +79,7 @@ difference: hxb-002/correct/known-good: known_label is bad in the record and goo
 calibration check: failed
 ```
 
-A record or a question set or a dataset copy that cannot be read: `reason:` and `calibration check: not carried out`, exit code 2.
+A record or a question set or a dataset copy that cannot be read: `reason:` and `calibration check: not carried out`, exit code 2. The same for a dataset copy at another revision than the record's `dataset.revision`, before any item is made again: `reason: the dataset copy <DIR> is at the revision <a>, and the calibration set <NAME> was made at the revision <b>` (`none` for a revision `null`).
 
 ## `judge make`
 
@@ -112,7 +112,7 @@ items: 16
 questions: 8
 answered questions: 4
 largest bound of a request: 0.00215600
-bound of the judging: 0.07962800
+bound of the judging: 0.08075400
 items judged: 16
 items error: 0
 items timeout: 0
@@ -187,6 +187,16 @@ The reasons of the refusals of AC-009 (each followed by `judge make: refused`, e
 | Budget | `the budget of a judging is at most 2.00 US dollars (PROJECT.md)` |
 
 The reason of a judge config that breaks a rule (step 6) is one of the lines of data-model.md, "Judge config", always naming the file and the field.
+
+Steps 14 and 15 (data-model.md, "The steps of `judge make`"), before any call and with nothing written:
+
+| Case | `reason:` | Verdict |
+|---|---|---|
+| The commit of the code cannot be read | `the commit of the code cannot be read` | `judge make: not carried out`, exit code 2 |
+| The runs directory is the registry and the working tree differs from its commit | `the code differs from its commit <hash>` | `judge make: refused`, exit code 2 |
+| A judging of the same identifier exists, or is left in `judgings.writing/` or in `data/rejected-judgings/` | `the judging <judging id> exists in <directory>`, for example `the judging 20261201T093000Z-harness exists in data/runs-judge/20261101T100000Z-example-a/judgings` | `judge make: refused`, exit code 2 |
+
+**What exit code 0 says.** `judge make: done`, exit code 0, says that the judging was made and its record passed its check and entered the run's directory; it does not say that the judging is complete. A judging in which an item or an answered question ended as `error`, `timeout` or `call_limit`, without a stop at the budget, also ends with `done` and exit code 0, and its line `judging complete: no` says that it is incomplete (FR-015, FR-027: the verdicts and exit codes are those of specs 1 to 3, and `stopped`, exit code 3, is kept for the stop at the budget). Whoever reads the outcome, a person or the workflow, reads `judging complete:` as well as the exit code (contracts/workflow.md, "What the workflow reads").
 
 A failure about the whole judging (rejected key, unknown model, exhausted quota): the output ends with the three lines `spent_usd:`, `reason:` with the `reason` of the failure as it stands (`the provider …`; with the stand-in's `fails: "for the whole judging"`, `the stand-in prescribes a failure of the whole judging`), and `judge make: not carried out`, exit code 2, no record; `judgings.writing` is removed; the requests the stand-in received stay in `data/stand-in-requests/`. A record that fails its check: `record check: failed`, its `difference:` lines, `reason: the record did not pass the judging check; it is kept in data/rejected-judgings/<run id>/<judging id>`, `judge make: not carried out`.
 
