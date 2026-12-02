@@ -96,8 +96,11 @@ articles (to be rejected). `PROJECT.md` names the calibration set in use.
 - Wherever TPR, TNR or a judge score appears, it MUST be stated that the calibration set's errors
   are made on purpose and are easier to find than real ones, so that TPR and TNR are likely higher
   than on the run's answers.
-- TODO(CALIBRATION_THRESHOLD): the minimum TPR and TNR below which judge scores are withheld; the
-  owner sets it after the first labelling (spec 4).
+- The calibration threshold is 0.90 for TPR and 0.90 for TNR, the same for both criteria, applied to
+  the rates over all items of the calibration set; below it, or without a complete judging, the
+  judge's score of that criterion is withheld. The owner set it on 2026-12-02 after the judging
+  `20261201T161935Z-judge-001`; it is recorded in `evals/calibration/threshold.json`, which the
+  report reads.
 - The judge MUST check groundedness against the context the generator received in that run, taken
   from the run record.
 
@@ -419,4 +422,4 @@ been measured yet. A public text claims only what the repository contains at tha
   review agent checks every pull request against the principles. A violation blocks the merge
   until the change is corrected or the constitution is amended.
 
-**Version**: 2.0.0 | **Ratified**: 2026-11-23 | **Last Amended**: 2026-11-30
+**Version**: 2.0.1 | **Ratified**: 2026-11-23 | **Last Amended**: 2026-12-02
