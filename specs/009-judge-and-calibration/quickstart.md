@@ -2,7 +2,7 @@
 
 **Feature**: `009-judge-and-calibration` | **Date**: 2026-11-30 | **Plan**: [plan.md](plan.md)
 
-Nothing of this guide has been typed yet: the commands do not exist. Its outcomes are those the spec and [contracts/cli.md](contracts/cli.md) fix for the example data. Task T059 types Part A step by step and corrects this guide where it differs from the commands as built.
+Part A was typed step by step on the example data (task T059), and this guide was corrected where it differed from the commands as built. Part B ran on GitHub: the free build of `calibration-001` by workflow run 46636370038, the check of the provider by the paid test AC-014 (workflow run 46636007192), and the judging of the baseline run by workflow run 46689698470.
 
 ## Part A: without a key, nothing spent
 
