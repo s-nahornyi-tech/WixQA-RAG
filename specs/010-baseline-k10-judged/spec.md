@@ -4,15 +4,15 @@
 
 **Created**: 2026-12-02
 
-**Status**: Draft, waiting for the owner's approval. The owner approves this spec together with the amendment of the constitution to version 2.1.0 and the changes to `PROJECT.md` listed in "Changes to the constitution and to PROJECT.md". No paid step has the owner's go-ahead yet.
+**Status**: Approved by the owner on 2026-12-02, together with the amendment of the constitution to version 2.1.0 and the changes to `PROJECT.md` listed in "Changes to the constitution and to PROJECT.md"; the owner answered "yes, as written" to all six choices under "Clarifications". No paid step has the owner's go-ahead yet; each is asked for after the approval (FR-001).
 
 **Input**: The owner's request of 2026-12-02, in his words: "first, one new measurement: the baseline with k = 10 and judged by the judge; next, as an experiment, change the generation model." This spec is only the first part. A new baseline run is made on `golden-001` with the config of the former baseline and k = 10, the value adopted in experiment 1; the owner accepts it as the baseline; it is judged with `judge-001` and `calibration-001` under the threshold 0.90; and the report gives the retrieval metrics and the judge's share of correct answers. The experiment on the generation model is a spec of its own.
 
 ## Clarifications
 
-### Choices of this spec, for the owner to confirm with the approval
+### Choices of this spec, confirmed by the owner on 2026-12-02
 
-Each is the answer the spec recommends. The owner can approve the spec as it stands or name another answer for any of them.
+Each is the answer the spec recommended. On 2026-12-02 the owner approved the spec and answered "yes, as written" to all six; they are decided as written below.
 
 1. **A new run, not the existing run of `exp-k10`.** The run `20261130T004700Z-exp-k10` has the same config apart from its name, but its record says that it is an experiment on the former baseline, and its name says the same. A baseline names no experiment (Principle VI as amended below). A new run costs about 0.065 US dollar and also shows whether k = 10 gives the same lists a second time.
 2. **A new config `baseline-002`, a run named `baseline-k10`.** `baseline-002` is `baseline-001` with its name and k = 10, and nothing else changed. A baseline is made from a config named `baseline-NNN`; `exp-k10` is an experiment config.
@@ -199,9 +199,9 @@ This spec states no numeric quality target (Principle X). The run and the judgin
 
 ## Changes to the constitution and to PROJECT.md
 
-Proposed for the owner's approval with this spec; nothing is edited before the approval. The plan makes the changes in the pull request of this spec.
+Approved by the owner on 2026-12-02 with this spec. The changes marked as taking effect on approval are made in the pull request of this spec; the changes that the table ties to the owner's acceptance of the new baseline run (P1, P2 and P4) are made after that acceptance.
 
-**Constitution, amendment to version 2.1.0** (MINOR; the owner confirms the number, see "Clarifications", choice 6). Reason: the owner wants the next experiment to start from a pipeline that has the adopted change k = 10 (2026-12-02), which Principle VI as written does not allow.
+**Constitution, amendment to version 2.1.0** (MINOR; the owner confirmed the number on 2026-12-02, see "Clarifications", choice 6). Reason: the owner wants the next experiment to start from a pipeline that has the adopted change k = 10 (2026-12-02), which Principle VI as written does not allow.
 
 | # | Place | Now | After |
 |---|---|---|---|
