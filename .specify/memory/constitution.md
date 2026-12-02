@@ -2,8 +2,9 @@
 
 The binding rules of the study. `PROJECT.md` records the project's facts and decisions and states
 each measurement rule with its reason; this file gives the exact definitions. The terms *gold
-article*, *golden set*, *held-out set*, *run*, *run registry*, *baseline*, *judge*, *calibration*
-and *slice* are defined in the glossary of `PROJECT.md`.
+article*, *golden set*, *held-out set*, *run*, *run registry*, *baseline*, *judge*, *rubric*,
+*judging*, *calibration*, *calibration set*, *calibration threshold* and *slice* are defined in
+the glossary of `PROJECT.md`.
 
 ## Core Principles
 
@@ -68,32 +69,45 @@ set shows which ones. A pipeline whose every setting was chosen on one set of qu
 become fitted to that set; questions that took part in no decision show whether it also works on
 others.
 
-### IV. A Human Label Belongs to One Answer
+### IV. A Label Belongs to One Text
 
-A human label MUST store the identifier of the run and the hash of the answer it judges.
-Calibration of a run MUST accept a label only when its run identifier is that run's and its answer
-hash equals the hash of that run's answer to the same question. Every other label is rejected and
-reported.
+A label MUST store the hash of the text it is about. The known label of a calibration item stores
+the hash of the item's answer and, for groundedness, of its context; calibration MUST count a
+verdict on an item only when the judge was shown exactly those texts. A human label, if a later
+spec adds one, also stores the run identifier, and calibration accepts it only for that run's
+answer with the same hash. Every other label is rejected and reported.
 
-Rationale: a label describes one text. Applied to a later answer, it would score an answer that
-nobody read.
+Rationale: a label describes one text. Applied to another, it would score a text that nobody
+checked.
 
-### V. Judge Calibrated on Every Labelled Run
+### V. Judge Calibrated in Every Judging
 
-A run is *labelled* when the owner has hand-labelled answers of that run; which answers are
-labelled is open decision 1 in `PROJECT.md`.
+The judge is calibrated on the *calibration set*: a fixed, versioned set of answers made from the
+golden set by a fixed rule with a recorded seed, whose right verdict is known by how they were
+made: gold answers (to be accepted) and gold answers damaged on purpose or set against unrelated
+articles (to be rejected). `PROJECT.md` names the calibration set in use.
 
-- For every labelled run the report MUST carry the judge's TPR and TNR measured against that
-  run's labels.
-- Judge scores of a run MUST NOT be reported unless the run is labelled and its TPR and TNR are
-  reported next to them.
-- TODO(CALIBRATION_THRESHOLD): the minimum TPR and TNR below which judge scores are withheld; the
-  owner sets it after the first labelling (spec 4).
+- Every judging of a run MUST also judge every item of that calibration set with the same judge
+  config.
+- The rubric has two criteria, *correct* and *grounded*, each a verdict of its own.
+- For every judging the report MUST carry TPR and TNR of each criterion on the calibration set.
+- Judge scores of a criterion MUST NOT be reported unless its TPR and TNR are reported next to
+  them and both reach the calibration threshold.
+- Wherever TPR, TNR or a judge score appears, it MUST be stated that the calibration set's errors
+  are made on purpose and are easier to find than real ones, so that TPR and TNR are likely higher
+  than on the run's answers.
+- The calibration threshold is 0.90 for TPR and 0.90 for TNR, the same for both criteria, applied to
+  the rates over all items of the calibration set; below it, or without a complete judging, the
+  judge's score of that criterion is withheld. The owner set it on 2026-12-02 after the judging
+  `20261201T161935Z-judge-001`; it is recorded in `evals/calibration/threshold.json`, which the
+  report reads.
 - The judge MUST check groundedness against the context the generator received in that run, taken
   from the run record.
 
-Rationale: the judge is a measuring instrument. Its error rate has to be known on the answers it
-is used on.
+Rationale: the judge is a measuring instrument and its error rate has to be known; with no hand
+labels it is measured on answers whose right verdict is known in advance, which shows the errors
+the judge makes on clear cases and not the error on the run's own answers, and the rule that the
+weakness is stated keeps a reader from taking it for more.
 
 ### VI. One Change, One Run
 
@@ -150,6 +164,9 @@ Every run has a budget in US dollars. The owner sets the budget of one full eval
 `PROJECT.md` records it. A run that would spend more than its budget stops; the questions it did
 not ask have the status `not_asked` (Principle VII), and its record is still written.
 
+Every judging has a budget in US dollars, set by the owner and recorded in `PROJECT.md`. A judging
+that would spend more stops, and an incomplete judging is never reported.
+
 Rationale: a change that improves answers at several times the cost or the delay is a different
 decision from one that improves them at no cost.
 
@@ -200,8 +217,8 @@ Decided (recorded under "Decided" in `PROJECT.md`):
 - Source code on GitHub; work items in a GitHub Project.
 - Language of specs, README and UI: English.
 
-The judge model is an open decision in `PROJECT.md`. A spec that needs it waits for the owner's
-decision.
+Judge model of `judge-001`: OpenAI `gpt-6.1-terra` (owner's decision of 2026-11-30). The judge
+model of a judging is never the generation model of the run it judges.
 
 Rules for every feature:
 
@@ -248,15 +265,18 @@ token count and no latency, and its cost is zero. A run is *incomplete* when at 
 questions has the status `not_asked`. A report of a complete run may leave the count of `not_asked`
 out; the count is then zero.
 
-**Answer quality** (Principle V). `correct` = 1 when the judge accepts the answer under the rubric
-of spec 4, otherwise 0; a question whose status is not `answered` has `correct` = 0. For a run:
-the share of the questions of the run's question set with `correct` = 1.
+**Answer quality** (Principle V). `correct` = 1 when the judge accepts the answer under the
+criterion *correct* of spec 4 (`specs/009-judge-and-calibration`), otherwise 0; a question whose
+status is not `answered` has `correct` = 0. For a run: the share of the questions of the run's
+question set with `correct` = 1. `grounded` = 1 when the judge accepts the answer under the
+criterion *grounded*. For a run: the share of the answered questions with `grounded` = 1.
 
-**Calibration** (Principle V), on the labelled answers of one run:
+**Calibration** (Principle V), for each criterion, on the calibration set judged in one judging:
 
-- TPR = answers labelled correct and accepted by the judge, divided by answers labelled correct;
-- TNR = answers labelled incorrect and rejected by the judge, divided by answers labelled
-  incorrect.
+- TPR = known-good items of the criterion that the judge accepted, divided by the known-good items
+  of the criterion;
+- TNR = known-bad items of the criterion that the judge rejected, divided by the known-bad items
+  of the criterion.
 
 Each rate is reported with its numerator and denominator. A rate with a zero denominator is
 reported as undefined.
@@ -279,7 +299,9 @@ article and *multi-article* when it has two or more.
 config, summed over the model calls of the run. Cost is reported for answering (retrieval,
 reranking, generation) and for judging separately, each as a run total and per question: the total
 divided by the number of questions that were asked, which in a complete run is every question of
-the question set. Building an index is recorded with its own cost; a run names the index it used.
+the question set. The cost of judging the calibration set is reported apart from the cost of
+judging the run's answers, as a total and per item. Building an index is recorded with its own
+cost; a run names the index it used.
 
 **Latency** (Principle IX). For each question: wall-clock seconds from the moment the pipeline
 receives the question until it returns an answer or fails. For a run: the median and the 95th
@@ -317,7 +339,8 @@ Rules:
   as judging add files to the run's directory; they do not change the files already there.
 - The summary is derived from the other files and can be recomputed at any time; recomputing it
   MUST give the same numbers.
-- Human labels live in `evals/labels/` and point to their run by its identifier (Principle IV).
+- A calibration set lives in `evals/calibration/` under its name. A judging lives in the
+  directory of the run it judges and names its calibration set.
 - The evaluation-harness spec (spec 2) fixes the file names, the field names, the form of a run
   id and the form of a question identifier, and provides the test that checks a run record
   against this section.
@@ -343,8 +366,8 @@ each experiment is its own feature. No experiment starts before the baseline run
 5. The code review agent checks the diff against the spec and this constitution. A gap in the
    spec is closed by amending the spec with the owner's approval, never by departing from it.
 
-The DevOps agent owns CI/CD. The owner hand-labels the answers of every labelled run, and judge
-scores wait for calibration (Principle V). The owner makes the decisions listed under "Open" in
+The DevOps agent owns CI/CD. Judge scores wait for calibration (Principle V); the owner sets the
+calibration threshold. The owner makes the decisions listed under "Open" in
 `PROJECT.md`; an agent that needs one of them stops and asks.
 
 **Task tracking and commits.**
@@ -399,4 +422,4 @@ been measured yet. A public text claims only what the repository contains at tha
   review agent checks every pull request against the principles. A violation blocks the merge
   until the change is corrected or the constitution is amended.
 
-**Version**: 1.4.0 | **Ratified**: 2026-11-23 | **Last Amended**: 2026-11-30
+**Version**: 2.0.1 | **Ratified**: 2026-11-23 | **Last Amended**: 2026-12-02

@@ -1,0 +1,297 @@
+{
+  "name": "example",
+  "rule": "known-labels-v2",
+  "question_set": {
+    "version": "harness",
+    "role": "golden",
+    "fingerprint": "33d428462709fa439a74a1b44b53c19a72a973646401977e8583c5b525cd6de5"
+  },
+  "dataset": {
+    "name": "harness",
+    "revision": null
+  },
+  "draw": {
+    "method": "sha256-order-v1",
+    "seed": 7,
+    "questions": 4,
+    "parts": [
+      {
+        "part": "hxa",
+        "questions": 2
+      },
+      {
+        "part": "hxb",
+        "questions": 2
+      }
+    ]
+  },
+  "context_layout": "passages-question-v1",
+  "skipped": [],
+  "counts": {
+    "items": 16,
+    "correct": {
+      "known_good": 4,
+      "known_bad": 4,
+      "kinds": {
+        "gold": 4,
+        "step_removed": 0,
+        "fact_changed": 2,
+        "other_answer": 2
+      }
+    },
+    "grounded": {
+      "known_good": 4,
+      "known_bad": 4,
+      "kinds": {
+        "gold_with_articles": 4,
+        "statement_added": 2,
+        "other_context": 2
+      }
+    }
+  },
+  "items": [
+    {
+      "id": "hxa-002/correct/known-good",
+      "question_id": "hxa-002",
+      "part": "hxa",
+      "articles": "single",
+      "criterion": "correct",
+      "known_label": "good",
+      "kind": "gold",
+      "change": null,
+      "answer_sha256": "fd568b765df01b820615dba1a32d027c13a1422d37fc97b27071bde65629634b",
+      "context_sha256": null
+    },
+    {
+      "id": "hxa-002/correct/known-bad",
+      "question_id": "hxa-002",
+      "part": "hxa",
+      "articles": "single",
+      "criterion": "correct",
+      "known_label": "bad",
+      "kind": "fact_changed",
+      "change": {
+        "occurrence": 1,
+        "number": "12",
+        "replacement": "24"
+      },
+      "answer_sha256": "8d84ae97b495c08caca6c1bcfeb8cc2b63fb096fb487aec5db7ef17a3e134d49",
+      "context_sha256": null
+    },
+    {
+      "id": "hxa-002/grounded/known-good",
+      "question_id": "hxa-002",
+      "part": "hxa",
+      "articles": "single",
+      "criterion": "grounded",
+      "known_label": "good",
+      "kind": "gold_with_articles",
+      "change": {
+        "article_ids": [
+          "hx-002"
+        ]
+      },
+      "answer_sha256": "fd568b765df01b820615dba1a32d027c13a1422d37fc97b27071bde65629634b",
+      "context_sha256": "f6e1fd6ee93c70729391ca813c7fc40b4117860721f392292f7873f99058e489"
+    },
+    {
+      "id": "hxa-002/grounded/known-bad",
+      "question_id": "hxa-002",
+      "part": "hxa",
+      "articles": "single",
+      "criterion": "grounded",
+      "known_label": "bad",
+      "kind": "statement_added",
+      "change": {
+        "question_id": "hxa-003",
+        "sentence": 2,
+        "text": "Then open **DNS records**: the A record points to the address at the top of the page, and the CNAME record for www points to your domain name.",
+        "place": 1
+      },
+      "answer_sha256": "47a96fe4680f01ca6535364bccc55e0ab2303139c262bd8196aff46cc6ac5d46",
+      "context_sha256": "f6e1fd6ee93c70729391ca813c7fc40b4117860721f392292f7873f99058e489"
+    },
+    {
+      "id": "hxa-003/correct/known-good",
+      "question_id": "hxa-003",
+      "part": "hxa",
+      "articles": "multi",
+      "criterion": "correct",
+      "known_label": "good",
+      "kind": "gold",
+      "change": null,
+      "answer_sha256": "e3f8b52b09b07f8d2469143fdc90e59033271526005bb94a6d8fbd12864c375e",
+      "context_sha256": null
+    },
+    {
+      "id": "hxa-003/correct/known-bad",
+      "question_id": "hxa-003",
+      "part": "hxa",
+      "articles": "multi",
+      "criterion": "correct",
+      "known_label": "bad",
+      "kind": "fact_changed",
+      "change": {
+        "occurrence": 1,
+        "number": "48",
+        "replacement": "96"
+      },
+      "answer_sha256": "80de308e846d427d5b97db0c357964b0c3310260d17efd6bb0da751bd5e7324d",
+      "context_sha256": null
+    },
+    {
+      "id": "hxa-003/grounded/known-good",
+      "question_id": "hxa-003",
+      "part": "hxa",
+      "articles": "multi",
+      "criterion": "grounded",
+      "known_label": "good",
+      "kind": "gold_with_articles",
+      "change": {
+        "article_ids": [
+          "hx-001",
+          "hx-003"
+        ]
+      },
+      "answer_sha256": "e3f8b52b09b07f8d2469143fdc90e59033271526005bb94a6d8fbd12864c375e",
+      "context_sha256": "eb0888b882678f94f5696ef05d35b591ccb1c2db15a5b42f890997f28ec78754"
+    },
+    {
+      "id": "hxa-003/grounded/known-bad",
+      "question_id": "hxa-003",
+      "part": "hxa",
+      "articles": "multi",
+      "criterion": "grounded",
+      "known_label": "bad",
+      "kind": "other_context",
+      "change": {
+        "question_id": "hxa-002",
+        "article_ids": [
+          "hx-002"
+        ]
+      },
+      "answer_sha256": "e3f8b52b09b07f8d2469143fdc90e59033271526005bb94a6d8fbd12864c375e",
+      "context_sha256": "f6e1fd6ee93c70729391ca813c7fc40b4117860721f392292f7873f99058e489"
+    },
+    {
+      "id": "hxb-002/correct/known-good",
+      "question_id": "hxb-002",
+      "part": "hxb",
+      "articles": "single",
+      "criterion": "correct",
+      "known_label": "good",
+      "kind": "gold",
+      "change": null,
+      "answer_sha256": "6e13a7e81eb56759c563a7eae659b4ad6af5719232117e7285a598848fa84c44",
+      "context_sha256": null
+    },
+    {
+      "id": "hxb-002/correct/known-bad",
+      "question_id": "hxb-002",
+      "part": "hxb",
+      "articles": "single",
+      "criterion": "correct",
+      "known_label": "bad",
+      "kind": "other_answer",
+      "change": {
+        "question_id": "hxb-001"
+      },
+      "answer_sha256": "8cc1444562a7ac2fee4b5b0bf1f903d71e8850e3c62194b7f33039152b05928c",
+      "context_sha256": null
+    },
+    {
+      "id": "hxb-002/grounded/known-good",
+      "question_id": "hxb-002",
+      "part": "hxb",
+      "articles": "single",
+      "criterion": "grounded",
+      "known_label": "good",
+      "kind": "gold_with_articles",
+      "change": {
+        "article_ids": [
+          "hx-006"
+        ]
+      },
+      "answer_sha256": "6e13a7e81eb56759c563a7eae659b4ad6af5719232117e7285a598848fa84c44",
+      "context_sha256": "70c97e9ddcc7f97a70f68199ae7c4176e649b19601c6825c99280c6e86333eab"
+    },
+    {
+      "id": "hxb-002/grounded/known-bad",
+      "question_id": "hxb-002",
+      "part": "hxb",
+      "articles": "single",
+      "criterion": "grounded",
+      "known_label": "bad",
+      "kind": "statement_added",
+      "change": {
+        "question_id": "hxb-001",
+        "sentence": 1,
+        "text": "A certificate that stays pending is a known issue; turn **Secure connection** off, wait 5 minutes, and turn it on again.",
+        "place": 2
+      },
+      "answer_sha256": "55edb91ea80a2a6623d0552505b8795b163766f634cc45e9f5084e0ff3e5bdb3",
+      "context_sha256": "70c97e9ddcc7f97a70f68199ae7c4176e649b19601c6825c99280c6e86333eab"
+    },
+    {
+      "id": "hxb-001/correct/known-good",
+      "question_id": "hxb-001",
+      "part": "hxb",
+      "articles": "multi",
+      "criterion": "correct",
+      "known_label": "good",
+      "kind": "gold",
+      "change": null,
+      "answer_sha256": "8cc1444562a7ac2fee4b5b0bf1f903d71e8850e3c62194b7f33039152b05928c",
+      "context_sha256": null
+    },
+    {
+      "id": "hxb-001/correct/known-bad",
+      "question_id": "hxb-001",
+      "part": "hxb",
+      "articles": "multi",
+      "criterion": "correct",
+      "known_label": "bad",
+      "kind": "other_answer",
+      "change": {
+        "question_id": "hxb-002"
+      },
+      "answer_sha256": "6e13a7e81eb56759c563a7eae659b4ad6af5719232117e7285a598848fa84c44",
+      "context_sha256": null
+    },
+    {
+      "id": "hxb-001/grounded/known-good",
+      "question_id": "hxb-001",
+      "part": "hxb",
+      "articles": "multi",
+      "criterion": "grounded",
+      "known_label": "good",
+      "kind": "gold_with_articles",
+      "change": {
+        "article_ids": [
+          "hx-004",
+          "hx-005"
+        ]
+      },
+      "answer_sha256": "8cc1444562a7ac2fee4b5b0bf1f903d71e8850e3c62194b7f33039152b05928c",
+      "context_sha256": "1fc7277802154d806d7e085ffc9ca0d2fc6fee3c37dbed7efc381fde314950b9"
+    },
+    {
+      "id": "hxb-001/grounded/known-bad",
+      "question_id": "hxb-001",
+      "part": "hxb",
+      "articles": "multi",
+      "criterion": "grounded",
+      "known_label": "bad",
+      "kind": "other_context",
+      "change": {
+        "question_id": "hxb-003",
+        "article_ids": [
+          "hx-001",
+          "hx-006"
+        ]
+      },
+      "answer_sha256": "8cc1444562a7ac2fee4b5b0bf1f903d71e8850e3c62194b7f33039152b05928c",
+      "context_sha256": "ec2b31b1aebffc10d52e78f48d9e5a7f7213541932f239441244bdbcd2211eda"
+    }
+  ]
+}

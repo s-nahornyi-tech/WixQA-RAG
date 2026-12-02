@@ -88,7 +88,11 @@ jobs:
       # "Points the spec leaves open", 7). The tests marked "reranker" need the
       # runtime of the reranker and its model files, and run only in the job of the label
       # "rerank:check" of the workflow "acceptance" (specs/007-exp-reranker/research.md,
-      # section 10). The report is written outside the repository.
+      # section 10). The tests marked "judging" read the recorded calibration set calibration-001,
+      # the judging of the baseline run or the owner's calibration threshold, none of which is on
+      # the branch yet; they are left out until those records are, and the exclusion is then
+      # removed in a commit of its own (specs/009-judge-and-calibration/contracts/workflow.md,
+      # "The marker `judging`"; tasks T004 and T071). The report is written outside the repository.
       - name: Tests
         id: tests
         if: ${{ !cancelled() && steps.install.outcome == 'success' }}

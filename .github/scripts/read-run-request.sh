@@ -4,7 +4,8 @@
 # the name of the artifact. It runs from the root of the checkout, before anything is installed,
 # and receives no secret (specs/004-exp-more-passages/contracts/workflow.md). For a depth check
 # it writes the kind "depth", the name and the name of the artifact instead
-# (specs/006-exp-hybrid-search/contracts/workflow.md).
+# (specs/006-exp-hybrid-search/contracts/workflow.md); for the build of a calibration set and for
+# a judging, the outputs of their kinds (specs/009-judge-and-calibration/contracts/workflow.md).
 #
 #   LABEL=run:<name> BRANCH=<branch> bash .github/scripts/read-run-request.sh
 #
@@ -17,16 +18,35 @@
 # - "run:<name>" whose entry has "kind": "depth": a depth check named <name>. The entry has no
 #   config and no baseline; the question set and the index are fixed in the workflow. The outputs
 #   are the kind "depth", the name and the artifact "depth-<name>"; no config and no baseline.
+# - "run:<name>" whose entry has "kind": "calibration": the build of the calibration set <name>,
+#   free. The entry has exactly the fields kind, name, question_set, size and seed: question_set
+#   a name, size an even whole number from 2, seed a whole number from 0. The outputs are the kind
+#   "calibration", the name, question_set, size, seed and the artifact "calibration-<name>". No
+#   line of PROJECT.md is read: the line "- Calibration set:" is added only after the build.
+# - "run:<name>" whose entry has "kind": "judging": a judging named <name> of the run that the
+#   line "- Baseline run:" of PROJECT.md names, on the calibration set that its line
+#   "- Calibration set:" names. The entry has exactly the fields kind, name and judge_config:
+#   judge_config a name, and evals/judges/<judge_config>.json exists. PROJECT.md has exactly one
+#   line "- Baseline run:" of the form of spec 3 and exactly one line "- Calibration set:" of the
+#   form of AC-016 of spec 009. The outputs are the kind "judging", the name, the judge config
+#   evals/judges/<judge_config>.json and the artifact "judging-<name>".
 #
 # Anything else fails with an error that names the label, and no output is written. The outputs
 # are written only when every check passed. Without GITHUB_OUTPUT they are printed instead.
+#
+# The titles of the annotations (specs/009-judge-and-calibration/contracts/workflow.md, "The free
+# build needs no key"): a refusal is titled "run label: not made", since the kind of the request
+# is not known yet; the notice of the kind "calibration" is titled "calibration set", of the kind
+# "judging" "judging", and of the kinds "run" and "depth" "paid run". This script never reads
+# whether the provider key is set: the workflow confirms that in a step of its own, for every
+# kind but "calibration".
 
 set -euo pipefail
 
 output="${GITHUB_OUTPUT:-/dev/stdout}"
 
 refuse() {
-  echo "::error title=paid run: not made::The label ${LABEL} starts no run: $1 Nothing was installed or spent."
+  echo "::error title=run label: not made::The label ${LABEL} starts no run: $1 Nothing was installed or spent."
   exit 1
 }
 
@@ -35,6 +55,19 @@ refuse() {
 name_form='^[a-z0-9]+(-[a-z0-9]+)*$'
 is_a_name() {
   [[ "$1" =~ ${name_form} ]] && [ "${#1}" -le 40 ]
+}
+
+# Sets "baseline" to the run that the line "- Baseline run:" of PROJECT.md names: the expression
+# of AC-034 of specs/003-end-to-end-skeleton/spec.md, on exactly one line. Refuses when there is
+# not exactly one such line, or when it does not have the form of spec 3, FR-026. It is called
+# directly, never inside $( ), so that a refusal is printed and ends the script.
+read_baseline_of_project() {
+  local lines
+  lines="$(grep --count '^- Baseline run: ' PROJECT.md || true)"
+  [ "${lines}" = "1" ] || refuse "PROJECT.md holds ${lines} lines that start with \"- Baseline run: \", not one."
+  baseline="$(sed -n 's/^- Baseline run: `\([^`]*\)`, accepted by the owner on [0-9]\{4\}-[0-9]\{2\}-[0-9]\{2\}\.$/\1/p' PROJECT.md)"
+  [[ "${baseline}" =~ ^[0-9]{8}T[0-9]{6}Z-[a-z0-9]+(-[a-z0-9]+)*$ ]] \
+    || refuse "the line \"- Baseline run:\" of PROJECT.md does not have the form of spec 3, FR-026."
 }
 
 [[ "${LABEL}" == run:* ]] || refuse "it does not start with run:."
@@ -57,7 +90,10 @@ else
   # twice, and no entry named "baseline". Spec 006's data-model.md, "The request file runs.json,
   # kind depth", adds the optional field kind: an entry of kind "run" may also say "kind": "run";
   # an entry of kind "depth" has exactly the fields kind and name. Any other kind, and an entry of
-  # kind "depth" with a config or a baseline, is not of the form.
+  # kind "depth" with a config or a baseline, is not of the form. Spec 009's contracts/workflow.md
+  # adds the kinds "calibration", with exactly the fields kind, name, question_set, size and seed
+  # (size an even whole number from 2, seed a whole number from 0), and "judging", with exactly
+  # the fields kind, name and judge_config.
   jq --exit-status '
     type == "object" and (keys == ["runs"]) and (.runs | type == "array")
     and all(.runs[]; type == "object" and (.name | type == "string")
@@ -66,11 +102,17 @@ else
             or (keys == ["baseline", "config", "kind", "name"] and .kind == "run"))
           and (.config | type == "string") and (.baseline | type == "boolean"))
         or (keys == ["kind", "name"] and .kind == "depth")
+        or (keys == ["kind", "name", "question_set", "seed", "size"] and .kind == "calibration"
+          and (.question_set | type == "string")
+          and (.size | type == "number" and . == floor and . >= 2 and . % 2 == 0)
+          and (.seed | type == "number" and . == floor and . >= 0))
+        or (keys == ["judge_config", "kind", "name"] and .kind == "judging"
+          and (.judge_config | type == "string"))
       ))
     and ([.runs[].name] | length == (unique | length))
     and all(.runs[]; .name != "baseline")
   ' "${requests}" > /dev/null 2>&1 \
-    || refuse "${requests} does not have the form of a request file (specs/004-exp-more-passages/data-model.md and specs/006-exp-hybrid-search/data-model.md)."
+    || refuse "${requests} does not have the form of a request file (specs/004-exp-more-passages/data-model.md, specs/006-exp-hybrid-search/data-model.md and specs/009-judge-and-calibration/contracts/workflow.md)."
 
   entries="$(jq --arg name "${name}" '[.runs[] | select(.name == $name)] | length' "${requests}")"
   [ "${entries}" = "1" ] || refuse "${requests} has no entry named ${name}."
@@ -87,6 +129,58 @@ else
     exit 0
   fi
 
+  if [ "${kind}" = "calibration" ]; then
+    entry() {
+      jq --raw-output --arg name "${name}" ".runs[] | select(.name == \$name) | .$1" "${requests}"
+    }
+    question_set="$(entry question_set)"
+    is_a_name "${question_set}" \
+      || refuse "the question set \"${question_set}\" of the entry ${name} is not a name of a question set."
+    # The numbers as jq prints them: only digits, with no sign, fraction or exponent.
+    size="$(entry size)"
+    [[ "${size}" =~ ^[1-9][0-9]{0,8}$ ]] && [ "$(( size % 2 ))" -eq 0 ] \
+      || refuse "the size ${size} of the entry ${name} is not an even whole number from 2."
+    seed="$(entry seed)"
+    [[ "${seed}" =~ ^(0|[1-9][0-9]{0,17})$ ]] \
+      || refuse "the seed ${seed} of the entry ${name} is not a whole number from 0."
+    artifact="calibration-${name}"
+    {
+      echo "kind=calibration"
+      echo "name=${name}"
+      echo "question_set=${question_set}"
+      echo "size=${size}"
+      echo "seed=${seed}"
+      echo "artifact=${artifact}"
+    } >> "${output}"
+    echo "::notice title=calibration set::label ${LABEL}: calibration set ${name}, question set ${question_set}, size ${size}, seed ${seed}, artifact ${artifact}"
+    exit 0
+  fi
+
+  if [ "${kind}" = "judging" ]; then
+    judge_name="$(jq --raw-output --arg name "${name}" '.runs[] | select(.name == $name) | .judge_config' "${requests}")"
+    is_a_name "${judge_name}" \
+      || refuse "the judge config \"${judge_name}\" of the entry ${name} is not a name of a judge config."
+    judge_config="evals/judges/${judge_name}.json"
+    [ -f "${judge_config}" ] || refuse "${judge_config}, the judge config of the entry ${name}, does not exist."
+    # The run that is judged and the calibration set it is judged with, as AC-016 of
+    # specs/009-judge-and-calibration/spec.md reads them: exactly one line of each.
+    read_baseline_of_project
+    lines="$(grep --count '^- Calibration set: ' PROJECT.md || true)"
+    [ "${lines}" = "1" ] || refuse "PROJECT.md holds ${lines} lines that start with \"- Calibration set: \", not one."
+    calibration="$(sed -n 's/^- Calibration set: `\([^`]*\)`.*$/\1/p' PROJECT.md)"
+    is_a_name "${calibration}" \
+      || refuse "the line \"- Calibration set:\" of PROJECT.md does not have the form of AC-016 of specs/009-judge-and-calibration/spec.md."
+    artifact="judging-${name}"
+    {
+      echo "kind=judging"
+      echo "name=${name}"
+      echo "judge_config=${judge_config}"
+      echo "artifact=${artifact}"
+    } >> "${output}"
+    echo "::notice title=judging::label ${LABEL}: judging ${name}, judge config ${judge_config}, artifact ${artifact}"
+    exit 0
+  fi
+
   config_name="$(jq --raw-output --arg name "${name}" '.runs[] | select(.name == $name) | .config' "${requests}")"
   is_a_name "${config_name}" || refuse "the config \"${config_name}\" of the entry ${name} is not a name of a config."
   config="evals/configs/${config_name}.json"
@@ -94,12 +188,7 @@ else
 
   baseline=""
   if [ "$(jq --raw-output --arg name "${name}" '.runs[] | select(.name == $name) | .baseline' "${requests}")" = "true" ]; then
-    # The expression of AC-034 of specs/003-end-to-end-skeleton/spec.md, on exactly one line.
-    lines="$(grep --count '^- Baseline run: ' PROJECT.md || true)"
-    [ "${lines}" = "1" ] || refuse "PROJECT.md holds ${lines} lines that start with \"- Baseline run: \", not one."
-    baseline="$(sed -n 's/^- Baseline run: `\([^`]*\)`, accepted by the owner on [0-9]\{4\}-[0-9]\{2\}-[0-9]\{2\}\.$/\1/p' PROJECT.md)"
-    [[ "${baseline}" =~ ^[0-9]{8}T[0-9]{6}Z-[a-z0-9]+(-[a-z0-9]+)*$ ]] \
-      || refuse "the line \"- Baseline run:\" of PROJECT.md does not have the form of spec 3, FR-026."
+    read_baseline_of_project
   fi
   artifact="run-${name}"
 fi

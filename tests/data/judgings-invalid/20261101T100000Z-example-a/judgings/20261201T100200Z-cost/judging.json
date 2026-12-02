@@ -1,0 +1,58 @@
+{
+  "judging_id": "20261201T100200Z-cost",
+  "run_id": "20261101T100000Z-example-a",
+  "started_at": "2026-12-01T10:02:00Z",
+  "commit": "0123456789abcdef0123456789abcdef01234567",
+  "uncommitted_changes": false,
+  "stand_ins": true,
+  "calibration_set": {
+    "name": "example",
+    "fingerprint": "360fca3b9092276f9d695a6a062dd8e16d58f032334cc3905e27c81be9e81c2d"
+  },
+  "question_set": {
+    "version": "harness",
+    "role": "golden",
+    "fingerprint": "33d428462709fa439a74a1b44b53c19a72a973646401977e8583c5b525cd6de5"
+  },
+  "dataset": {
+    "name": "harness",
+    "revision": null
+  },
+  "judge_config_file": "tests/data/judges/harness.json",
+  "judge_config": {
+    "name": "harness",
+    "model": "stand-in-judge",
+    "layout": "judge-v1",
+    "rubric": {
+      "correct": "Judge whether the answer resolves the question as the reference answer does. Reply with the verdict accept or reject and a short reason.",
+      "grounded": "Judge whether every statement of the answer is supported by the context. Reply with the verdict accept or reject and a short reason."
+    },
+    "reply_format": "verdict-reason-v1",
+    "request": {
+      "reasoning_effort": "none",
+      "max_output_tokens": 200,
+      "temperature": null,
+      "prompt_cache": "off",
+      "service_tier": "default"
+    },
+    "limits": {
+      "timeout_seconds": 20,
+      "max_calls": 2,
+      "retry_wait_seconds": 0
+    },
+    "concurrency": 1,
+    "prices": [
+      {
+        "model": "stand-in-judge",
+        "usd_per_million_input_tokens": 1.0,
+        "usd_per_million_output_tokens": 2.0
+      }
+    ]
+  },
+  "budget_usd": 2.0,
+  "spent_usd": 0.01184001,
+  "bound_of_the_judging_usd": 0.080754,
+  "calls_at_bound": 0,
+  "calls_above_bound": 0,
+  "replies_off_price": 0
+}

@@ -1,0 +1,16 @@
+{
+  "runs": [
+    {
+      "kind": "calibration",
+      "name": "calibration-001",
+      "question_set": "golden-001",
+      "size": 100,
+      "seed": 20261130
+    },
+    {
+      "kind": "judging",
+      "name": "judge-001",
+      "judge_config": "judge-001"
+    }
+  ]
+}

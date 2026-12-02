@@ -1,6 +1,7 @@
 """The command line, `python -m wixqa_rag` (contracts/cli.md, "General rules").
 
-The frame: the groups `dataset`, `index`, `set`, `run`, `retrieval` and `rerank`, the kinds
+The frame: the groups `dataset`, `index`, `set`, `run`, `retrieval`, `rerank`, `calibration`
+and `judge`, the kinds
 of output line, and the mapping of every outcome to an exit code.
 
 A command is added to its group in `build_parser` with `_add_command`: the start of its
@@ -21,7 +22,8 @@ from wixqa_rag import settings, splitting
 
 # The exit code of each verdict (contracts/cli.md, "Exit codes" and "Verdict lines"). Code 1
 # means only that a check or an audit ran to the end and found a difference. Code 3 is that
-# of `run make: stopped` alone: the run stopped at its budget, and its record was written.
+# of `run make: stopped` and `judge make: stopped`: the run or the judging stopped at its
+# budget, and its record was written.
 EXIT_CODES = {
     "done": 0,
     "passed": 0,
@@ -261,6 +263,83 @@ def _rerank_check(arguments: argparse.Namespace) -> int:
         arguments.stand_in,
         arguments.data_dir,
         arguments.sets_dir,
+    )
+
+
+def _calibration_build(arguments: argparse.Namespace) -> int:
+    from wixqa_rag import calibration
+
+    return calibration.build(
+        arguments.question_set,
+        arguments.size,
+        arguments.seed,
+        arguments.name,
+        arguments.out_dir,
+        arguments.data_dir,
+        arguments.sets_dir,
+    )
+
+
+def _calibration_check(arguments: argparse.Namespace) -> int:
+    from wixqa_rag import calibration
+
+    return calibration.check(
+        arguments.name, arguments.calibration_dir, arguments.data_dir, arguments.sets_dir
+    )
+
+
+def _judge_make(arguments: argparse.Namespace) -> int:
+    from wixqa_rag import judging
+
+    return judging.make(
+        arguments.run_id,
+        arguments.calibration_set,
+        arguments.judge_config,
+        arguments.name,
+        arguments.budget_usd,
+        arguments.stand_in,
+        arguments.calibration_dir,
+        arguments.data_dir,
+        arguments.sets_dir,
+        arguments.runs_dir,
+    )
+
+
+def _judge_check(arguments: argparse.Namespace) -> int:
+    from wixqa_rag import judging
+
+    return judging.check(
+        arguments.run_id,
+        arguments.judging,
+        arguments.calibration_dir,
+        arguments.data_dir,
+        arguments.sets_dir,
+        arguments.runs_dir,
+    )
+
+
+def _judge_report(arguments: argparse.Namespace) -> int:
+    from wixqa_rag import judgereport
+
+    return judgereport.report(
+        arguments.run_id,
+        arguments.judging,
+        arguments.threshold,
+        arguments.per_item,
+        arguments.calibration_dir,
+        arguments.data_dir,
+        arguments.sets_dir,
+        arguments.runs_dir,
+    )
+
+
+def _add_calibration_dir(command) -> None:
+    """The option `--calibration-dir` (specs/009-judge-and-calibration, contracts/cli.md)."""
+    command.add_argument(
+        "--calibration-dir",
+        type=Path,
+        metavar="DIR",
+        help=f"where calibration sets are kept; without it, {settings.CALIBRATION_DIR.as_posix()}",
     )
 
 
@@ -623,6 +702,126 @@ def build_parser() -> argparse.ArgumentParser:
         help="a stand-in directory: the stand-in reranker, for the tests",
     )
     _add_directories(check_rerank)
+
+    # The calibration set and the judge of spec 009 (contracts/cli.md). A name of the wrong
+    # form, a size that is not even and a budget out of its range are refusals of the
+    # command, not wrong arguments, so the values are taken as typed where they can be.
+    calibration = _add_group(
+        groups, "calibration", "The calibration sets of the judge, made from the golden set."
+    )
+    build_set = _add_command(
+        calibration,
+        "build",
+        "calibration build",
+        _calibration_build,
+        "Build a calibration set from a golden question set by the rule known-labels-v1.",
+    )
+    build_set.add_argument(
+        "--question-set", required=True, metavar="V", help="the version of the golden set"
+    )
+    build_set.add_argument(
+        "--size", required=True, type=_seed, metavar="Q", help="the number of questions"
+    )
+    build_set.add_argument("--seed", required=True, type=_seed, metavar="S", help="the seed")
+    build_set.add_argument("--name", required=True, metavar="NAME", help="the name of the set")
+    build_set.add_argument(
+        "--out-dir",
+        type=Path,
+        metavar="DIR",
+        help=f"where the record is written; without it, {settings.CALIBRATION_DIR.as_posix()}",
+    )
+    _add_directories(build_set)
+    check_set = _add_command(
+        calibration,
+        "check",
+        "calibration check",
+        _calibration_check,
+        "Make every item of a calibration set again and compare it with the record.",
+    )
+    check_set.add_argument("--name", required=True, metavar="NAME", help="the name of the set")
+    _add_calibration_dir(check_set)
+    _add_directories(check_set)
+
+    judge = _add_group(groups, "judge", "The judgings of a run and their reports.")
+    make_judging = _add_command(
+        judge,
+        "make",
+        "judge make",
+        _judge_make,
+        "Judge the answers of a run and the items of a calibration set, and record the "
+        "judging beside the run.",
+    )
+    make_judging.add_argument("--run", dest="run_id", required=True, metavar="ID", help="the run")
+    make_judging.add_argument(
+        "--calibration-set", required=True, metavar="NAME", help="the calibration set"
+    )
+    make_judging.add_argument(
+        "--judge-config", required=True, metavar="FILE", help="the judge config"
+    )
+    make_judging.add_argument(
+        "--name", required=True, metavar="NAME", help="the name in the judging identifier"
+    )
+    make_judging.add_argument(
+        "--budget-usd", metavar="X", help="the budget in US dollars, at most 2.00; without it, 2.00"
+    )
+    make_judging.add_argument(
+        "--stand-in",
+        metavar="DIR",
+        help="a stand-in directory with judge.json in place of the judge",
+    )
+    _add_calibration_dir(make_judging)
+    make_judging.add_argument(
+        "--data-dir",
+        type=Path,
+        metavar="DIR",
+        help="the data directory; without it, the default data directory",
+    )
+    _add_registry(make_judging)
+    check_judging = _add_command(
+        judge,
+        "check",
+        "judge check",
+        _judge_check,
+        "Check every judging of a run, or one.",
+    )
+    check_judging.add_argument("--run", dest="run_id", required=True, metavar="ID", help="the run")
+    check_judging.add_argument("--judging", metavar="ID", help="one judging of the run")
+    _add_calibration_dir(check_judging)
+    check_judging.add_argument(
+        "--data-dir",
+        type=Path,
+        metavar="DIR",
+        help="the data directory; without it, the default data directory",
+    )
+    _add_registry(check_judging)
+    report_judging = _add_command(
+        judge,
+        "report",
+        "judge report",
+        _judge_report,
+        "Print TPR and TNR of a judging and the judge's figures, or why they are withheld.",
+    )
+    report_judging.add_argument("--run", dest="run_id", required=True, metavar="ID", help="the run")
+    report_judging.add_argument("--judging", required=True, metavar="ID", help="the judging")
+    report_judging.add_argument(
+        "--threshold",
+        metavar="FILE|none",
+        help="the calibration threshold, or none; without it, "
+        f"{settings.THRESHOLD_FILE.as_posix()} when it exists",
+    )
+    report_judging.add_argument(
+        "--per-item",
+        action="store_true",
+        help="also list every item on which the verdict differs from its known label",
+    )
+    _add_calibration_dir(report_judging)
+    report_judging.add_argument(
+        "--data-dir",
+        type=Path,
+        metavar="DIR",
+        help="the data directory; without it, the default data directory",
+    )
+    _add_registry(report_judging)
     return parser
 
 

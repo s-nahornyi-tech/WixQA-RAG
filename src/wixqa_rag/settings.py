@@ -21,6 +21,16 @@ SETS_DIR = Path("evals", "golden")
 # The default runs directory (data-model.md, "Run record"): the run registry.
 RUNS_DIR = Path("evals", "runs")
 
+# The places of the judge and its calibration (specs/009-judge-and-calibration, research.md,
+# section 10): the judge configs, the calibration sets and the owner's threshold in version
+# control; the judgings that did not pass their check and the requests that a stand-in judge
+# received outside it.
+CALIBRATION_DIR = Path("evals", "calibration")
+JUDGES_DIR = Path("evals", "judges")
+THRESHOLD_FILE = CALIBRATION_DIR / "threshold.json"
+REJECTED_JUDGINGS_DIR = Path("data", "rejected-judgings")
+STAND_IN_REQUESTS_DIR = Path("data", "stand-in-requests")
+
 # The settings (contracts/cli.md, "Settings"): read from the environment and from nowhere else.
 SETTING_NAMES = ("DATABASE_URL", "OPENAI_API_KEY")
 

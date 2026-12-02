@@ -142,6 +142,10 @@ CONFIG_NAMES_OF_SPEC_6 = (
 # "Acceptance Checks", "The example data"); tests/unit/test_rerank_example_data.py tests
 # their content.
 STAND_IN_FILES_OF_SPEC_7 = ("stand-in/rerank.json",)
+# The stand-in judge that spec 009 adds to the same directory
+# (specs/009-judge-and-calibration/data-model.md, "The stand-in judge"; tasks.md, T006);
+# tests/unit/test_judge_example_data.py tests its content.
+STAND_IN_FILES_OF_SPEC_9 = ("stand-in/judge.json",)
 CONFIG_NAMES_OF_SPEC_7 = (
     "harness-rerank",
     "harness-rerank-k4",
@@ -162,6 +166,7 @@ EXPECTED_FILES = sorted(
         "stand-in/embedding.json",
         "stand-in/generation.json",
         *STAND_IN_FILES_OF_SPEC_7,
+        *STAND_IN_FILES_OF_SPEC_9,
         *(
             f"configs/{name}.json"
             for name in (
@@ -197,8 +202,8 @@ def test_the_example_data_of_spec_3_is_these_files_and_no_other():
     )
     assert found == EXPECTED_FILES
     # Spec 006's three configs (spec 8 removed the config of the guard of spec 006, FR-008);
-    # spec 8's four.
-    assert len(found) == 2 + 5 + 3 + 2 + 3 + 5 + 3 * 7 + 1 + 4 + 4
+    # spec 8's four; spec 009's stand-in judge, the last 1.
+    assert len(found) == 2 + 5 + 3 + 2 + 3 + 5 + 3 * 7 + 1 + 4 + 4 + 1
 
 
 @pytest.mark.parametrize("name", EXPECTED_FILES)

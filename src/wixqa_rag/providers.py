@@ -1,10 +1,13 @@
 """The seam to the two providers of the pipeline (specs/003-end-to-end-skeleton:
-contracts/pipeline.md, "`wixqa_rag.providers`"; research.md, sections 1, 2, 4, 5, 6 and 12).
+contracts/pipeline.md, "`wixqa_rag.providers`"; research.md, sections 1, 2, 4, 5, 6 and 12),
+and to the judge (specs/009-judge-and-calibration: contracts/records.md, "The request to the
+provider"; research.md, sections 1 to 4 and 8).
 
-What an embedder of questions and a generator return and raise, the two real ones, and the
-class of every failure. One call of `embed` or `generate` is one request to the provider:
-neither waits and tries again, and each gives the request the time left of its question as
-its timeout. The client is made at the first call, and only then is `OPENAI_API_KEY` read.
+What an embedder of questions, a generator and a judge return and raise, the three real ones,
+and the class of every failure. One call of `embed`, `generate` or `judge` is one request to
+the provider: none waits and tries again, and each gives the request the time left of its
+question, or of its request of a judging, as its timeout. The client is made at the first
+call, and only then is `OPENAI_API_KEY` read.
 
 A `reason` names the kind of a failure and its HTTP status. It never holds the text of a
 library's error, which can carry a part of a key or of an address.
@@ -13,7 +16,7 @@ library's error, which can carry a part of a key or of an address.
 from dataclasses import dataclass
 from typing import Protocol
 
-from wixqa_rag import settings
+from wixqa_rag import judgeconfig, settings
 
 # research.md, section 5: the error codes of a 429 that are about billing, not about a rate.
 _BILLING_CODES = (
@@ -235,6 +238,107 @@ class OpenAIGenerator(_OpenAI):
             output_tokens=usage.output_tokens,
             model=response.model,
             cut_off=cut_off,
+            service_tier=getattr(response, "service_tier", None),
+            cached_tokens=_count(of_input, "cached_tokens"),
+            cache_write_tokens=_count(of_input, "cache_write_tokens"),
+            reasoning_tokens=_count(of_output, "reasoning_tokens"),
+        )
+
+
+# --- The judge (specs/009-judge-and-calibration) -------------------------------------------------
+
+
+@dataclass(frozen=True)
+class JudgeReply:
+    """The reply of the judge to one request: its text as returned, and what the provider
+    reports with it (contracts/records.md, "Signatures fixed by the tests")."""
+
+    text: str
+    input_tokens: int
+    output_tokens: int
+    # The model name in the reply.
+    model: str
+    service_tier: str | None
+    cached_tokens: int
+    cache_write_tokens: int
+    reasoning_tokens: int
+
+
+class Judge(Protocol):
+    """Gives one verdict per call: one request of the layout `judge-v1`."""
+
+    model: str
+
+    def judge(self, instructions: str, message: str, time_left: float) -> JudgeReply: ...
+
+
+class OpenAIJudge(_OpenAI):
+    """The real judge: one request to the Responses endpoint per call, with the settings of
+    specs/009-judge-and-calibration/research.md, section 3, and contracts/records.md, "The
+    request to the provider"."""
+
+    def __init__(
+        self, model: str, reasoning_effort: str, max_output_tokens: int, service_tier: str
+    ) -> None:
+        super().__init__()
+        self.model = model
+        self._reasoning_effort = reasoning_effort
+        self._max_output_tokens = max_output_tokens
+        self._service_tier = service_tier
+
+    def judge(self, instructions: str, message: str, time_left: float) -> JudgeReply:
+        client = self._the_client()
+        try:
+            response = client.responses.create(
+                model=self.model,
+                instructions=instructions,
+                input=message,
+                reasoning={"effort": self._reasoning_effort},
+                max_output_tokens=self._max_output_tokens,
+                prompt_cache_options={"mode": "explicit"},
+                service_tier=self._service_tier,
+                text={
+                    "format": {
+                        "type": "json_schema",
+                        "name": "verdict",
+                        "schema": judgeconfig.SCHEMA,
+                        "strict": True,
+                    }
+                },
+                timeout=time_left,
+            )
+        except Exception as error:
+            raise classify(error) from None
+        try:
+            return self._reply_of(response)
+        except FailureForGood:
+            raise
+        except Exception:
+            raise FailureForGood("the provider sent a reply that cannot be read") from None
+
+    @staticmethod
+    def _reply_of(response) -> JudgeReply:
+        """The reply, or the failure of a reply that is not complete, cut off at the output
+        limit included, and of one without text (research.md, section 4)."""
+        status = response.status
+        why = getattr(getattr(response, "incomplete_details", None), "reason", None)
+        if status == "incomplete" and why == "content_filter":
+            raise FailureForGood("the reply was stopped by the content filter of the provider")
+        if status == "incomplete" and why == "max_output_tokens":
+            raise FailureForGood("the reply was cut off at the limit on output tokens")
+        if status != "completed":
+            raise FailureForGood("the provider sent a reply that is not complete")
+        text = response.output_text
+        if not isinstance(text, str) or not text:
+            raise FailureForGood("the reply of the provider has no text")
+        usage = response.usage
+        of_input = getattr(usage, "input_tokens_details", None)
+        of_output = getattr(usage, "output_tokens_details", None)
+        return JudgeReply(
+            text=text,
+            input_tokens=usage.input_tokens,
+            output_tokens=usage.output_tokens,
+            model=response.model,
             service_tier=getattr(response, "service_tier", None),
             cached_tokens=_count(of_input, "cached_tokens"),
             cache_write_tokens=_count(of_input, "cache_write_tokens"),

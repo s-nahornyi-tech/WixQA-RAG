@@ -35,8 +35,8 @@ Binding on every spec. The constitution gives the exact definitions; this sectio
 1. **Index audit.** The index is checked against every corpus `id` and every `article_ids` value in the golden set; a mismatch stops the run. Reason: in the project analysed in the notes, more than half of the retrieval misses came from documents absent from the index, and its disk-versus-index check did not catch them.
 2. **Retrieval metrics are article-level and computed on the actual list.** They are computed on the ordered list passed to generation, and separately on the list before reranking. For a question with several gold articles: the share found and an "all found" flag.
 3. **The golden set is fixed.** The ID list, the seed, and the selection rule live in the repository; pipeline versions are compared on it pairwise: how many questions became correct and how many became incorrect.
-4. **A human label belongs to an answer.** A label stores the run identifier and the answer hash; calibration accepts only labels from its own run.
-5. **The judge is calibrated on every labelled run.** The report carries TPR and TNR; the judge checks groundedness against the context the generator saw.
+4. **A label belongs to one text.** A label stores the hash of the text it is about; calibration counts a verdict only on exactly that text. The calibration set's labels are known by how its items were made; there are no hand labels (owner's decision of 2026-11-30).
+5. **The judge is calibrated in every judging.** Every judging also judges a fixed calibration set of answers whose right verdict is known in advance; the report carries TPR and TNR of each criterion, with the warning that these errors are easier to find than real ones, so the rates are likely too high; the judge checks groundedness against the context the generator saw.
 6. **One change, one run.** The run config sits next to the results; an experiment differs from baseline by one parameter.
 7. **Failures are separate categories.** An "I don't know" answer, an error, a timeout, an exhausted call limit, and a question that was not asked because the run stopped at its budget are counted apart from retrieval misses.
 8. **Breakdowns.** Every metric is reported separately for single-article and multi-article questions.
@@ -57,7 +57,7 @@ The rows are listed in the order of work. A row keeps its number, because other 
 | 2 | Evaluation harness | Golden set, retrieval metrics, run registry | Tests on a small example with a known answer |
 | 3 | End-to-end skeleton | Dense retrieval → generation → answer with sources; the first full run becomes baseline | Test: the run completes and the run file is valid |
 | 5a | Retrieval experiments | Four experiments, one spec each, each one change against the baseline, then one run that combines the four; see "Decided" | The decision rule of each experiment document, relative to the baseline |
-| 4 | Judge and calibration | Rubric for step-by-step answers, human label format, judge, TPR and TNR | Tests; the owner sets the calibration threshold after the first labelling |
+| 4 | Judge and calibration | Rubric for step-by-step answers, calibration set with known labels, judge, TPR and TNR | Tests; the owner sets the calibration threshold after the first calibration |
 | 5b | Further experiments | One spec per experiment; an experiment that needs answer quality, such as the generation model, needs row 4 | The decision rule of each experiment document, relative to the baseline |
 | 6 | Application | API and UI: answer, sources, cost, latency | Tests |
 
@@ -85,17 +85,17 @@ Our seven additions, adopted by the owner on 2026-11-19:
 | 3 | Machine-run acceptance checks | Next to the Given/When/Then scenarios, every spec lists checks of the form "command → observable result"; each check is red before implementation | Spec template, in a section of its own |
 | 4 | Experiment document | A separate form for experiments: hypothesis, one changed parameter, decision rule relative to baseline | A project experiment template, `.specify/templates/overrides/experiment-template.md` |
 | 5 | Separate agents | The implement step is split: the testing agent writes the tests first, the coding agent implements, the code review agent checks the diff against the spec, the DevOps agent owns CI/CD | Constitution; tasks ordered tests-first |
-| 6 | Owner's hand labelling as a gate | The owner labels a sample of answers on every labelled run; the judge's numbers count only after calibration against those labels (invariants 4–5) | Constitution; a gate before a run's judge scores are reported |
+| 6 | Calibration as a gate | Every judging also judges the calibration set; the judge's numbers of a criterion count only when its TPR and TNR reach the owner's threshold, and they are always shown with the warning of invariant 5 (invariants 4–5). Changed from the owner's hand labelling by the owner's decision of 2026-11-30. | Constitution; a gate before a run's judge scores are reported |
 | 7 | Run registry as evidence | Every decision cites the run that justified it; numeric targets appear only after baseline (invariant 6) | Constitution; an "Evidence" section in the spec template |
 
 Notes for whoever wires these in:
 
 - Spec Kit keeps a spec technology-agnostic. The checks of addition 3 name commands, so they sit in their own section, apart from the user scenarios and success criteria.
-- Spec Kit offers presets, project-local template overrides, and extensions for changes like these. Additions 3, 5 and 7 are carried by project-local overrides in `.specify/templates/overrides/`: `spec-template.md` adds the "Acceptance Checks" and "Evidence" sections, and `tasks-template.md` makes tests required and first. Spec Kit reads an override in place of its own template, which stays unchanged. The constitution (version 1.4.0) states the rules of additions 1, 2, 5, 6 and 7. Addition 4 is carried by a project-local template of its own, `.specify/templates/overrides/experiment-template.md`, which has no counterpart among Spec Kit's stock templates: an experiment feature has its spec, written from `spec-template.md`, and next to it an experiment document, `specs/<NNN-short-name>/experiment.md`, written from the experiment template. The spec template says when the second document is written. The template can be read with Spec Kit's own resolver, `.specify/scripts/bash/resolve-template.sh experiment-template`.
+- Spec Kit offers presets, project-local template overrides, and extensions for changes like these. Additions 3, 5 and 7 are carried by project-local overrides in `.specify/templates/overrides/`: `spec-template.md` adds the "Acceptance Checks" and "Evidence" sections, and `tasks-template.md` makes tests required and first. Spec Kit reads an override in place of its own template, which stays unchanged. The constitution (version 2.0.0) states the rules of additions 1, 2, 5, 6 and 7. Addition 4 is carried by a project-local template of its own, `.specify/templates/overrides/experiment-template.md`, which has no counterpart among Spec Kit's stock templates: an experiment feature has its spec, written from `spec-template.md`, and next to it an experiment document, `specs/<NNN-short-name>/experiment.md`, written from the experiment template. The spec template says when the second document is written. The template can be read with Spec Kit's own resolver, `.specify/scripts/bash/resolve-template.sh experiment-template`.
 
 ## Roles and cycle
 
-- **Owner** approves specs and acceptance criteria, labels answers by hand, and makes the decisions listed under "Open".
+- **Owner** approves specs and acceptance criteria, sets the calibration threshold, and makes the decisions listed under "Open".
 - **Spec agent** writes specs with GitHub Spec Kit.
 - **Testing agent** writes the tests.
 - **Coding agent** writes the implementation and executes runs.
@@ -118,7 +118,7 @@ Cycle for one spec:
 - Approach: spec-driven development with GitHub Spec Kit, plus the seven additions listed under "Process".
 - Spec Kit version 1.4.2, initialised for Claude Code with shell scripts; its files live in `.specify/` and `.claude/skills/`.
 - Templates: the spec and tasks templates in `.specify/templates/overrides/` are this project's versions, made from the Spec Kit 1.4.2 templates. After a Spec Kit upgrade they are compared with the new stock templates. The experiment template in the same folder is the project's own and has no stock counterpart.
-- Constitution: version 1.4.0, in `.specify/memory/constitution.md`. Version 1.0.0 was approved by the owner on 2026-11-23; the amendment of 2026-11-25 records the Python tooling; the amendment of 2026-11-27 adds the rules for held-out sets; the amendment of 2026-11-29 adds the status `not_asked` and the incomplete run, and records the generation model of the baseline and the budget of a run; the amendment of 2026-11-30 records that every experiment starts from the baseline run and defines the combination run.
+- Constitution: version 2.0.1, in `.specify/memory/constitution.md`. Version 1.0.0 was approved by the owner on 2026-11-23; the amendment of 2026-11-25 records the Python tooling; the amendment of 2026-11-27 adds the rules for held-out sets; the amendment of 2026-11-29 adds the status `not_asked` and the incomplete run, and records the generation model of the baseline and the budget of a run; the amendment of 2026-11-30 records that every experiment starts from the baseline run and defines the combination run (version 1.4.0); the amendment to version 2.0.0, of 2026-11-30, replaces hand labels by a calibration set, makes *correct* and *grounded* two verdicts, and records the judge model and the budget of a judging.
 - Implementation language: Python.
 - Language of specs, README, and UI: English.
 - Source code: GitHub. Task tracking: a GitHub Project, one issue per spec; a spec's tasks stay in its `tasks.md`.
@@ -128,7 +128,13 @@ Cycle for one spec:
 - Generation model for the baseline (owner's decision of 2026-11-29): OpenAI `gpt-6-luna`, the smallest model of the current family. `gpt-5-nano` was considered and set aside: OpenAI's deprecations page lists it for shutdown on 2026-12-11, after which a baseline made with it could not be repeated. Other generation models are compared with the baseline in an experiment of their own.
 - Budget for one full evaluation run (owner's decision of 2026-11-29): at most 1 US dollar. A run that would spend more stops. The limit is raised only by a new decision of the owner, for example for an experiment with a more expensive model.
 - Baseline run: `20261129T223523Z-baseline`, accepted by the owner on 2026-11-30.
+- Calibration set: `calibration-001`, built on 2026-12-01 from `golden-001`, 100 questions, seed 20261130.
 - Cost of the baseline run (as its record states): 0.03684222 US dollar spent for the 200 questions of `golden-001`, of a budget of 1.00; 0.00018421 per question, for the embedding of the question and the answer of `gpt-6-luna`. The index `wixqa-001` was built once before, for 0.0589.
+- Hand labelling (owner's decision of 2026-11-30; it answers open decision 1): none. The judge is calibrated on the calibration set, made from the golden set by a fixed rule with a recorded seed; TPR and TNR measured on it are likely too high, and this is stated wherever they appear.
+- Judge model (owner's decision of 2026-11-30; it answers open decision 4): OpenAI `gpt-6.1-terra`.
+- Calibration threshold (owner's decision of 2026-12-02, after the judging `20261201T161935Z-judge-001`): 0.90 for TPR and 0.90 for TNR, for both criteria. On that judging *correct* passes (TPR 100 of 100, TNR 95 of 100) and *grounded* does not (TPR 45 of 100, TNR 99 of 100), so its figure stays withheld until a later judging reaches the threshold. The rates come from a calibration set whose errors are easier to find than real ones.
+- Budget for one judging (owner's decision of 2026-11-30): at most 2.00 US dollars, for the run's answers and the calibration set together, separate from the budget of a run.
+- Verdicts (owner's decision of 2026-11-30): *correct* and *grounded* are two verdicts, each calibrated and withheld on its own.
 - Order of work after the baseline (owner's decision of 2026-11-30): the retrieval experiments (row 5a of "Spec order") come before the judge and its calibration (row 4). The reason: a retrieval metric is computed on article ids against the gold articles of each question (invariant 2) and needs no judge, while answer quality needs the judge. The comparison of generation models waits for the judge.
 - Reference of the experiments (owner's decision of 2026-11-30; it answers open decision 6): each of the four retrieval experiments starts from the baseline. Its config differs from that of the baseline run in its one parameter, and its run is compared with the baseline run. A change that is adopted does not become the starting point of the next experiment. A fifth run combines the four changes and is compared with the baseline run as well. The constitution records this decision in Principle VI since version 1.4.0, approved by the owner on 2026-11-30, and defines the fifth run there as a combination run.
 - Plan of the retrieval experiments (owner's decision of 2026-11-30): five runs, each on `golden-001` with the budget of one run, each measured against the baseline run, and each with its own spec, branch and pull request: (1) more passages, k above 5 (`specs/004-exp-more-passages`); (2) the article title at the start of each passage, with a new index that is embedded again; (3) hybrid retrieval, dense search together with PostgreSQL's built-in full-text ranking, the two lists fused by Reciprocal Rank Fusion; (4) a reranker over a wider set of candidates; (5) one run that combines the four. The owner gave the go-ahead for the paid runs and the paid tests of this plan on 2026-11-30.
@@ -144,8 +150,6 @@ The owner decides. Answers move to "Decided".
 
 | # | Decision | Blocks spec |
 |---|---|---|
-| 1 | Hand labelling: how many questions of the golden set are hand-labelled | 4 |
-| 4 | Judge model | 4 |
 | 5 | Application scope: API only, or also UI and deployment | 6 |
 
 ## Glossary
@@ -158,7 +162,12 @@ The owner decides. Answers move to "Decided".
 - **Incomplete run** — a run that stopped at its budget before it asked every question of its question set; it is recorded, and it is neither compared with another run nor used as a baseline.
 - **Baseline** — the first complete run of the end-to-end skeleton on the golden set that passes its check and that the owner accepts; the reference point for thresholds.
 - **Judge** — an LLM that scores an answer against a rubric.
-- **Calibration** — comparing judge verdicts with human labels; it yields TPR (the share of correct answers the judge accepted) and TNR (the share of incorrect answers the judge rejected).
+- **Rubric** — the written definition of the criteria on which the judge gives its verdicts: *correct* and *grounded*.
+- **Judging** — one execution of the judge over the answers of one run and over the items of one calibration set, with its config and its verdicts recorded beside the run.
+- **Calibration** — comparing the judge's verdicts on the calibration set with its known labels; for each criterion it yields TPR (the share of known-good items the judge accepted) and TNR (the share of known-bad items the judge rejected).
+- **Calibration set** — a fixed, versioned list of calibration items made from questions of the golden set, recorded in the repository with its rule and seed.
+- **Calibration item** — one text that the judge gives a verdict on under one criterion, made from the dataset by a fixed rule, whose right verdict is known because of how it was made: its known label. A *known-good item* is one the judge should accept; a *known-bad item* is one the judge should reject.
+- **Calibration threshold** — the lowest TPR and the lowest TNR at which the judge's figures of a run are reported; the owner sets it after the first calibration.
 - **Slice** — a thin end-to-end piece of functionality that can be accepted on its own.
 
 ## Links
