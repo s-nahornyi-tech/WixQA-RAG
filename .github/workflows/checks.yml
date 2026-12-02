@@ -97,7 +97,7 @@ jobs:
         id: tests
         if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         run: >-
-          uv run pytest -m "not provider and not real_data and not paid and not reranker and not judging"
+          uv run pytest -m "not provider and not real_data and not paid and not reranker"
           --junit-xml="${RUNNER_TEMP}/junit-checks.xml"
 
       - name: Publish the test results as annotations

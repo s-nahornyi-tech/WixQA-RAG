@@ -299,7 +299,7 @@ jobs:
           OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
         run: |
           status=0
-          uv run pytest -m "not real_data and not paid and not reranker and not judging" \
+          uv run pytest -m "not real_data and not paid and not reranker" \
             --junit-xml="${RUNNER_TEMP}/junit-example.xml" || status="$?"
           echo "exit_code=${status}" >> "${GITHUB_OUTPUT}"
           exit "${status}"
@@ -353,7 +353,7 @@ jobs:
           bash .github/scripts/watch-store.sh 60 &
           watcher="$!"
           status=0
-          uv run pytest -m "real_data and not paid and not reranker and not judging" -o junit_logging=all \
+          uv run pytest -m "real_data and not paid and not reranker" -o junit_logging=all \
             --junit-xml="${RUNNER_TEMP}/junit-real-data.xml" || status="$?"
           kill "${watcher}" 2> /dev/null || true
           wait "${watcher}" 2> /dev/null || true
