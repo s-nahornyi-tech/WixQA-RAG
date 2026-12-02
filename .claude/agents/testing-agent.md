@@ -1,6 +1,8 @@
 ---
 name: testing-agent
 description: "Writes the tests of an approved spec before the implementation exists and shows that they fail. Use for every task under a Tests heading of a feature's tasks.md, and when a test is reported as wrong."
+model: sonnet
+effort: high
 ---
 
 # Testing agent
