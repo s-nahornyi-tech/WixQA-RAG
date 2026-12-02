@@ -72,6 +72,8 @@ Experiment candidates. On 2026-11-30 the owner chose four of them for row 5a, ma
 - multi-article questions: larger k, query decomposition with a call limit; larger k chosen for row 5a (experiment 1);
 - filter or boost by `article_type`.
 
+First in row 5b (owner's decision of 2026-12-02): the new baseline with k = 10, judged (`specs/010-baseline-k10-judged`); then the experiment on the generation model, compared with it.
+
 ## Process: GitHub Spec Kit with our additions
 
 Taken from Spec Kit unchanged: its steps (constitution, specify, clarify, plan, tasks, implement, converge) and its folder layout. Tasks stay in each spec's `tasks.md`; one GitHub issue tracks each spec.
@@ -118,7 +120,7 @@ Cycle for one spec:
 - Approach: spec-driven development with GitHub Spec Kit, plus the seven additions listed under "Process".
 - Spec Kit version 1.4.2, initialised for Claude Code with shell scripts; its files live in `.specify/` and `.claude/skills/`.
 - Templates: the spec and tasks templates in `.specify/templates/overrides/` are this project's versions, made from the Spec Kit 1.4.2 templates. After a Spec Kit upgrade they are compared with the new stock templates. The experiment template in the same folder is the project's own and has no stock counterpart.
-- Constitution: version 2.0.1, in `.specify/memory/constitution.md`. Version 1.0.0 was approved by the owner on 2026-11-23; the amendment of 2026-11-25 records the Python tooling; the amendment of 2026-11-27 adds the rules for held-out sets; the amendment of 2026-11-29 adds the status `not_asked` and the incomplete run, and records the generation model of the baseline and the budget of a run; the amendment of 2026-11-30 records that every experiment starts from the baseline run and defines the combination run (version 1.4.0); the amendment to version 2.0.0, of 2026-11-30, replaces hand labels by a calibration set, makes *correct* and *grounded* two verdicts, and records the judge model and the budget of a judging.
+- Constitution: version 2.1.0, in `.specify/memory/constitution.md`. Version 1.0.0 was approved by the owner on 2026-11-23; the amendment of 2026-11-25 records the Python tooling; the amendment of 2026-11-27 adds the rules for held-out sets; the amendment of 2026-11-29 adds the status `not_asked` and the incomplete run, and records the generation model of the baseline and the budget of a run; the amendment of 2026-11-30 records that every experiment starts from the baseline run and defines the combination run (version 1.4.0); the amendment to version 2.0.0, of 2026-11-30, replaces hand labels by a calibration set, makes *correct* and *grounded* two verdicts, and records the judge model and the budget of a judging; the amendment of 2026-12-02 (version 2.1.0, owner's decision on spec `specs/010-baseline-k10-judged`) adds the replacement of the baseline.
 - Implementation language: Python.
 - Language of specs, README, and UI: English.
 - Source code: GitHub. Task tracking: a GitHub Project, one issue per spec; a spec's tasks stay in its `tasks.md`.
@@ -160,7 +162,8 @@ The owner decides. Answers move to "Decided".
 - **Run** — one execution of the pipeline on the golden set or on a held-out set, with config and results recorded.
 - **Run registry** — where all runs are stored; the source of numbers for specs.
 - **Incomplete run** — a run that stopped at its budget before it asked every question of its question set; it is recorded, and it is neither compared with another run nor used as a baseline.
-- **Baseline** — the first complete run of the end-to-end skeleton on the golden set that passes its check and that the owner accepts; the reference point for thresholds.
+- **Baseline** — the complete run on the golden set that passes its check and that the owner has accepted as the reference of the experiments: first the run of `baseline-001`, and after a replacement under Principle VI the run named in the line `- Baseline run:`; the reference point for thresholds.
+- **Former baseline** — a baseline run that the owner replaced; the reference of the experiments that were measured against it.
 - **Judge** — an LLM that scores an answer against a rubric.
 - **Rubric** — the written definition of the criteria on which the judge gives its verdicts: *correct* and *grounded*.
 - **Judging** — one execution of the judge over the answers of one run and over the items of one calibration set, with its config and its verdicts recorded beside the run.
