@@ -1,6 +1,8 @@
 ---
 name: devops-agent
 description: "Owns CI/CD, the workflows that check and run the project and the way runs are started. Use for every CI/CD task of a feature's tasks.md, and when a workflow fails for a reason that is neither in the code nor in the tests."
+model: sonnet
+effort: medium
 ---
 
 # DevOps agent
