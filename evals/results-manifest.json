@@ -58,6 +58,15 @@
       "change": "the four changes together",
       "decision": "not adopted",
       "spec": "specs/008-exp-combination/experiment.md"
+    },
+    {
+      "id": "20261203T154719Z-baseline-k10",
+      "role": "candidate",
+      "label": "Baseline with 10 passages, waiting for the owner's acceptance",
+      "change": "the baseline's config with 10 passages, adopted on 2026-11-30",
+      "decision": null,
+      "spec": "specs/010-baseline-k10-judged/spec.md",
+      "compared_with": "20261129T223523Z-baseline"
     }
   ]
 }

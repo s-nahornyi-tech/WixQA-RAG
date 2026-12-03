@@ -42,12 +42,12 @@ config:
 ---
 xychart-beta horizontal
     title "Questions with every gold article found, % (golden-001, 200 questions)"
-    x-axis ["Baseline", "10 passages", "Title in passage", "Hybrid search", "Reranker", "All four combined"]
+    x-axis ["Baseline", "10 passages", "Title in passage", "Hybrid search", "Reranker", "All four combined", "Baseline with 10 passages, waiting for the owner's acceptance"]
     y-axis "%" 0 --> 100
-    bar [59.0, 70.5, 57.5, 53.0, 55.0, 68.5]
+    bar [59.0, 70.5, 57.5, 53.0, 55.0, 68.5, 70.5]
 ```
 
-Each change alters **one** setting of the baseline it names and is compared with it; the combination row alters all four changes together.
+Each change alters **one** setting of the baseline it names and is compared with it; the combination row alters all four changes together. The row of the run that waits for the owner's acceptance as the baseline compares it with the baseline and carries no decision.
 
 | Run | What changed | Compared with | Every gold article found | Δ vs compared run | Share of gold articles found | Questions gained / lost | Decision |
 | --- | --- | --- | ---: | ---: | ---: | ---: | --- |
@@ -58,6 +58,7 @@ Each change alters **one** setting of the baseline it names and is compared with
 | [Hybrid search](evals/runs/20261130T093313Z-exp-hybrid/) | dense + full-text search, fused with RRF | [Baseline](evals/runs/20261129T223523Z-baseline/) | 53.0% | -6.0 pp | 58.5% | 12 / 24 | [❌ not adopted](specs/006-exp-hybrid-search/experiment.md) |
 | [Reranker](evals/runs/20261130T080441Z-exp-rerank-n50/) | cross-encoder reranker over 50 candidates | [Baseline](evals/runs/20261129T223523Z-baseline/) | 55.0% | -4.0 pp | 60.3% | 18 / 26 | [❌ not adopted](specs/007-exp-reranker/experiment.md) |
 | [All four combined](evals/runs/20261130T162118Z-exp-combination/) | the four changes together | [Baseline](evals/runs/20261129T223523Z-baseline/) | 68.5% | +9.5 pp | 74.3% | 30 / 11 | [❌ not adopted](specs/008-exp-combination/experiment.md) |
+| [Baseline with 10 passages, waiting for the owner's acceptance](evals/runs/20261203T154719Z-baseline-k10/) | the baseline's config with 10 passages, adopted on 2026-11-30 | [Baseline](evals/runs/20261129T223523Z-baseline/) | 70.5% | +11.5 pp | 75.2% | 23 / 0 | — |
 
 ### Single-article vs multi-article questions
 
@@ -70,6 +71,7 @@ Each change alters **one** setting of the baseline it names and is compared with
 | [Hybrid search](evals/runs/20261130T093313Z-exp-hybrid/) | 61.0% | 48.8% | 22.0% |
 | [Reranker](evals/runs/20261130T080441Z-exp-rerank-n50/) | 62.3% | 52.8% | 26.8% |
 | [All four combined](evals/runs/20261130T162118Z-exp-combination/) | 76.7% | 65.0% | 36.6% |
+| [Baseline with 10 passages, waiting for the owner's acceptance](evals/runs/20261203T154719Z-baseline-k10/) | 78.6% | 62.2% | 39.0% |
 
 ### Cost and latency
 
@@ -82,6 +84,7 @@ Each change alters **one** setting of the baseline it names and is compared with
 | [Hybrid search](evals/runs/20261130T093313Z-exp-hybrid/) | $0.0367 | $0.00018 | 1.83 s | 2.66 s |
 | [Reranker](evals/runs/20261130T080441Z-exp-rerank-n50/) | $0.0408 | $0.00020 | 2.95 s | 3.96 s |
 | [All four combined](evals/runs/20261130T162118Z-exp-combination/) | $0.0752 | $0.00038 | 4.07 s | 9.51 s |
+| [Baseline with 10 passages, waiting for the owner's acceptance](evals/runs/20261203T154719Z-baseline-k10/) | $0.0650 | $0.00032 | 1.61 s | 2.38 s |
 
 Budget of one run: $1.00.
 
@@ -98,6 +101,7 @@ Counted apart from retrieval misses. "No answer" means the model declined to ans
 | [Hybrid search](evals/runs/20261130T093313Z-exp-hybrid/) | 167 | 33 | 0 | 0 | 0 |
 | [Reranker](evals/runs/20261130T080441Z-exp-rerank-n50/) | 162 | 38 | 0 | 0 | 0 |
 | [All four combined](evals/runs/20261130T162118Z-exp-combination/) | 173 | 27 | 0 | 0 | 0 |
+| [Baseline with 10 passages, waiting for the owner's acceptance](evals/runs/20261203T154719Z-baseline-k10/) | 178 | 22 | 0 | 0 | 0 |
 
 ### How the numbers are measured
 

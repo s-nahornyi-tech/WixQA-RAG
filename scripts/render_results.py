@@ -208,7 +208,8 @@ def run_link(run: Run) -> str:
 
 def decision_cell(run: Run) -> str:
     text = DECISION_TEXT[run.decision]
-    return f"[{text}]({run.spec})" if run.spec else text
+    # A row with no decision shows `—` alone, even when its entry names a spec.
+    return f"[{text}]({run.spec})" if run.spec and run.decision is not None else text
 
 
 def mermaid_chart(runs: list[Run]) -> list[str]:
