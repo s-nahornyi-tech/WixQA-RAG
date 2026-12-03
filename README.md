@@ -6,6 +6,92 @@ What actually makes a support knowledge-base assistant answer better? An open, r
 
 The code of the judge and its calibration exists ([spec 009](specs/009-judge-and-calibration/spec.md)), and its first results are recorded. There are no hand labels (owner's decision of 2026-11-30): the judge is calibrated on a calibration set, answers whose right verdict is known by how they were made. `calibration build` makes such a set from the golden set by the fixed rule `known-labels-v2` and a recorded seed, with no model involved: for each question it takes, the gold answer is an answer to accept under *correct*, and the gold answer with one error put in on purpose (a step removed, a number changed) or the answer of an unrelated question is one to reject; under *grounded*, the gold answer with its own articles is to be accepted, and the gold answer with a sentence of another question added, or set against the articles of an unrelated question, is to be rejected. `calibration check` makes every item again and compares. `judge make` judges every answered question of a run, and every item of the calibration set with the same judge, with the judge config [`judge-001`](evals/judges/judge-001.json) (the model `gpt-6.1-terra`, which is never the generation model of the run it judges) and a budget of at most 2.00 US dollars; it writes the judging into the run's folder, under `judgings/`. `judge check` checks a judging, and `judge report` prints the TPR and TNR of each verdict on the calibration set, and the run's share of correct and of grounded answers only when both rates reach the owner's calibration threshold. The first calibration set, [`calibration-001`](evals/calibration/calibration-001.json) (100 questions of `golden-001`, seed 20261130, 400 items), was built by workflow run 46636370038 on 2026-12-01 and recorded by commit `fe00467`. The baseline run was judged with it by workflow run 46689698470, started on 2026-12-01 on commit `c9340ce`: the judging `20261201T161935Z-judge-001` is complete (400 of 400 items judged, 167 of 200 questions judged, the other 33 have no answer in the run), spent 0.475033 US dollar on the answers and 0.524968 on the calibration set of a budget of 2.00, and is recorded by commit `5f7d22e`. On the calibration set, *correct* has TPR 100 of 100 and TNR 95 of 100; *grounded* has TPR 45 of 100 and TNR 99 of 100. The judge rejected 55 of the 100 gold answers set against their own articles, mostly because an expert's answer holds links or remarks that the articles do not. The owner set the calibration threshold on 2026-12-02: TPR 0.90 and TNR 0.90 for both verdicts (`evals/calibration/threshold.json`, constitution 2.0.1). With it the figure of *correct* may be reported and the figure of *grounded* is withheld; the share of correct answers of the baseline run is not recorded yet. These rates come with the caution that follows: the errors of the calibration set are put in on purpose and are easier to find than the mistakes of real answers, so TPR and TNR measured on it are likely higher than they would be on a run's answers. Two more limits hold: the TPR of *correct* is measured only on answers identical to the gold answer, so it says nothing about a right answer worded differently; and a known label can itself be wrong, for example when a removed step was not needed, and such an item then counts as an error of the judge.
 
+<!-- results:start -->
+## Results
+
+![every gold article found, best change](https://img.shields.io/badge/best_change-70.5%25-blue) ![cost of the best change](https://img.shields.io/badge/cost%2C_best_change-%240.065-green) ![golden set](https://img.shields.io/badge/golden_set-200_questions-lightgrey)
+
+**Best single change:** 10 passages moved the share of questions with every gold article found from 59.0% to 70.5%: 23 questions gained, 0 lost, for $0.028 more per run.
+
+### Retrieval: baseline vs changes
+
+```mermaid
+---
+config:
+  xyChart:
+    showDataLabel: true
+---
+xychart-beta horizontal
+    title "Questions with every gold article found, % (golden-001, 200 questions)"
+    x-axis ["Baseline", "10 passages", "Title in passage", "Hybrid search", "Reranker", "All four combined"]
+    y-axis "%" 0 --> 100
+    bar [59.0, 70.5, 57.5, 53.0, 55.0, 68.5]
+```
+
+Each change alters **one** setting of the baseline and is compared with it. The last row alters all four changes together.
+
+| Run | What changed | Every gold article found | Δ vs baseline | Share of gold articles found | Questions gained / lost | Decision |
+| --- | --- | ---: | ---: | ---: | ---: | --- |
+| [Baseline](evals/runs/20261129T223523Z-baseline/) | none: dense search, 5 passages | 59.0% | — | 63.2% | — | — |
+| [Baseline, repeated](evals/runs/20261130T003933Z-baseline-repeat/) | none: the same config run again | 59.0% | +0.0 pp | 63.2% | 0 / 0 | — |
+| [10 passages](evals/runs/20261130T004700Z-exp-k10/) | 10 passages instead of 5 | 70.5% | +11.5 pp | 75.2% | 23 / 0 | [✅ adopted](specs/004-exp-more-passages/experiment.md) |
+| [Title in passage](evals/runs/20261130T085525Z-exp-title/) | article title at the start of each passage | 57.5% | -1.5 pp | 64.0% | 6 / 9 | [❌ not adopted](specs/005-exp-title-in-passage/experiment.md) |
+| [Hybrid search](evals/runs/20261130T093313Z-exp-hybrid/) | dense + full-text search, fused with RRF | 53.0% | -6.0 pp | 58.5% | 12 / 24 | [❌ not adopted](specs/006-exp-hybrid-search/experiment.md) |
+| [Reranker](evals/runs/20261130T080441Z-exp-rerank-n50/) | cross-encoder reranker over 50 candidates | 55.0% | -4.0 pp | 60.3% | 18 / 26 | [❌ not adopted](specs/007-exp-reranker/experiment.md) |
+| [All four combined](evals/runs/20261130T162118Z-exp-combination/) | the four changes together | 68.5% | +9.5 pp | 74.3% | 30 / 11 | [❌ not adopted](specs/008-exp-combination/experiment.md) |
+
+### Single-article vs multi-article questions
+
+| Run | Single-article: article found | Multi-article: share of gold articles found | Multi-article: every gold article found |
+| --- | ---: | ---: | ---: |
+| [Baseline](evals/runs/20261129T223523Z-baseline/) | 66.0% | 52.0% | 31.7% |
+| [Baseline, repeated](evals/runs/20261130T003933Z-baseline-repeat/) | 66.0% | 52.0% | 31.7% |
+| [10 passages](evals/runs/20261130T004700Z-exp-k10/) | 78.6% | 62.2% | 39.0% |
+| [Title in passage](evals/runs/20261130T085525Z-exp-title/) | 67.9% | 48.8% | 17.1% |
+| [Hybrid search](evals/runs/20261130T093313Z-exp-hybrid/) | 61.0% | 48.8% | 22.0% |
+| [Reranker](evals/runs/20261130T080441Z-exp-rerank-n50/) | 62.3% | 52.8% | 26.8% |
+| [All four combined](evals/runs/20261130T162118Z-exp-combination/) | 76.7% | 65.0% | 36.6% |
+
+### Cost and latency
+
+| Run | Cost per run (200 questions) | Cost per question | Median latency | p95 |
+| --- | ---: | ---: | ---: | ---: |
+| [Baseline](evals/runs/20261129T223523Z-baseline/) | $0.0368 | $0.00018 | 1.44 s | 2.05 s |
+| [Baseline, repeated](evals/runs/20261130T003933Z-baseline-repeat/) | $0.0371 | $0.00019 | 1.68 s | 2.47 s |
+| [10 passages](evals/runs/20261130T004700Z-exp-k10/) | $0.0653 | $0.00033 | 1.59 s | 2.26 s |
+| [Title in passage](evals/runs/20261130T085525Z-exp-title/) | $0.0386 | $0.00019 | 1.64 s | 2.71 s |
+| [Hybrid search](evals/runs/20261130T093313Z-exp-hybrid/) | $0.0367 | $0.00018 | 1.83 s | 2.66 s |
+| [Reranker](evals/runs/20261130T080441Z-exp-rerank-n50/) | $0.0408 | $0.00020 | 2.95 s | 3.96 s |
+| [All four combined](evals/runs/20261130T162118Z-exp-combination/) | $0.0752 | $0.00038 | 4.07 s | 9.51 s |
+
+Budget of one run: $1.00.
+
+### Answers and failures
+
+Counted apart from retrieval misses. "No answer" means the model declined to answer from the passages it got.
+
+| Run | Answered | No answer | Error | Timeout | Call limit |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| [Baseline](evals/runs/20261129T223523Z-baseline/) | 167 | 33 | 0 | 0 | 0 |
+| [Baseline, repeated](evals/runs/20261130T003933Z-baseline-repeat/) | 169 | 31 | 0 | 0 | 0 |
+| [10 passages](evals/runs/20261130T004700Z-exp-k10/) | 178 | 22 | 0 | 0 | 0 |
+| [Title in passage](evals/runs/20261130T085525Z-exp-title/) | 168 | 32 | 0 | 0 | 0 |
+| [Hybrid search](evals/runs/20261130T093313Z-exp-hybrid/) | 167 | 33 | 0 | 0 | 0 |
+| [Reranker](evals/runs/20261130T080441Z-exp-rerank-n50/) | 162 | 38 | 0 | 0 | 0 |
+| [All four combined](evals/runs/20261130T162118Z-exp-combination/) | 173 | 27 | 0 | 0 | 0 |
+
+### How the numbers are measured
+
+- **Questions:** golden set `golden-001`: 100 expert-written and 100 simulated questions from [WixQA](https://huggingface.co/datasets/Wix/WixQA), drawn with the recorded seed 20261127. Settings are chosen on this set only; no held-out set has been run yet.
+- **Every gold article found:** for a question, all of its gold articles (`article_ids`) are in the list of passages passed to the answer model. The share of questions is shown in the first column; the share of gold articles is averaged over all questions.
+- **Questions gained / lost:** questions that start, or stop, having every gold article found, compared with the baseline run. With 200 questions, a gain of one or two points can be noise.
+- **Models:** embeddings `text-embedding-3-small`, answers `gpt-6-luna`.
+- **Every number** comes from the run record linked in its row: `run.json` for the config, `results.jsonl` for each question, `summary.json` for the totals.
+- Whether answers are *correct* is judged separately and is not part of this section.
+
+<sub>Generated by `scripts/render_results.py` from `evals/runs`. Do not edit by hand; run the script after each new run.</sub>
+<!-- results:end -->
+
 ## Approach
 
 Measurement comes first, the pipeline second:
