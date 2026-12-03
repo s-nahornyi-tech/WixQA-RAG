@@ -32,7 +32,7 @@ For the full record (every run, judge calibration, statistical tests), see the [
 
 **Best single change:** 10 passages moved the share of questions with every gold article found from 59.0% to 70.5%: 23 questions gained, 0 lost, for $0.028 more per run.
 
-### Retrieval: baseline vs changes
+### Retrieval: baselines and changes
 
 ```mermaid
 ---
@@ -47,17 +47,17 @@ xychart-beta horizontal
     bar [59.0, 70.5, 57.5, 53.0, 55.0, 68.5]
 ```
 
-Each change alters **one** setting of the baseline and is compared with it. The last row alters all four changes together.
+Each change alters **one** setting of the baseline it names and is compared with it; the combination row alters all four changes together. The row of a new baseline compares it with the former baseline and carries no decision.
 
-| Run | What changed | Every gold article found | Δ vs baseline | Share of gold articles found | Questions gained / lost | Decision |
-| --- | --- | ---: | ---: | ---: | ---: | --- |
-| [Baseline](evals/runs/20261129T223523Z-baseline/) | none: dense search, 5 passages | 59.0% | — | 63.2% | — | — |
-| [Baseline, repeated](evals/runs/20261130T003933Z-baseline-repeat/) | none: the same config run again | 59.0% | +0.0 pp | 63.2% | 0 / 0 | — |
-| [10 passages](evals/runs/20261130T004700Z-exp-k10/) | 10 passages instead of 5 | 70.5% | +11.5 pp | 75.2% | 23 / 0 | [✅ adopted](specs/004-exp-more-passages/experiment.md) |
-| [Title in passage](evals/runs/20261130T085525Z-exp-title/) | article title at the start of each passage | 57.5% | -1.5 pp | 64.0% | 6 / 9 | [❌ not adopted](specs/005-exp-title-in-passage/experiment.md) |
-| [Hybrid search](evals/runs/20261130T093313Z-exp-hybrid/) | dense + full-text search, fused with RRF | 53.0% | -6.0 pp | 58.5% | 12 / 24 | [❌ not adopted](specs/006-exp-hybrid-search/experiment.md) |
-| [Reranker](evals/runs/20261130T080441Z-exp-rerank-n50/) | cross-encoder reranker over 50 candidates | 55.0% | -4.0 pp | 60.3% | 18 / 26 | [❌ not adopted](specs/007-exp-reranker/experiment.md) |
-| [All four combined](evals/runs/20261130T162118Z-exp-combination/) | the four changes together | 68.5% | +9.5 pp | 74.3% | 30 / 11 | [❌ not adopted](specs/008-exp-combination/experiment.md) |
+| Run | What changed | Compared with | Every gold article found | Δ vs baseline | Share of gold articles found | Questions gained / lost | Decision |
+| --- | --- | --- | ---: | ---: | ---: | ---: | --- |
+| [Baseline](evals/runs/20261129T223523Z-baseline/) | none: dense search, 5 passages | — | 59.0% | — | 63.2% | — | — |
+| [Baseline, repeated](evals/runs/20261130T003933Z-baseline-repeat/) | none: the same config run again | [Baseline](evals/runs/20261129T223523Z-baseline/) | 59.0% | +0.0 pp | 63.2% | 0 / 0 | — |
+| [10 passages](evals/runs/20261130T004700Z-exp-k10/) | 10 passages instead of 5 | [Baseline](evals/runs/20261129T223523Z-baseline/) | 70.5% | +11.5 pp | 75.2% | 23 / 0 | [✅ adopted](specs/004-exp-more-passages/experiment.md) |
+| [Title in passage](evals/runs/20261130T085525Z-exp-title/) | article title at the start of each passage | [Baseline](evals/runs/20261129T223523Z-baseline/) | 57.5% | -1.5 pp | 64.0% | 6 / 9 | [❌ not adopted](specs/005-exp-title-in-passage/experiment.md) |
+| [Hybrid search](evals/runs/20261130T093313Z-exp-hybrid/) | dense + full-text search, fused with RRF | [Baseline](evals/runs/20261129T223523Z-baseline/) | 53.0% | -6.0 pp | 58.5% | 12 / 24 | [❌ not adopted](specs/006-exp-hybrid-search/experiment.md) |
+| [Reranker](evals/runs/20261130T080441Z-exp-rerank-n50/) | cross-encoder reranker over 50 candidates | [Baseline](evals/runs/20261129T223523Z-baseline/) | 55.0% | -4.0 pp | 60.3% | 18 / 26 | [❌ not adopted](specs/007-exp-reranker/experiment.md) |
+| [All four combined](evals/runs/20261130T162118Z-exp-combination/) | the four changes together | [Baseline](evals/runs/20261129T223523Z-baseline/) | 68.5% | +9.5 pp | 74.3% | 30 / 11 | [❌ not adopted](specs/008-exp-combination/experiment.md) |
 
 ### Single-article vs multi-article questions
 
@@ -103,7 +103,7 @@ Counted apart from retrieval misses. "No answer" means the model declined to ans
 
 - **Questions:** golden set `golden-001`: 100 expert-written and 100 simulated questions from [WixQA](https://huggingface.co/datasets/Wix/WixQA), drawn with the recorded seed 20261127. Settings are chosen on this set only; no held-out set has been run yet.
 - **Every gold article found:** for a question, all of its gold articles (`article_ids`) are in the list of passages passed to the answer model. The share of questions is shown in the first column; the share of gold articles is averaged over all questions.
-- **Questions gained / lost:** questions that start, or stop, having every gold article found, compared with the baseline run. With 200 questions, a gain of one or two points can be noise.
+- **Questions gained / lost:** questions that start, or stop, having every gold article found, compared with the run named in the column `Compared with`. With 200 questions, a gain of one or two points can be noise.
 - **Models:** embeddings `text-embedding-3-small`, answers `gpt-6-luna`.
 - **Every number** comes from the run record linked in its row: `run.json` for the config, `results.jsonl` for each question, `summary.json` for the totals.
 - Whether answers are *correct* is judged separately and is not part of this section.

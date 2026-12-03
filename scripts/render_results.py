@@ -3,6 +3,10 @@
 The numbers come from ``evals/runs/<run id>/summary.json`` and ``run.json``. The labels and the
 owner's decisions come from ``evals/results-manifest.json``; this script decides nothing itself.
 
+Each row is compared with one run (specs/010-baseline-k10-judged/contracts/results.md): a change
+or a combination with the baseline that its own ``run.json`` names; any other row with the run of
+its manifest field ``compared_with``, a baseline or the former baseline, or with no run (null).
+
     python scripts/render_results.py          # rewrite the section in README.md
     python scripts/render_results.py --check  # exit 1 if README.md is out of date
 """
@@ -28,10 +32,16 @@ GOLDEN_QUESTIONS = 200
 ROLES = {
     # role: (has an experiment field in run.json, has a combination field in run.json)
     "baseline": (False, False),
+    "former-baseline": (False, False),
+    "candidate": (False, False),
     "repeat": (False, False),
     "change": (True, False),
     "combination": (False, True),
 }
+# Roles whose run.json names the run they are compared with; they carry a decision.
+DECIDED = ("change", "combination")
+# Roles that another row may be compared with through `compared_with`.
+COMPARABLE = ("baseline", "former-baseline")
 DECISION_TEXT = {"adopted": "✅ adopted", "not adopted": "❌ not adopted", None: "—"}
 
 
@@ -43,6 +53,7 @@ class Run:
     change: str
     decision: str | None
     spec: str | None
+    compared_with: str | None  # the run this row is compared with, or None
     found: float  # share of questions with every gold article found, list passed to generation
     mean_found: float  # share of gold articles found, same list
     single_found: float
@@ -77,8 +88,19 @@ def load_run(entry: dict[str, Any]) -> Run:
     is_combination = config.get("combination") is not None
     if (is_experiment, is_combination) != ROLES[role]:
         raise SystemExit(f"{run_id}: the manifest says {role!r}, but run.json disagrees")
-    if (role in ("baseline", "repeat")) != (entry["decision"] is None):
+    if (role not in DECIDED) != (entry["decision"] is None):
         raise SystemExit(f"{run_id}: a decision belongs to a change, and only to a change")
+    if role in DECIDED:
+        if "compared_with" in entry:
+            raise SystemExit(
+                f"{run_id}: a {role} is compared with the baseline of its run.json; "
+                "compared_with must be absent"
+            )
+        compared_with = config["experiment" if role == "change" else "combination"]["baseline"]
+    else:
+        if "compared_with" not in entry:
+            raise SystemExit(f"{run_id}: compared_with must be a run identifier or null")
+        compared_with = entry["compared_with"]
     if entry["decision"] not in DECISION_TEXT:
         raise SystemExit(f"{run_id}: decision must be 'adopted', 'not adopted' or null")
 
@@ -97,6 +119,7 @@ def load_run(entry: dict[str, Any]) -> Run:
         change=entry["change"],
         decision=entry["decision"],
         spec=entry["spec"],
+        compared_with=compared_with,
         found=gen["share_all_found"],
         mean_found=gen["mean_share_found"],
         single_found=breakdowns["single_article"]["generation_list"]["mean_share_found"],
@@ -130,7 +153,25 @@ def load_runs() -> list[Run]:
     roles = [entry["role"] for entry in entries]
     if roles.count("baseline") != 1 or entries[roles.index("baseline")]["id"] != baseline_id:
         raise SystemExit("the manifest must name exactly one baseline, the one in 'baseline'")
-    return [load_run(entry) for entry in entries]
+    if roles.count("former-baseline") > 1 or roles.count("candidate") > 1:
+        raise SystemExit("the manifest names at most one former baseline and one candidate")
+    if "former-baseline" in roles and "candidate" in roles:
+        raise SystemExit("the manifest names a candidate or a former baseline, never both")
+    runs = [load_run(entry) for entry in entries]
+    by_id = {run.id: run for run in runs}
+    for run in runs:
+        target = by_id.get(run.compared_with) if run.compared_with is not None else None
+        if run.compared_with is None:
+            if run.role in DECIDED:
+                raise SystemExit(f"{run.id}: run.json names no baseline")
+        elif target is None:
+            raise SystemExit(f"{run.id}: compared with {run.compared_with}, not in the manifest")
+        elif run.role not in DECIDED and (target.role not in COMPARABLE or target.id == run.id):
+            raise SystemExit(
+                f"{run.id}: compared_with must name a baseline or the former baseline, "
+                "not the run itself"
+            )
+    return runs
 
 
 def pct(value: float) -> str:
@@ -138,7 +179,7 @@ def pct(value: float) -> str:
 
 
 def moves(run: Run, base: Run) -> tuple[int, int]:
-    """Questions that gained, and that lost, every gold article found, against the baseline."""
+    """Questions that gained, and that lost, every gold article found, against `base`."""
     return len(base.misses - run.misses), len(run.misses - base.misses)
 
 
@@ -189,20 +230,27 @@ def mermaid_chart(runs: list[Run]) -> list[str]:
 
 
 def render(runs: list[Run]) -> str:
-    base = next(run for run in runs if run.role == "baseline")
+    by_id = {run.id: run for run in runs}
     best = max((run for run in runs if run.role == "change"), key=lambda run: run.found)
+    base = by_id[best.compared_with]
     best_gained, best_lost = moves(best, base)
     extra_cost = best.cost - base.cost
 
     retrieval_rows = []
     for run in runs:
-        gained, lost = moves(run, base)
-        delta = "—" if run.role == "baseline" else f"{(run.found - base.found) * 100:+.1f} pp"
-        counts = "—" if run.role == "baseline" else f"{gained} / {lost}"
+        other = by_id[run.compared_with] if run.compared_with is not None else None
+        if other is None:
+            compared, delta, counts = "—", "—", "—"
+        else:
+            gained, lost = moves(run, other)
+            compared = run_link(other)
+            delta = f"{(run.found - other.found) * 100:+.1f} pp"
+            counts = f"{gained} / {lost}"
         retrieval_rows.append(
             [
                 run_link(run),
                 run.change,
+                compared,
                 pct(run.found),
                 delta,
                 pct(run.mean_found),
@@ -257,17 +305,19 @@ def render(runs: list[Run]) -> str:
         f"{best_gained} questions gained, {best_lost} lost, "
         f"for ${extra_cost:.3f} more per run.",
         "",
-        "### Retrieval: baseline vs changes",
+        "### Retrieval: baselines and changes",
         "",
         *mermaid_chart(runs),
         "",
-        "Each change alters **one** setting of the baseline and is compared with it. "
-        "The last row alters all four changes together.",
+        "Each change alters **one** setting of the baseline it names and is compared with it; "
+        "the combination row alters all four changes together. The row of a new baseline "
+        "compares it with the former baseline and carries no decision.",
         "",
         *md_table(
             [
                 "Run",
                 "What changed",
+                "Compared with",
                 "Every gold article found",
                 "Δ vs baseline",
                 "Share of gold articles found",
@@ -275,7 +325,7 @@ def render(runs: list[Run]) -> str:
                 "Decision",
             ],
             retrieval_rows,
-            right=frozenset({2, 3, 4, 5}),
+            right=frozenset({3, 4, 5, 6}),
         ),
         "",
         "### Single-article vs multi-article questions",
@@ -321,8 +371,8 @@ def render(runs: list[Run]) -> str:
         "are in the list of passages passed to the answer model. The share of questions is shown "
         "in the first column; the share of gold articles is averaged over all questions.",
         "- **Questions gained / lost:** questions that start, or stop, having every gold article "
-        "found, compared with the baseline run. With 200 questions, a gain of one or two points "
-        "can be noise.",
+        "found, compared with the run named in the column `Compared with`. With 200 questions, "
+        "a gain of one or two points can be noise.",
         "- **Models:** embeddings `text-embedding-3-small`, answers `gpt-6-luna`.",
         "- **Every number** comes from the run record linked in its row: `run.json` for the "
         "config, `results.jsonl` for each question, `summary.json` for the totals.",

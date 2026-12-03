@@ -7,7 +7,8 @@
       "label": "Baseline",
       "change": "none: dense search, 5 passages",
       "decision": null,
-      "spec": null
+      "spec": null,
+      "compared_with": null
     },
     {
       "id": "20261130T003933Z-baseline-repeat",
@@ -15,7 +16,8 @@
       "label": "Baseline, repeated",
       "change": "none: the same config run again",
       "decision": null,
-      "spec": null
+      "spec": null,
+      "compared_with": "20261129T223523Z-baseline"
     },
     {
       "id": "20261130T004700Z-exp-k10",
