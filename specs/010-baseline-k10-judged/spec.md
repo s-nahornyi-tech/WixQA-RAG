@@ -4,7 +4,7 @@
 
 **Created**: 2026-12-02
 
-**Status**: Approved by the owner on 2026-12-02, together with the amendment of the constitution to version 2.1.0 and the changes to `PROJECT.md` listed in "Changes to the constitution and to PROJECT.md"; the owner answered "yes, as written" to all six choices under "Clarifications". Amended on 2026-12-03 (amendments A, B, C and D, approved by the owner on 2026-12-03; see "Clarifications"). No paid step has the owner's go-ahead yet; each is asked for after the approval (FR-001).
+**Status**: Approved by the owner on 2026-12-02, together with the amendment of the constitution to version 2.1.0 and the changes to `PROJECT.md` listed in "Changes to the constitution and to PROJECT.md"; the owner answered "yes, as written" to all six choices under "Clarifications". Amended on 2026-12-03 (amendments A, B, C and D, approved by the owner on 2026-12-03; see "Clarifications"). The owner gave the go-ahead for the run on 2026-12-03 ("Разрешаю платный замер": budget 1.00 US dollar, config `baseline-002`, run `baseline-k10`). The judging has no go-ahead yet; it is asked for after the replacement (FR-001).
 
 **Input**: The owner's request of 2026-12-02, in his words: "first, one new measurement: the baseline with k = 10 and judged by the judge; next, as an experiment, change the generation model." This spec is only the first part. A new baseline run is made on `golden-001` with the config of the former baseline and k = 10, the value adopted in experiment 1; the owner accepts it as the baseline; it is judged with `judge-001` and `calibration-001` under the threshold 0.90; and the report gives the retrieval metrics and the judge's share of correct answers. The experiment on the generation model is a spec of its own.
 

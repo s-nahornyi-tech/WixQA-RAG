@@ -141,7 +141,7 @@ One pull request, #30, kept as a draft until the owner asks to merge.
 3. **Tests first** (testing agent): every new test (T004 to T015); the red run on GitHub Actions (T016).
 4. **Code and data** (coding agent): the config, the request file, the report line (T017 to T020).
 5. **CI** (DevOps agent): the exclusion of `replacement`; `checks`, `acceptance:example`, `acceptance:full` green (T021).
-5a. **The README's results section** (amendment D): tests first, red (T021a); the script and the manifest (T021b). **Review** (code review agent).
+5a. **The README's results section** (amendment D): tests first, red (T021a); the script and the manifest (T021b); the four points of the re-review of `a218d10`, tests first (T021c), then the script (T021d). **Review** (code review agent), again after T021d.
 6. **The run** (paid, owner's go-ahead): T022 to T025.
 7. **The replacement**: the owner's word (T026); the 15 tests moved, red (T027, T028); the lines and the command texts (T029); green (T030).
 8. **The judging** (paid, owner's go-ahead): T031 to T033.
@@ -206,7 +206,7 @@ Found by the consistency check of 2026-12-02. Neither changes what is built or m
 ## The owner's part
 
 0. Amendments A and B: approved on 2026-12-03 (T002a).
-1. The go-ahead for the run (T022): at most 1.00 US dollar, estimate 0.065.
+1. The go-ahead for the run (T022): at most 1.00 US dollar, estimate 0.065. Given on 2026-12-03.
 2. Whether the new run is the baseline (T026), after reading its report and its comparison with `exp-k10`.
 3. The go-ahead for the judging (T031): at most 2.00, estimate about 1.28, bound about 20.7 by construction.
 4. The merge of pull request #30.
