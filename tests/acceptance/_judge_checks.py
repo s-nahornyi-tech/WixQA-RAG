@@ -155,12 +155,13 @@ def block_ending_with(result, verdict_start: str) -> list[str]:
 
 # --- The checks of User Story 4 on the study's records (AC-016 to AC-018) -----------------------
 
-# The two shell assignments of AC-016 to AC-018, exactly as the spec writes them: the run that
-# PROJECT.md names in its line "- Baseline run:", and the calibration set of its line
-# "- Calibration set:".
+# The two shell assignments of AC-016 to AC-018: the run that PROJECT.md names in its line
+# "- Former baseline run:" (since spec 010, FR-009, with the shell expression of its AC-005; the
+# line "- Baseline run:" names the new baseline after the replacement), and the calibration set
+# of its line "- Calibration set:".
 BASELINE_RUN = (
-    r"r=$(sed -n 's/^- Baseline run: `\([^`]*\)`, accepted by the owner on [0-9-]*\.$/\1/p'"
-    r" PROJECT.md)"
+    r"r=$(sed -n 's/^- Former baseline run: `\([^`]*\)`, accepted by the owner on 2026-11-30,"
+    r" replaced on [0-9]\{4\}-[0-9]\{2\}-[0-9]\{2\}\.$/\1/p' PROJECT.md)"
 )
 CALIBRATION_SET_OF_PROJECT = r"c=$(sed -n 's/^- Calibration set: `\([^`]*\)`.*$/\1/p' PROJECT.md)"
 # The judge check of AC-016 on the recorded judging, without the paid `judge make` before it.
@@ -178,18 +179,21 @@ PROJECT = REPOSITORY / "PROJECT.md"
 
 
 def baseline_run_of_project() -> str:
-    """The run that PROJECT.md names, read with the expression of the sed of AC-016: the one
-    line `- Baseline run: \\`<id>\\`, accepted by the owner on <day>.`"""
+    """The run of the judging of spec 009, the former baseline since spec 010 (FR-009), read
+    with the expression of `BASELINE_RUN`: the one line `- Former baseline run: \\`<id>\\`,
+    accepted by the owner on 2026-11-30, replaced on <day>.`"""
     found = [
         match.group(1)
         for line in PROJECT.read_text(encoding="utf-8").split("\n")
         if (
             match := re.fullmatch(
-                r"- Baseline run: `([^`]*)`, accepted by the owner on [0-9-]*\.", line
+                r"- Former baseline run: `([^`]*)`, accepted by the owner on 2026-11-30,"
+                r" replaced on [0-9]{4}-[0-9]{2}-[0-9]{2}\.",
+                line,
             )
         )
     ]
-    assert len(found) == 1, f"PROJECT.md names one baseline run; got {found}"
+    assert len(found) == 1, f"PROJECT.md names one former baseline run; got {found}"
     return found[0]
 
 

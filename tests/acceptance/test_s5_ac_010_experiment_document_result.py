@@ -65,8 +65,8 @@ THIS_DOCUMENT = Path("specs/005-exp-title-in-passage/experiment.md")
 SPEC_004_DOCUMENT = Path("specs/004-exp-more-passages/experiment.md")
 
 AC_009 = (
-    "b=$(sed -n 's/^- Baseline run: `\\([^`]*\\)`, accepted by the owner on"
-    " [0-9]\\{4\\}-[0-9]\\{2\\}-[0-9]\\{2\\}\\.$/\\1/p' PROJECT.md)"
+    "b=$(sed -n 's/^- Former baseline run: `\\([^`]*\\)`, accepted by the owner on 2026-11-30,"
+    " replaced on [0-9]\\{4\\}-[0-9]\\{2\\}-[0-9]\\{2\\}\\.$/\\1/p' PROJECT.md)"
     " && e=$(sed -n 's/^- Experiment run: `\\([^`]*\\)`$/\\1/p'"
     " specs/005-exp-title-in-passage/experiment.md)"
     ' && test "$b" = 20261129T223523Z-baseline && test -n "$e"'

@@ -4,8 +4,8 @@ Checks"; task T049).
 AC-016 is the command of a workflow job, made once, with the owner's go-ahead (plan.md, "Points
 the spec leaves open", 12; contracts/workflow.md, the label `run:judge-001`):
 
-    r=$(sed -n 's/^- Baseline run: `\([^`]*\)`, accepted by the owner on [0-9-]*\.$/\1/p'
-      PROJECT.md)
+    r=$(sed -n 's/^- Former baseline run: `\([^`]*\)`, accepted by the owner on 2026-11-30,
+      replaced on [0-9]\{4\}-[0-9]\{2\}-[0-9]\{2\}\.$/\1/p' PROJECT.md)
     && c=$(sed -n 's/^- Calibration set: `\([^`]*\)`.*$/\1/p' PROJECT.md)
     && python -m wixqa_rag judge make --run "$r" --calibration-set "$c"
        --judge-config evals/judges/judge-001.json --name judge-001
@@ -24,6 +24,10 @@ Covers US4, FR-014, FR-016, FR-017, FR-018 and SC-008. Markers: `real_data`, bec
 reads the pinned dataset copy (plan.md, point 3), and `judging`, because it needs the recorded
 judging of the baseline run; it is left out of `checks` and of the scopes `example` and `full`
 until that record is on the branch (task T071). It stays red until the paid judging of T067.
+
+Since spec 010 (FR-009; its tasks.md, T027) the check reads the run of the judging from the line
+`- Former baseline run:`, with the expression of spec 010's AC-005; the line `- Baseline run:`
+names the new baseline after the replacement.
 """
 
 import json

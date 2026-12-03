@@ -62,8 +62,8 @@ MEASURING_RUNS = (
 )
 
 AC_010 = (
-    "b=$(sed -n 's/^- Baseline run: `\\([^`]*\\)`, accepted by the owner on"
-    " [0-9]\\{4\\}-[0-9]\\{2\\}-[0-9]\\{2\\}\\.$/\\1/p' PROJECT.md)"
+    "b=$(sed -n 's/^- Former baseline run: `\\([^`]*\\)`, accepted by the owner on 2026-11-30,"
+    " replaced on [0-9]\\{4\\}-[0-9]\\{2\\}-[0-9]\\{2\\}\\.$/\\1/p' PROJECT.md)"
     " && c=$(sed -n 's/^- Combination run: `\\([^`]*\\)`$/\\1/p'"
     " specs/008-exp-combination/experiment.md)"
     ' && test "$b" = 20261129T223523Z-baseline && test -n "$c"'

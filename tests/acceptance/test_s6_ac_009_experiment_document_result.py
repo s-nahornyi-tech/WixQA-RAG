@@ -43,8 +43,8 @@ from _experiment_document_006 import (
 pytestmark = pytest.mark.experiment
 
 AC_008 = (
-    "b=$(sed -n 's/^- Baseline run: `\\([^`]*\\)`, accepted by the owner on"
-    " [0-9]\\{4\\}-[0-9]\\{2\\}-[0-9]\\{2\\}\\.$/\\1/p' PROJECT.md)"
+    "b=$(sed -n 's/^- Former baseline run: `\\([^`]*\\)`, accepted by the owner on 2026-11-30,"
+    " replaced on [0-9]\\{4\\}-[0-9]\\{2\\}-[0-9]\\{2\\}\\.$/\\1/p' PROJECT.md)"
     " && e=$(sed -n 's/^- Experiment run: `\\([^`]*\\)`$/\\1/p'"
     " specs/006-exp-hybrid-search/experiment.md)"
     ' && test "$b" = 20261129T223523Z-baseline && test -n "$e"'
