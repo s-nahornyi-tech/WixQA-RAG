@@ -35,3 +35,14 @@ Example with the example data of spec 009: the run `20261101T100000Z-example-a` 
 ## Reading whether the lists are the same (FR-018)
 
 A read of two records that writes nothing (quickstart.md, step 6). It prints the number of questions whose generation lists differ between `20261130T004700Z-exp-k10` and the new run, then their identifiers, one per line. It is not a command of the package.
+
+## Signatures fixed by the tests
+
+Recorded on 2026-12-03 from the docstrings of the committed tests (commit `9de7b84`). Neither the spec nor data-model.md fixed these readings; the texts of T029 and T034 are written so that they hold.
+
+| Where | Read by | What is fixed |
+|---|---|---|
+| `evals/README.md`, section `## Baselines` | `tests/acceptance/test_s10_ac_004_compare_with_exp_k10.py` (T007), `tests/acceptance/test_s10_ac_012_texts_equal_reports.py` (T014) | The section is every line after the heading `## Baselines` and before the next heading of level 2 or higher. Markdown emphasis and backticks are dropped and white space is made single before reading. Every number is written as the report prints it (`answered 178`, `141 of 200`, `0.7525`, `0.06530682`, `1.0000 (100 of 100)`, `120 of 200 (0.6000)`; the numbers here show the form only), in a table or a sentence, and is not found as part of a longer number. A count of `run compare` stands as its word (`compared`, `left out`, `gained`, `lost`, any letter case) followed, after at most three characters that are not digits, by the count; each identifier stands as `run compare` prints it. The count of questions whose generation lists differ (quickstart.md, step 6) stands on a line that holds the word `differ` (`differ`, `differs`, `different`), and each such question's identifier stands in the section. For a withheld criterion, the words after `withheld: ` stand as the report prints them |
+| The calibration note in the texts | T014 | The words of the note (spec 009, FR-012, without `calibration note: `) stand in every subsection of level 3 of `## Baselines` that holds TPR, TNR or a figure, or in the section itself when it has no subsection; and on every line of `PROJECT.md` that names the new run or its judging together with `TPR` or `TNR` |
+| `PROJECT.md`, P4 | T014 | The line "Cost of the former baseline run" and, in the list under `### Decided`, the cost of the new run and the cost of its judging, as the reports print them |
+| `PROJECT.md`, the two lines of the replacement | `tests/acceptance/test_s10_ac_005_baseline_lines.py` (T008) | Both stand under `### Decided`, before `### Open`. The line `- Former baseline run:` comes directly after the line `- Baseline run:` (the next line, no line between), and its day `replaced on` equals the day `accepted by the owner on` of the line `- Baseline run:` |
