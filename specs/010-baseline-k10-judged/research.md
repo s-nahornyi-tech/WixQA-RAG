@@ -105,6 +105,16 @@ This changes no requirement of spec 009 and is within FR-016 of this spec; the c
 
 A change of the generation model adds a price entry to the config (`prices`) besides `models.generation`. Before the experiment on the generation model is specified, its spec has to check how `run make --baseline` and `run check` count the changed parameters of such a config (`src/wixqa_rag/making.py`, lines 530 to 550): one parameter, as Principle VI requires, or two. This spec does not touch it (spec, Assumptions).
 
+## 11. The results section of the README (amendment D)
+
+**Finding** (code review of `542f9be`, 2026-12-03): `scripts/render_results.py` of `912ce14` refuses a registry in which a run folder has no manifest entry, allows exactly one role `baseline`, and computes every row against it (lines 121 to 131 and `render`). Its test runs in `checks`.
+
+**Decision** (amendment D, approved by the owner on 2026-12-03; contracts/results.md): two new roles, `candidate` and `former-baseline`; a field `compared_with` for the rows whose `run.json` names no baseline; the rows of experiments and the combination compared with the baseline that their own `run.json` names; the manifest's `baseline` equal to the line `- Baseline run:`. The manifest entry of the new run is committed by the coding agent right after the record (T023a), and the swap of roles in the same commit as the two lines of `PROJECT.md` (T029).
+
+**Rationale**: The run's identifier is known only after the run, so no entry can be written before it. Reading the baseline of a change from its own `run.json` keeps one source for it, the record, which is never edited. The swap in the commit of the lines keeps the README's labels and `PROJECT.md` in agreement on every commit. The commit of the record is not used by any task, so no head that a task uses has a red `checks`.
+
+**Alternatives considered**: (a) The recording job writes the manifest entry and runs the script: the job that may write to the repository would run the repository's code, which the workflow avoids today (its comment: it "runs no code of the repository"), and its label and role would be a choice made by a workflow. (b) The new run as `baseline` at once: compares the five experiments with it (FR-008, Principle VI). (c) A role for every row's reference in the manifest, including the experiments: a second source for what `run.json` already records.
+
 ## Facts checked
 
 | Fact | Source | Checked on |
@@ -121,6 +131,9 @@ A change of the generation model adds a price entry to the config (`prices`) bes
 | The former judging: 400 items, 167 questions judged, 0.475033 and 0.524968 spent, bound 16.664337, one call per request | its `summary.json`, `judging.json`, `questions.jsonl` | 2026-12-02 |
 | The tests of spec 009 test the report's lines by membership | `tests/unit/test_judge_report.py`, `tests/acceptance/test_s9_ac_011_judge_report_threshold_050.py` | 2026-12-02 |
 | The job "make a run" has a limit of 240 minutes | `.github/workflows/acceptance.yml`, job `make-run` | 2026-12-02 |
+| `render_results.py` refuses a run folder without a manifest entry and allows one role `baseline`; its test runs in `checks` | `scripts/render_results.py`, `load_runs`; `tests/unit/test_render_results.py` (no marker) | 2026-12-03 |
+| The experiment runs name their baseline in `config.experiment.baseline`, the combination in `config.combination.baseline`; the repeat run names none | their `run.json` | 2026-12-03 |
+| The record job copies files and calls git, and runs no code of the repository | `.github/workflows/acceptance.yml`, job `record-run` | 2026-12-03 |
 | `checks.yml` fetches the whole history (AC-006 needs `7fde34f`) | `.github/workflows/checks.yml`, `fetch-depth: 0` | 2026-12-02 |
 
 ## Not checked
@@ -132,3 +145,4 @@ A change of the generation model adds a price entry to the config (`prices`) bes
 | 3. The cost of the run and of the judging | Estimates only | `spent_usd` of the run (T023) and of the judging (T032) |
 | 4. That the new run's lists equal those of `exp-k10` | Needs the run | Section 8, after T023 |
 | 5. That no earlier test notices an eighth run in the registry | The registry-wide tests read every run; none was found that counts runs, but not every test was read | The `checks` run on the head that holds the recorded run (T024) |
+| 6. That a push made with the workflow's token starts no `checks` run on the record commit | GitHub's documented rule for `GITHUB_TOKEN`, not read again on this day | Not needed for safety: no task uses that head (contracts/results.md); the `checks` run of T023a's head is the one reported |

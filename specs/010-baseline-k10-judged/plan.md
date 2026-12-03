@@ -13,6 +13,7 @@ The technical approach:
 - **The run**: a new config `evals/configs/baseline-002.json` (`baseline-001` with its name and `top_k` 10) and the request file `specs/010-baseline-k10-judged/runs.json` with the entries `baseline-k10` and `judge-001`; the labels `run:baseline-k10` and `run:judge-001` use the workflow and the script of specs 004 and 009 unchanged (research.md, section 1; contracts/workflow.md).
 - **The replacement**: two lines of `PROJECT.md`, written by the spec agent after the owner's word; the 15 tests move to the new line at that moment (research.md, sections 3 and 4).
 - **The report**: one added line of `judge report`, the count of `no_answer` after the figure of *correct* (FR-016, AC-010; research.md, section 6; contracts/commands.md). It is the only change to the code.
+- **The README's results section** (amendment D): `scripts/render_results.py` and `evals/results-manifest.json` of `main` (`912ce14`) learn two baselines; each experiment stays compared with the baseline its `run.json` names; the manifest entry of the new run follows its record at once (research.md, section 11; contracts/results.md).
 - **The tiers**: a marker `replacement` for the tests that need the records of this spec, left out of CI between the red run and the records (research.md, section 5).
 - **The amendment** to 2.1.0 and P3, P5, P6, P7 of `PROJECT.md` are on the branch (`818a0cd`); P1, P2 and P4 wait for the owner's acceptance of the new run.
 
@@ -40,7 +41,7 @@ The technical approach:
 - No change to `run make`, `judge make`, `judge check`, `read-run-request.sh` or the recording jobs.
 - `main` is at `7fde34f`, the parent of this branch's first commit.
 
-**Scale/Scope**: 1 config, 1 request file, 1 added report line, 2 lines of `PROJECT.md`, 15 tests and 15 command texts moved, 11 new test files, 1 marker, 2 paid steps. 19 functional requirements, 5 success criteria, 13 acceptance checks.
+**Scale/Scope**: 1 config, 1 request file, 1 added report line, 2 lines of `PROJECT.md`, 15 tests and 15 command texts moved, 11 new test files, 1 marker, 2 paid steps. 20 functional requirements, 6 success criteria, 14 acceptance checks.
 
 ## Constitution Check
 
@@ -86,7 +87,8 @@ specs/010-baseline-k10-judged/
 ├── runs.json            # T018: the run and the judging, for the workflow
 ├── contracts/
 │   ├── commands.md      # Commands typed; the added line of judge report; the read of the lists
-│   └── workflow.md      # What does not change; the selection for the marker; the labels in order
+│   ├── workflow.md      # What does not change; the selection for the marker; the labels in order
+│   └── results.md       # The manifest, its three states, the README section, the order of commits
 ├── checklists/
 │   └── requirements.md
 └── tasks.md
@@ -100,6 +102,8 @@ PROJECT.md                        # P3, P5, P6, P7 (818a0cd); P1, P2, P4 after t
 ```text
 evals/configs/baseline-002.json            # New (T017)
 src/wixqa_rag/judgereport.py               # The line of no_answer (T019)
+scripts/render_results.py                  # Two baselines, compared_with (T021b)
+evals/results-manifest.json                # States 1, 2, 3 (T021b, T023a, T029)
 pyproject.toml                             # The marker replacement (T003)
 .github/workflows/checks.yml               # and not replacement, T021 to T035
 .github/workflows/acceptance.yml           # the same, scopes example and full
@@ -136,7 +140,8 @@ One pull request, #30, kept as a draft until the owner asks to merge.
 2. **Setup** (DevOps agent): the marker (T003).
 3. **Tests first** (testing agent): every new test (T004 to T015); the red run on GitHub Actions (T016).
 4. **Code and data** (coding agent): the config, the request file, the report line (T017 to T020).
-5. **CI** (DevOps agent): the exclusion of `replacement`; `checks`, `acceptance:example`, `acceptance:full` green (T021). **Review** (code review agent).
+5. **CI** (DevOps agent): the exclusion of `replacement`; `checks`, `acceptance:example`, `acceptance:full` green (T021).
+5a. **The README's results section** (amendment D): tests first, red (T021a); the script and the manifest (T021b). **Review** (code review agent).
 6. **The run** (paid, owner's go-ahead): T022 to T025.
 7. **The replacement**: the owner's word (T026); the 15 tests moved, red (T027, T028); the lines and the command texts (T029); green (T030).
 8. **The judging** (paid, owner's go-ahead): T031 to T033.
@@ -166,13 +171,15 @@ One pull request, #30, kept as a draft until the owner asks to merge.
 | FR-017 | The texts (T034); the pull-request description (T039) | AC-012; review |
 | FR-018 | `run compare` and the read of quickstart.md, step 6 (T024) | AC-004 |
 | FR-019 | Nothing of it is built | Review |
+| FR-020 | `render_results.py`, the manifest, the order of commits (T021b, T023a, T029) | AC-014; T021a |
 | SC-001 | | AC-002, AC-003 |
 | SC-002 | | AC-005, AC-006, AC-007 |
 | SC-003 | | AC-009, AC-010 |
 | SC-004 | | AC-012 |
 | SC-005 | | AC-013 |
+| SC-006 | | AC-014 |
 
-All 13 checks appear in the table.
+All 14 checks appear in the table.
 
 ## Points the spec leaves open
 
@@ -191,7 +198,7 @@ The plan reads them as follows. If the owner or the code review agent reads a po
 
 ## Amendments of spec.md (T002a)
 
-Found by the consistency check of 2026-12-02. Neither changes what is built or measured; each makes the words of the approved spec true. The owner approved both on 2026-12-03, and amendment C (found at T019, recorded in spec.md: one check of spec 009 gains the line of FR-016) on the same day, and spec.md carries their words ("Clarifications", "Amendments").
+Found by the consistency check of 2026-12-02. Neither changes what is built or measured; each makes the words of the approved spec true. The owner approved both on 2026-12-03, amendment C (found at T019, recorded in spec.md: one check of spec 009 gains the line of FR-016) and amendment D (found by the review of `542f9be`: the README's results section shows two baselines, FR-020, AC-014) on the same day, and spec.md carries their words ("Clarifications", "Amendments").
 
 - **Amendment A (FR-012)**, approved on 2026-12-03. Before: "The plan states the bound of the judging, shows that it fits the budget with a margin, and checks …". After: "The plan states the bound of the judging and the estimate of its cost, shows that the estimate fits the budget with a margin and how the stop at the budget keeps the spend within it when the bound does not, and checks …". Alternative: keep the words, which would forbid the judging, since its bound is above 2.00 by construction (as for the former judging, bound 16.66).
 - **Amendment B ("Acceptance Checks", first paragraph)**, approved on 2026-12-03. Before: "Every check fails before the feature is implemented and passes once it is implemented." After: "Every check fails before the feature is implemented and passes once it is implemented, except AC-006 and AC-011, which check that recorded files and the former judging stay as they are, and AC-013, which the amendment made at the approval satisfies; their tests are shown failing on a state where what they check does not hold." Alternative: drop the three checks, which would leave SC-002 and SC-005 and FR-013 without a check.

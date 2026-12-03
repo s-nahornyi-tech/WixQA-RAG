@@ -124,3 +124,16 @@ Carried by the tests of T006, T007, T008, T010, T011 and T014. Excluded from `ch
 ## The texts
 
 `evals/README.md`, a new section `## Baselines` (T034): for the former and the new baseline, side by side, the values that FR-015 lists, each with its denominator, copied from `run report` and `judge report`; the comparison with `exp-k10` (AC-004) and the count of questions whose lists differ (research.md, section 8), each with its command; the judging of the new baseline with TPR and TNR, the calibration note, and each figure or its withholding line; the count of `no_answer` next to the figure of *correct*. `README.md`: the status paragraph. `PROJECT.md`: P4.
+
+## The results manifest and the README section (amendment D)
+
+`evals/results-manifest.json` and the section `## Results` of `README.md`, built by `scripts/render_results.py` (`912ce14`). The fields, their rules and the three states of the manifest are in contracts/results.md:
+
+| Field | Kind | Rule (contracts/results.md) |
+|---|---|---|
+| `ResultsManifest.baseline` | run identifier | the run of the line `- Baseline run:` of `PROJECT.md` |
+| `ResultsManifest.runs[].role` | one of `baseline`, `former-baseline`, `candidate`, `repeat`, `change`, `combination` | exactly one `baseline`; at most one `former-baseline`; at most one `candidate`; never `candidate` with `former-baseline`; agrees with `run.json` |
+| `ResultsManifest.runs[].decision` | `adopted`, `not adopted` or `null` | `null` for every role but `change` and `combination` |
+| `ResultsManifest.runs[].compared_with` | run identifier or `null`; absent for `change` and `combination` | a run of the manifest with the role `baseline` or `former-baseline`, not the run itself |
+
+States: 1 (from T021b), 2 candidate (from T023a), 3 replaced (from T029).
