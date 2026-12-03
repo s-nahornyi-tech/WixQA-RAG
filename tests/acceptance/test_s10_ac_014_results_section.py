@@ -183,3 +183,84 @@ def test_ac_014_the_new_run_is_shown_as_waiting_or_as_the_baseline():
             f"AC-014: the row of {FORMER_BASELINE} is labelled as the former baseline; got "
             f"{rows[FORMER_BASELINE]['label']!r}"
         )
+
+
+# --- T021c: what each state prints (contracts/results.md, after the re-review of a218d10) -------
+
+REPEAT_RUN = "20261130T003933Z-baseline-repeat"
+SENTENCE_1 = (
+    "Each change alters **one** setting of the baseline it names and is compared with it; the "
+    "combination row alters all four changes together."
+)
+SENTENCE_2 = (
+    "The row of the run that waits for the owner's acceptance as the baseline compares it with "
+    "the baseline and carries no decision."
+)
+SENTENCE_3 = (
+    "The row of the baseline compares it with the former baseline and carries no decision; the "
+    "changes stay compared with the former baseline, which they name."
+)
+PRINTS = {
+    "1": ("### Retrieval: baseline vs changes", [SENTENCE_1]),
+    "2": ("### Retrieval: baseline vs changes", [SENTENCE_1, SENTENCE_2]),
+    "3": ("### Retrieval: baselines and changes", [SENTENCE_1, SENTENCE_3]),
+}
+HEADINGS = ("### Retrieval: baseline vs changes", "### Retrieval: baselines and changes")
+
+
+def flat(text: str) -> str:
+    return re.sub(r"\s+", " ", text)
+
+
+def manifest_state() -> str:
+    """contracts/results.md, "What each state prints": 2 with a `candidate`, 3 with a
+    `former-baseline`, 1 with neither."""
+    roles = [item["role"] for item in json.loads(MANIFEST.read_text(encoding="utf-8"))["runs"]]
+    return "3" if "former-baseline" in roles else "2" if "candidate" in roles else "1"
+
+
+def results_section() -> str:
+    readme = (REPOSITORY / "README.md").read_text(encoding="utf-8")
+    return readme.split("<!-- results:start -->", 1)[1].split("<!-- results:end -->", 1)[0]
+
+
+def test_ac_014_the_difference_column_is_delta_vs_compared_run():
+    """contracts/results.md: the header `Δ vs compared run` in every state (T021c, point 1)."""
+    rows = retrieval_table((REPOSITORY / "README.md").read_text(encoding="utf-8"))
+    headers = [name for name in next(iter(rows.values())) if name.startswith("Δ")]
+    assert headers == ["Δ vs compared run"], f"the header of the difference column; {headers}"
+
+
+def test_ac_014_the_section_prints_the_heading_and_the_sentence_of_its_state():
+    """contracts/results.md, "What each state prints" (T021c, point 4). Reading as in
+    tests/unit/test_render_results_baselines.py: the sentences of the state follow one another
+    with nothing but white space between them; no sentence of another state stands in the
+    section."""
+    state = manifest_state()
+    heading, sentences = PRINTS[state]
+    section = results_section()
+    found = [line for line in section.split("\n") if line in HEADINGS]
+    assert found == [heading], f"state {state}: the heading `{heading}`; got {found}"
+    assert flat(" ".join(sentences)) in flat(section), (
+        f"state {state}: the sentence under the chart is {sentences}"
+    )
+    others = [
+        s for s in (SENTENCE_2, SENTENCE_3) if s not in sentences and flat(s) in flat(section)
+    ]
+    assert others == [], f"state {state}: no sentence about a row of another state; {others}"
+
+
+def test_ac_014_in_state_3_the_repeat_row_is_the_former_baselines_repeat():
+    """contracts/results.md, state 3 (T021c, point 2): the repeat run's label is
+    `Former baseline, repeated` and its change `none: the former baseline's config run again`,
+    in the manifest and in its row. Nothing to check in states 1 and 2."""
+    if manifest_state() != "3":
+        return
+    entries = {
+        item["id"]: item for item in json.loads(MANIFEST.read_text(encoding="utf-8"))["runs"]
+    }
+    entry = entries[REPEAT_RUN]
+    expected = ("Former baseline, repeated", "none: the former baseline's config run again")
+    assert (entry["label"], entry["change"]) == expected, entry
+    row = retrieval_table((REPOSITORY / "README.md").read_text(encoding="utf-8"))[REPEAT_RUN]
+    assert (row["label"], row["What changed"]) == expected, row

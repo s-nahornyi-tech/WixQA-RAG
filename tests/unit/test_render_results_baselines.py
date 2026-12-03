@@ -50,9 +50,13 @@ baseline is told apart.
   `[<label>](evals/runs/<run id>/)`, or `—`; a row with no decision shows `—` in `Decision`.
 - The line "Best single change" keeps the words of `912ce14`, with the numbers of the best
   change against the run it is compared with.
-- The field `compared_with` absent from an entry of a role other than `change` and
-  `combination` is not tested: the contract gives a value or null for those roles and does not
-  say whether the field may be left out.
+- Changed for T021c (contracts/results.md of `1296e76`): the field `compared_with` left out of
+  an entry of the role `baseline`, `former-baseline`, `candidate` or `repeat` is refused, and
+  `null` is refused for a `candidate` and a `repeat`, so the test that showed a candidate with
+  `null` as `—` is removed and the candidate of the refusal tests names `base-a`; a refusal
+  names the run in its error and leaves the README as it was; the header of the difference
+  column is `Δ vs compared run`, and each state prints the heading and the sentence of
+  contracts/results.md, "What each state prints".
 
 What fails before T021b: the roles `candidate` and `former-baseline` are unknown, the field
 `compared_with` is not read, and the table has no column `Compared with`.
@@ -403,18 +407,20 @@ def runs_of(manifest: dict) -> dict[str, dict]:
     return {item["id"]: item for item in manifest["runs"]}
 
 
-def assert_refused(world: World, valid: dict, change) -> None:
-    """The valid manifest renders; the same manifest with the change is refused."""
+def assert_refused(world: World, valid: dict, change, names: str | None = None) -> None:
+    """The valid manifest renders; the same manifest with the change is refused, and the
+    README is left as it was (contracts/results.md, "Refusals": "the script stops with an error
+    that names the run, and writes nothing"). `names` is the run that the error names."""
     world.render(valid)
     changed = json.loads(json.dumps(valid))
     change(changed)
     world.write(changed)
-    with pytest.raises(SystemExit):
+    before = world.readme.read_bytes()
+    with pytest.raises(SystemExit) as refused:
         world.module.main([])
-
-
-def add_candidate(manifest: dict, **more) -> None:
-    manifest["runs"].append(entry(BASE_B, "candidate", **{"compared_with": BASE_A, **more}))
+    assert world.readme.read_bytes() == before, "a refusal writes nothing"
+    if names is not None:
+        assert names in str(refused.value), f"the error names {names}; got {refused.value!r}"
 
 
 def test_two_candidates_are_refused(world):
@@ -449,7 +455,8 @@ def new_role_on(manifest: dict, run: str, role: str) -> None:
         runs_of(manifest)[BASE_A].update(role="repeat", compared_with=BASE_B)
         runs_of(manifest)[REPEAT].update(compared_with=BASE_B)
         runs_of(manifest)[BASE_B].update(compared_with=None)
-    runs_of(manifest)[run].update(role=role, decision=None, compared_with=None)
+    against = BASE_A if role == "candidate" else None
+    runs_of(manifest)[run].update(role=role, decision=None, compared_with=against)
 
 
 @pytest.mark.parametrize("run", [EXP_TWO, EXP_BOTH], ids=["experiment", "combination"])
@@ -475,14 +482,14 @@ def test_compared_with_on_a_change_or_a_combination_is_refused(world, run, value
     def change(manifest):
         runs_of(manifest)[run]["compared_with"] = value
 
-    assert_refused(world, state_1(), change)
+    assert_refused(world, state_1(), change, names=run)
 
 
 def test_compared_with_a_run_not_in_the_manifest_is_refused(world):
     def change(manifest):
         runs_of(manifest)[REPEAT]["compared_with"] = "20261101T090000Z-absent"
 
-    assert_refused(world, state_1(), change)
+    assert_refused(world, state_1(), change, names=REPEAT)
 
 
 @pytest.mark.parametrize("target", [EXP_ONE, REPEAT], ids=["a-change", "a-repeat"])
@@ -490,7 +497,7 @@ def test_compared_with_a_run_that_is_no_baseline_is_refused(world, target):
     def change(manifest):
         runs_of(manifest)[BASE_B]["compared_with"] = target
 
-    assert_refused(world, state_2(), change)
+    assert_refused(world, state_2(), change, names=BASE_B)
 
 
 @pytest.mark.parametrize(("state", "run"), [(state_1, BASE_A), (state_3, BASE_B)])
@@ -498,7 +505,7 @@ def test_a_run_compared_with_itself_is_refused(world, state, run):
     def change(manifest):
         runs_of(manifest)[run]["compared_with"] = run
 
-    assert_refused(world, state(), change)
+    assert_refused(world, state(), change, names=run)
 
 
 def test_a_change_whose_run_json_names_a_baseline_outside_the_manifest_is_refused(world):
@@ -514,11 +521,98 @@ def test_a_change_whose_run_json_names_a_baseline_outside_the_manifest_is_refuse
         EXPERIMENT[EXP_TWO]["baseline"] = BASE_A
 
 
-def test_a_candidate_compared_with_nothing_shows_no_difference(world):
-    """contracts/results.md: `compared_with` may be null, "for no comparison"; a row with no
-    such run shows `—` in both cells."""
-    manifest = state_1()
-    add_candidate(manifest, compared_with=None)
-    rows = retrieval_table(world.render(manifest))
-    assert compared_with(rows[BASE_B]) is None
-    assert (delta(rows[BASE_B]), rows[BASE_B]["Questions gained / lost"]) == (NOTHING, NOTHING)
+@pytest.mark.parametrize(
+    ("state", "run"),
+    [(state_1, BASE_A), (state_3, BASE_A), (state_2, BASE_B), (state_1, REPEAT)],
+    ids=["baseline", "former-baseline", "candidate", "repeat"],
+)
+def test_an_entry_without_compared_with_is_refused(world, state, run):
+    """contracts/results.md, "Refusals": "an entry of the role `baseline`, `former-baseline`,
+    `candidate` or `repeat` without the key `compared_with`" (T021c, point 3)."""
+
+    def change(manifest):
+        del runs_of(manifest)[run]["compared_with"]
+
+    assert_refused(world, state(), change, names=run)
+
+
+@pytest.mark.parametrize(
+    ("state", "run"), [(state_2, BASE_B), (state_1, REPEAT)], ids=["candidate", "repeat"]
+)
+def test_a_candidate_or_a_repeat_compared_with_nothing_is_refused(world, state, run):
+    """contracts/results.md, "Refusals": "a `candidate` or a `repeat` whose `compared_with` is
+    `null`"; `null` is allowed for `baseline` and `former-baseline` only."""
+
+    def change(manifest):
+        runs_of(manifest)[run]["compared_with"] = None
+
+    assert_refused(world, state(), change, names=run)
+
+
+# --- What each state prints (contracts/results.md, T021c points 1 and 4) -----------------------
+
+SENTENCE_1 = (
+    "Each change alters **one** setting of the baseline it names and is compared with it; the "
+    "combination row alters all four changes together."
+)
+SENTENCE_2 = (
+    "The row of the run that waits for the owner's acceptance as the baseline compares it with "
+    "the baseline and carries no decision."
+)
+SENTENCE_3 = (
+    "The row of the baseline compares it with the former baseline and carries no decision; the "
+    "changes stay compared with the former baseline, which they name."
+)
+PRINTS = {
+    # state: (heading, sentences in their order, words of no other state)
+    "1": ("### Retrieval: baseline vs changes", [SENTENCE_1], ["former baseline", "acceptance"]),
+    "2": ("### Retrieval: baseline vs changes", [SENTENCE_1, SENTENCE_2], ["former baseline"]),
+    "3": ("### Retrieval: baselines and changes", [SENTENCE_1, SENTENCE_3], ["acceptance"]),
+}
+STATES = {"1": state_1, "2": state_2, "3": state_3}
+HEADINGS = ("### Retrieval: baseline vs changes", "### Retrieval: baselines and changes")
+
+
+def flat(text: str) -> str:
+    return re.sub(r"\s+", " ", text)
+
+
+@pytest.mark.parametrize("state", ["1", "2", "3"])
+def test_the_difference_column_is_delta_vs_compared_run(world, state):
+    """contracts/results.md: "The header of the difference column is `Δ vs compared run` in
+    every state" (it was `Δ vs baseline`)."""
+    rows = retrieval_table(world.render(STATES[state]()))
+    headers = [name for name in next(iter(rows.values())) if name.startswith("Δ")]
+    assert headers == ["Δ vs compared run"], f"the header of the difference column; {headers}"
+
+
+@pytest.mark.parametrize("state", ["1", "2", "3"])
+def test_each_state_prints_its_heading_and_its_sentence_and_none_of_another_state(world, state):
+    """contracts/results.md, "What each state prints". Reading: a sentence that follows another
+    ("the sentence of state 1, then ...") stands after it with nothing but white space between
+    them; the words of another state are looked for in the whole section, in any letter case:
+    `former baseline` in states 1 and 2, `acceptance` in states 1 and 3 (the labels of the
+    registry of these tests hold neither)."""
+    heading, sentences, absent = PRINTS[state]
+    text = world.render(STATES[state]())
+    lines = text.split("\n")
+    assert [line for line in lines if line in HEADINGS] == [heading], (
+        f"state {state}: the heading `{heading}`"
+    )
+    assert flat(" ".join(sentences)) in flat(text), (
+        f"state {state}: the sentence under the chart is {sentences}"
+    )
+    others = [sentence for sentence in (SENTENCE_2, SENTENCE_3) if sentence not in sentences]
+    assert not [sentence for sentence in others if flat(sentence) in flat(text)], (
+        f"state {state}: no sentence about a row of another state"
+    )
+    found = [words for words in absent if words in text.lower()]
+    assert found == [], f"state {state}: nothing about a row of another state; found {found}"
+
+
+@pytest.mark.parametrize("state", ["1", "2", "3"])
+def test_gained_and_lost_are_explained_against_the_column_compared_with(world, state):
+    """contracts/results.md: in "How the numbers are measured", gained / lost are "compared with
+    the run named in the column `Compared with`" in every state."""
+    text = world.render(STATES[state]())
+    assert "compared with the run named in the column `Compared with`" in flat(text)
