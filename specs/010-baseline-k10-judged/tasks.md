@@ -90,6 +90,7 @@ T004 to T007 (Phase 2), red at T016.
 - [x] T017 [P] [US1] (coding agent) Create `evals/configs/baseline-002.json`: `evals/configs/baseline-001.json` with `name` and `retrieval.top_k` changed as data-model.md, "The pipeline config `baseline-002`" gives them, every other byte the same; confirm `diff` shows exactly those two lines
 - [x] T018 [P] [US1] (coding agent) Create `specs/010-baseline-k10-judged/runs.json` exactly as data-model.md, "The request file `runs.json`" gives it
 - [x] T019 [P] [US3] (coding agent) In `src/wixqa_rag/judgereport.py`, print the line of contracts/commands.md, "The addition to `judge report`", after the three lines of *correct* when they are printed; count the entries of `context.run.entries` whose `status` is `no_answer`; change nothing else; update the docstring of the module
+- [ ] T019a [US3] (testing agent) Amendment C of spec.md, approved by the owner on 2026-12-03: in `tests/acceptance/test_s9_ac_011_judge_report_threshold_050.py::test_ac_011_the_lines_from_the_threshold_on_are_those_of_the_contract`, the list `FROM_THE_THRESHOLD` gains, right after `correct, multi-article questions: 1 of 4 (0.2500)`, the line `correct, no_answer of the run: 1 of 8 questions` (contracts/commands.md); nothing else in the file changes but a sentence of its docstring that names amendment C. Show it red on the code before `14e4d35` (in the workspace, the module `src/wixqa_rag/judgereport.py` of `a796609`) and green on `14e4d35`; push; report the identifier of the `checks` run
 - [ ] T020 (coding agent) Run T004, T005 and T013 and confirm that they pass with no test changed; run the workspace tier and confirm no other outcome changed (the tests marked `replacement` stay red); push; report the identifier of `checks`, which is still red only for the tests marked `replacement`
 
 ### CI/CD (DevOps agent)
@@ -189,7 +190,7 @@ T014 (Phase 2), red at T016; T007 for the numbers of the comparison.
 
 - **Setup**: T001 done; T002a done (2026-12-03); T002 and T003 at once
 - **Tests first**: T004 to T015 after T003, in parallel; T016 after all of them
-- **US1 code**: T017, T018, T019 after T016, in parallel; T020 after them; T021 after T020; review after T021; T022 after the review; T023 after T022 and the owner's go-ahead; T024 after T023; T025 after T024
+- **US1 code**: T017, T018, T019 after T016, in parallel; T019a after T019; T020 after them; T021 after T020; review after T021; T022 after the review; T023 after T022 and the owner's go-ahead; T024 after T023; T025 after T024
 - **US2**: T026 after T025; T027 after T026; T028 after T027; T029 after T028; T030 after T029
 - **US3**: T031 after T030; T032 after T031 and the owner's go-ahead; T033 after T032
 - **US4**: T034 after T033; T035 after T034

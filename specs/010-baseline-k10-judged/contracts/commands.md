@@ -29,6 +29,7 @@ correct, no_answer of the run: <n> of <d> questions
 - `<n>` is the number of entries of the run's `results.jsonl` whose `status` is `no_answer`; `<d>` is the number of questions of the run's question set, the denominator of `correct, all questions`.
 - The line is printed exactly when the three lines of *correct* are printed. When *correct* is withheld (`correct: withheld: …`), it is not printed.
 - Every other line of the output, and its order, is as before. `judge make` and `judge check` do not change.
+- This amends spec 009's contracts/cli.md, "`judge report`", the lines from `calibration threshold:` on with `threshold-050.json` (AC-011): after `correct, multi-article questions: 1 of 4 (0.2500)` comes `correct, no_answer of the run: 1 of 8 questions`. Approved by the owner on 2026-12-03 as amendment C of spec.md; that file of spec 009 carries a note of the change, the old text kept, and its test `tests/acceptance/test_s9_ac_011_judge_report_threshold_050.py::test_ac_011_the_lines_from_the_threshold_on_are_those_of_the_contract` gains the line (tasks.md, T019a).
 
 Example with the example data of spec 009: the run `20261101T100000Z-example-a` of `tests/data/runs/` has eight entries, of which 4 `answered`, 1 `no_answer`, 1 `error`, 1 `timeout` and 1 `call_limit` (read on 2026-12-02). Its line is `correct, no_answer of the run: 1 of 8 questions`: the entries with `error`, `timeout` or `call_limit` are not counted, although they too have no answer to judge.
 
