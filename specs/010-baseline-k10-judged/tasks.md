@@ -44,6 +44,7 @@ Rules learned from specs 3 to 009: before a label is added, the head of the pull
 
 - [x] T001 (spec agent) Record the owner's approval of 2026-12-02 in `specs/010-baseline-k10-judged/spec.md` (`a9540ee`); apply C1 to C4 to `.specify/memory/constitution.md` (version 2.1.0) and P3, P5, P6, P7 to `PROJECT.md` (`818a0cd`); write plan.md, research.md, data-model.md, contracts/, quickstart.md (`2b28587`) and this list
 - [ ] T002 (spec agent) Set the status line of issue #29 to what exists: the spec approved on 2026-12-02, the amendment 2.1.0 applied, the plan and the task list written; no test, no code, no run, no judging; no paid step has a go-ahead
+- [ ] T002a (spec agent) Put amendments A (FR-012) and B ("Acceptance Checks", first paragraph) of plan.md, "Proposed amendments of spec.md", before the owner, one question at a time, with the recommended answer, a summary in plain words and a full translation kept outside the repository. After the owner's explicit word, write the approved words into `specs/010-baseline-k10-judged/spec.md` with the day in its status line and "Clarifications"; the orchestrator commits. Until then spec.md is not changed. T032 does not start before A is decided; the review checkpoint does not pass before B is decided
 - [ ] T003 (DevOps agent) Add to `pyproject.toml`, `[tool.pytest.ini_options] markers`, the marker `replacement` with the text of data-model.md, "The marker `replacement`"; change no selection of any workflow; push; when the head on GitHub equals the local head, confirm that `checks` is green; report its identifier
 
 ---
@@ -143,7 +144,7 @@ T010 to T013 (Phase 2), red at T016; T013 green at T020.
 ### Implementation for User Story 3
 
 - [ ] T031 [US3] (spec agent) Before the judging: ask a person to read the provider's page of `gpt-6.1-terra` and the Standard tab of the pricing page (research.md, "Not checked", 1) and record what was read with the day; recompute the estimate and the bound of research.md, section 7, from the run of T023 instead of `exp-k10`, marked as computed on that day; put before the owner, in plain words with a full translation kept outside the repository: the budget 2.00, the estimate, the bound above 2.00 by construction and why the stop keeps the spend within 2.00, and that the calibration set is judged again; ask for the go-ahead for this one judging
-- [ ] T032 [US3] (paid) (coding agent) After T029 and the owner's go-ahead: confirm `checks` green, the heads equal, nothing left to push; add the label `run:judge-001`; push nothing until the job "record the judging" has ended; report the judging identifier, the exit code, every line of AC-009 and of the two reports from the log, and `spent_usd`; confirm that the recording job added exactly the four files of the judging in one commit; pull. If the judging stopped at its budget, failed, or is not complete, it is recorded and never reported; stop and tell the owner; nothing is judged again without the owner's word (FR-014)
+- [ ] T032 [US3] (paid) (coding agent) After T029, the owner's decision on amendment A (T002a) and the owner's go-ahead: confirm `checks` green, the heads equal, nothing left to push; add the label `run:judge-001`; push nothing until the job "record the judging" has ended; report the judging identifier, the exit code, every line of AC-009 and of the two reports from the log, and `spent_usd`; confirm that the recording job added exactly the four files of the judging in one commit; pull. If the judging stopped at its budget, failed, or is not complete, it is recorded and never reported; stop and tell the owner; nothing is judged again without the owner's word (FR-014)
 - [ ] T033 [US3] (coding agent) AC-010 and AC-011: report every line of `judge report` for the new judging from the log of T032; in a workspace with the pinned dataset copy, if one is at hand, type AC-010 and AC-011 as written and report the outcome; report nothing as passed that was not run
 
 **Checkpoint**: the judging is recorded and complete
@@ -186,7 +187,7 @@ T014 (Phase 2), red at T016; T007 for the numbers of the comparison.
 
 ### Phase Dependencies
 
-- **Setup**: T001 done; T002 and T003 at once
+- **Setup**: T001 done; T002, T002a and T003 at once; T002a's amendment A blocks T032, amendment B the review checkpoint
 - **Tests first**: T004 to T015 after T003, in parallel; T016 after all of them
 - **US1 code**: T017, T018, T019 after T016, in parallel; T020 after them; T021 after T020; review after T021; T022 after the review; T023 after T022 and the owner's go-ahead; T024 after T023; T025 after T024
 - **US2**: T026 after T025; T027 after T026; T028 after T027; T029 after T028; T030 after T029
