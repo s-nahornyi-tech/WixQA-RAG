@@ -1,0 +1,61 @@
+{
+  "baseline": "20261129T223523Z-baseline",
+  "runs": [
+    {
+      "id": "20261129T223523Z-baseline",
+      "role": "baseline",
+      "label": "Baseline",
+      "change": "none: dense search, 5 passages",
+      "decision": null,
+      "spec": null
+    },
+    {
+      "id": "20261130T003933Z-baseline-repeat",
+      "role": "repeat",
+      "label": "Baseline, repeated",
+      "change": "none: the same config run again",
+      "decision": null,
+      "spec": null
+    },
+    {
+      "id": "20261130T004700Z-exp-k10",
+      "role": "change",
+      "label": "10 passages",
+      "change": "10 passages instead of 5",
+      "decision": "adopted",
+      "spec": "specs/004-exp-more-passages/experiment.md"
+    },
+    {
+      "id": "20261130T085525Z-exp-title",
+      "role": "change",
+      "label": "Title in passage",
+      "change": "article title at the start of each passage",
+      "decision": "not adopted",
+      "spec": "specs/005-exp-title-in-passage/experiment.md"
+    },
+    {
+      "id": "20261130T093313Z-exp-hybrid",
+      "role": "change",
+      "label": "Hybrid search",
+      "change": "dense + full-text search, fused with RRF",
+      "decision": "not adopted",
+      "spec": "specs/006-exp-hybrid-search/experiment.md"
+    },
+    {
+      "id": "20261130T080441Z-exp-rerank-n50",
+      "role": "change",
+      "label": "Reranker",
+      "change": "cross-encoder reranker over 50 candidates",
+      "decision": "not adopted",
+      "spec": "specs/007-exp-reranker/experiment.md"
+    },
+    {
+      "id": "20261130T162118Z-exp-combination",
+      "role": "combination",
+      "label": "All four combined",
+      "change": "the four changes together",
+      "decision": "not adopted",
+      "spec": "specs/008-exp-combination/experiment.md"
+    }
+  ]
+}
