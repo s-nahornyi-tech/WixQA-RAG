@@ -95,7 +95,7 @@ T004 to T007 (Phase 2), red at T016.
 
 ### CI/CD (DevOps agent)
 
-- [ ] T021 (DevOps agent) Add `and not replacement` to the selection of `.github/workflows/checks.yml` and of the scopes `example` and `full` of `.github/workflows/acceptance.yml`, with the sentences of contracts/workflow.md, "What changes"; nothing else changes; push; confirm `checks` green; add `acceptance:example`, then `acceptance:full` (free) on that head and confirm both green; type AC-008 by hand and report its output
+- [x] T021 (DevOps agent) Add `and not replacement` to the selection of `.github/workflows/checks.yml` and of the scopes `example` and `full` of `.github/workflows/acceptance.yml`, with the sentences of contracts/workflow.md, "What changes"; nothing else changes; push; confirm `checks` green; add `acceptance:example`, then `acceptance:full` (free) on that head and confirm both green; type AC-008 by hand and report its output
 
 **Review checkpoint**: the code review agent checks the diff from `7fde34f` against spec.md, the constitution 2.1.0 and contracts/: in particular that `run make`, `judge make`, `judge check`, `read-run-request.sh` and the recording jobs are unchanged, that `judge report` changed by the one line only, and that no file under `evals/runs/` changed. Each finding is closed, test first, before T022
 
