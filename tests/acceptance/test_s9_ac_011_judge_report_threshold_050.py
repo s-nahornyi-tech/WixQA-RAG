@@ -10,7 +10,9 @@ Checks").
 Covers US3, FR-021, FR-022, FR-023 and SC-004. Task T039: the three breakdowns of each figure
 with the values of data-model.md, "The report of the complete judging": `correct` 2 of 4 and
 1 of 4, `grounded` 2 of 2 and 1 of 2. The second test reads the lines from
-`calibration threshold:` on against contracts/cli.md.
+`calibration threshold:` on against contracts/cli.md, with the line
+`correct, no_answer of the run: 1 of 8 questions` after the three lines of `correct`, added by
+amendment C of specs/010-baseline-k10-judged/spec.md (its contracts/commands.md).
 
 Workspace tier.
 """
@@ -23,6 +25,7 @@ FROM_THE_THRESHOLD = [
     "correct, all questions: 3 of 8 (0.3750)",
     "correct, single-article questions: 2 of 4 (0.5000)",
     "correct, multi-article questions: 1 of 4 (0.2500)",
+    "correct, no_answer of the run: 1 of 8 questions",
     "grounded, all questions: 3 of 4 (0.7500)",
     "grounded, single-article questions: 2 of 2 (1.0000)",
     "grounded, multi-article questions: 1 of 2 (0.5000)",
