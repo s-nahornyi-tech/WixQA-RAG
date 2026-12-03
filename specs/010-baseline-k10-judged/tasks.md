@@ -87,9 +87,9 @@ T004 to T007 (Phase 2), red at T016.
 
 ### Implementation for User Story 1
 
-- [ ] T017 [P] [US1] (coding agent) Create `evals/configs/baseline-002.json`: `evals/configs/baseline-001.json` with `name` and `retrieval.top_k` changed as data-model.md, "The pipeline config `baseline-002`" gives them, every other byte the same; confirm `diff` shows exactly those two lines
-- [ ] T018 [P] [US1] (coding agent) Create `specs/010-baseline-k10-judged/runs.json` exactly as data-model.md, "The request file `runs.json`" gives it
-- [ ] T019 [P] [US3] (coding agent) In `src/wixqa_rag/judgereport.py`, print the line of contracts/commands.md, "The addition to `judge report`", after the three lines of *correct* when they are printed; count the entries of `context.run.entries` whose `status` is `no_answer`; change nothing else; update the docstring of the module
+- [x] T017 [P] [US1] (coding agent) Create `evals/configs/baseline-002.json`: `evals/configs/baseline-001.json` with `name` and `retrieval.top_k` changed as data-model.md, "The pipeline config `baseline-002`" gives them, every other byte the same; confirm `diff` shows exactly those two lines
+- [x] T018 [P] [US1] (coding agent) Create `specs/010-baseline-k10-judged/runs.json` exactly as data-model.md, "The request file `runs.json`" gives it
+- [x] T019 [P] [US3] (coding agent) In `src/wixqa_rag/judgereport.py`, print the line of contracts/commands.md, "The addition to `judge report`", after the three lines of *correct* when they are printed; count the entries of `context.run.entries` whose `status` is `no_answer`; change nothing else; update the docstring of the module
 - [ ] T020 (coding agent) Run T004, T005 and T013 and confirm that they pass with no test changed; run the workspace tier and confirm no other outcome changed (the tests marked `replacement` stay red); push; report the identifier of `checks`, which is still red only for the tests marked `replacement`
 
 ### CI/CD (DevOps agent)
