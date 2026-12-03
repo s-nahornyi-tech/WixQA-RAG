@@ -32,7 +32,7 @@ For the full record (every run, judge calibration, statistical tests), see the [
 
 **Best single change:** 10 passages moved the share of questions with every gold article found from 59.0% to 70.5%: 23 questions gained, 0 lost, for $0.028 more per run.
 
-### Retrieval: baselines and changes
+### Retrieval: baseline vs changes
 
 ```mermaid
 ---
@@ -47,9 +47,9 @@ xychart-beta horizontal
     bar [59.0, 70.5, 57.5, 53.0, 55.0, 68.5]
 ```
 
-Each change alters **one** setting of the baseline it names and is compared with it; the combination row alters all four changes together. The row of a new baseline compares it with the former baseline and carries no decision.
+Each change alters **one** setting of the baseline it names and is compared with it; the combination row alters all four changes together.
 
-| Run | What changed | Compared with | Every gold article found | Δ vs baseline | Share of gold articles found | Questions gained / lost | Decision |
+| Run | What changed | Compared with | Every gold article found | Δ vs compared run | Share of gold articles found | Questions gained / lost | Decision |
 | --- | --- | --- | ---: | ---: | ---: | ---: | --- |
 | [Baseline](evals/runs/20261129T223523Z-baseline/) | none: dense search, 5 passages | — | 59.0% | — | 63.2% | — | — |
 | [Baseline, repeated](evals/runs/20261130T003933Z-baseline-repeat/) | none: the same config run again | [Baseline](evals/runs/20261129T223523Z-baseline/) | 59.0% | +0.0 pp | 63.2% | 0 / 0 | — |

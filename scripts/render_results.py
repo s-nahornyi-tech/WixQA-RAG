@@ -101,6 +101,8 @@ def load_run(entry: dict[str, Any]) -> Run:
         if "compared_with" not in entry:
             raise SystemExit(f"{run_id}: compared_with must be a run identifier or null")
         compared_with = entry["compared_with"]
+        if compared_with is None and role not in COMPARABLE:
+            raise SystemExit(f"{run_id}: a {role} must name the run it is compared with")
     if entry["decision"] not in DECISION_TEXT:
         raise SystemExit(f"{run_id}: decision must be 'adopted', 'not adopted' or null")
 
@@ -235,6 +237,27 @@ def render(runs: list[Run]) -> str:
     base = by_id[best.compared_with]
     best_gained, best_lost = moves(best, base)
     extra_cost = best.cost - base.cost
+    roles = {run.role for run in runs}
+    # contracts/results.md, "What each state prints": only rows that exist are described.
+    heading = (
+        "### Retrieval: baselines and changes"
+        if "former-baseline" in roles
+        else "### Retrieval: baseline vs changes"
+    )
+    under_chart = (
+        "Each change alters **one** setting of the baseline it names and is compared with it; "
+        "the combination row alters all four changes together."
+    )
+    if "candidate" in roles:
+        under_chart += (
+            " The row of the run that waits for the owner's acceptance as the baseline compares "
+            "it with the baseline and carries no decision."
+        )
+    if "former-baseline" in roles:
+        under_chart += (
+            " The row of the baseline compares it with the former baseline and carries no "
+            "decision; the changes stay compared with the former baseline, which they name."
+        )
 
     retrieval_rows = []
     for run in runs:
@@ -305,13 +328,11 @@ def render(runs: list[Run]) -> str:
         f"{best_gained} questions gained, {best_lost} lost, "
         f"for ${extra_cost:.3f} more per run.",
         "",
-        "### Retrieval: baselines and changes",
+        heading,
         "",
         *mermaid_chart(runs),
         "",
-        "Each change alters **one** setting of the baseline it names and is compared with it; "
-        "the combination row alters all four changes together. The row of a new baseline "
-        "compares it with the former baseline and carries no decision.",
+        under_chart,
         "",
         *md_table(
             [
@@ -319,7 +340,7 @@ def render(runs: list[Run]) -> str:
                 "What changed",
                 "Compared with",
                 "Every gold article found",
-                "Δ vs baseline",
+                "Δ vs compared run",
                 "Share of gold articles found",
                 "Questions gained / lost",
                 "Decision",
