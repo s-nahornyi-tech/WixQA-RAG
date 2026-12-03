@@ -89,6 +89,8 @@ This changes no requirement of spec 009 and is within FR-016 of this spec; the c
 
 **Input limit.** `judge make` refuses, before any call, a request whose input limit is above 272,000 tokens (`LONGEST_INPUT` of `src/wixqa_rag/judgeconfig.py`, step in `src/wixqa_rag/judging.py`, line 680), the level above which the provider bills a request at a higher price (spec 009, research.md, section 2). No ten-passage context can be near it: a passage with its URL and layout is bounded at 2,333 bytes (section 2), so ten are at most 23,330 bytes, and a *grounded* request is then below 40,000 tokens even with a question of 5,000 bytes and an answer of 8,000 bytes (the longest recorded are 257 and 1,778). The provider's context window, 1,050,000 tokens, was read on 2026-11-30 (spec 009) and could not be read again today ("Not checked", 1).
 
+**Recomputed on 2026-12-03 from the new run** (T031), by the same method, with the 178 answered questions of `20261203T154719Z-baseline-k10` instead of those of `exp-k10`: judging the answers about 0.75 US dollar (estimate); the calibration set about 0.52 (estimate; the two judgings of the same 400 items cost 0.524968 and 0.524218); together about 1.28 of 2.00. Bound of the judging about 20.71 (computed: 11.87 for the answers, 8.84 for the items); largest bound of one answer about 0.095; largest input limit of one request 21,113 tokens. The stop would come early only above a spend of about 1.90.
+
 ## 8. Whether the same config gives the same lists (FR-018, AC-004)
 
 **Decision**: AC-004's `run compare` gives gained and lost on `all_found`. Whether the lists are the same is read from the two records with one command that writes nothing (quickstart.md, step 6): for each question, the generation list of `exp-k10` and of the new run are compared, and the identifiers of the questions whose lists differ are printed. The count and the identifiers go into `evals/README.md` next to the comparison, with the command. Where a list differs, the recorded similarities (`retrieved` of each entry) show whether the question vector differed.
@@ -134,13 +136,15 @@ A change of the generation model adds a price entry to the config (`prices`) bes
 | `render_results.py` refuses a run folder without a manifest entry and allows one role `baseline`; its test runs in `checks` | `scripts/render_results.py`, `load_runs`; `tests/unit/test_render_results.py` (no marker) | 2026-12-03 |
 | The experiment runs name their baseline in `config.experiment.baseline`, the combination in `config.combination.baseline`; the repeat run names none | their `run.json` | 2026-12-03 |
 | The record job copies files and calls git, and runs no code of the repository | `.github/workflows/acceptance.yml`, job `record-run` | 2026-12-03 |
+| Standard price of `gpt-6.1-terra`: input 1.00, output 5.00 US dollars per million tokens, as `evals/judges/judge-001.json` records | https://developers.openai.com/api/docs/pricing, read by the orchestrating agent through web search (not by a person) | 2026-12-03 |
+| The new run `20261203T154719Z-baseline-k10`: 178 answered, 22 `no_answer`, 141 of 200 `all_found`, spent 0.06496252, bound of a question 0.00877476; its generation lists differ from those of `exp-k10` on 3 questions | its `run.json`, `summary.json`; quickstart.md, step 6 | 2026-12-03 |
 | `checks.yml` fetches the whole history (AC-006 needs `7fde34f`) | `.github/workflows/checks.yml`, `fetch-depth: 0` | 2026-12-02 |
 
 ## Not checked
 
 | What | Why not | What confirms it |
 |---|---|---|
-| 1. The provider's page of `gpt-6.1-terra` still gives a context window of 1,050,000 tokens, the price of 1.00 and 5.00 per million, and the 272,000 level | The page was read on 2026-11-30 (spec 009, research.md, "Facts checked"); a fetch on 2026-12-02 needed an approval that was not given | A person reads the model page and the Standard tab of the pricing page before the judging (T031); a different price is corrected in a new judge config, never in `judge-001` |
+| 1. The provider's page of `gpt-6.1-terra` still gives a context window of 1,050,000 tokens and the 272,000 level | Read on 2026-11-30 (spec 009, research.md, "Facts checked"), not read again. The price was read again on 2026-12-03 ("Facts checked") | The judging's line `replies off price` (T032); a request above the level is refused by `judge make` before any call |
 | 2. The prices of `gpt-6-luna` and `text-embedding-3-small` in `baseline-002` | Not read again; they are those of `baseline-001` and `exp-k10`, whose replies were all at price (`replies_off_price: 0`) | The run's line `replies off price` (T023) |
 | 3. The cost of the run and of the judging | Estimates only | `spent_usd` of the run (T023) and of the judging (T032) |
 | 4. That the new run's lists equal those of `exp-k10` | Needs the run | Section 8, after T023 |

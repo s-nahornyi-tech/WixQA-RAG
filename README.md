@@ -32,7 +32,7 @@ For the full record (every run, judge calibration, statistical tests), see the [
 
 **Best single change:** 10 passages moved the share of questions with every gold article found from 59.0% to 70.5%: 23 questions gained, 0 lost, for $0.028 more per run.
 
-### Retrieval: baseline vs changes
+### Retrieval: baselines and changes
 
 ```mermaid
 ---
@@ -42,49 +42,49 @@ config:
 ---
 xychart-beta horizontal
     title "Questions with every gold article found, % (golden-001, 200 questions)"
-    x-axis ["Baseline", "10 passages", "Title in passage", "Hybrid search", "Reranker", "All four combined", "Baseline with 10 passages, waiting for the owner's acceptance"]
+    x-axis ["Former baseline (5 passages)", "10 passages", "Title in passage", "Hybrid search", "Reranker", "All four combined", "Baseline (10 passages)"]
     y-axis "%" 0 --> 100
     bar [59.0, 70.5, 57.5, 53.0, 55.0, 68.5, 70.5]
 ```
 
-Each change alters **one** setting of the baseline it names and is compared with it; the combination row alters all four changes together. The row of the run that waits for the owner's acceptance as the baseline compares it with the baseline and carries no decision.
+Each change alters **one** setting of the baseline it names and is compared with it; the combination row alters all four changes together. The row of the baseline compares it with the former baseline and carries no decision; the changes stay compared with the former baseline, which they name.
 
 | Run | What changed | Compared with | Every gold article found | Δ vs compared run | Share of gold articles found | Questions gained / lost | Decision |
 | --- | --- | --- | ---: | ---: | ---: | ---: | --- |
-| [Baseline](evals/runs/20261129T223523Z-baseline/) | none: dense search, 5 passages | — | 59.0% | — | 63.2% | — | — |
-| [Baseline, repeated](evals/runs/20261130T003933Z-baseline-repeat/) | none: the same config run again | [Baseline](evals/runs/20261129T223523Z-baseline/) | 59.0% | +0.0 pp | 63.2% | 0 / 0 | — |
-| [10 passages](evals/runs/20261130T004700Z-exp-k10/) | 10 passages instead of 5 | [Baseline](evals/runs/20261129T223523Z-baseline/) | 70.5% | +11.5 pp | 75.2% | 23 / 0 | [✅ adopted](specs/004-exp-more-passages/experiment.md) |
-| [Title in passage](evals/runs/20261130T085525Z-exp-title/) | article title at the start of each passage | [Baseline](evals/runs/20261129T223523Z-baseline/) | 57.5% | -1.5 pp | 64.0% | 6 / 9 | [❌ not adopted](specs/005-exp-title-in-passage/experiment.md) |
-| [Hybrid search](evals/runs/20261130T093313Z-exp-hybrid/) | dense + full-text search, fused with RRF | [Baseline](evals/runs/20261129T223523Z-baseline/) | 53.0% | -6.0 pp | 58.5% | 12 / 24 | [❌ not adopted](specs/006-exp-hybrid-search/experiment.md) |
-| [Reranker](evals/runs/20261130T080441Z-exp-rerank-n50/) | cross-encoder reranker over 50 candidates | [Baseline](evals/runs/20261129T223523Z-baseline/) | 55.0% | -4.0 pp | 60.3% | 18 / 26 | [❌ not adopted](specs/007-exp-reranker/experiment.md) |
-| [All four combined](evals/runs/20261130T162118Z-exp-combination/) | the four changes together | [Baseline](evals/runs/20261129T223523Z-baseline/) | 68.5% | +9.5 pp | 74.3% | 30 / 11 | [❌ not adopted](specs/008-exp-combination/experiment.md) |
-| [Baseline with 10 passages, waiting for the owner's acceptance](evals/runs/20261203T154719Z-baseline-k10/) | the baseline's config with 10 passages, adopted on 2026-11-30 | [Baseline](evals/runs/20261129T223523Z-baseline/) | 70.5% | +11.5 pp | 75.2% | 23 / 0 | — |
+| [Former baseline (5 passages)](evals/runs/20261129T223523Z-baseline/) | none: dense search, 5 passages | — | 59.0% | — | 63.2% | — | — |
+| [Former baseline, repeated](evals/runs/20261130T003933Z-baseline-repeat/) | none: the former baseline's config run again | [Former baseline (5 passages)](evals/runs/20261129T223523Z-baseline/) | 59.0% | +0.0 pp | 63.2% | 0 / 0 | — |
+| [10 passages](evals/runs/20261130T004700Z-exp-k10/) | 10 passages instead of 5 | [Former baseline (5 passages)](evals/runs/20261129T223523Z-baseline/) | 70.5% | +11.5 pp | 75.2% | 23 / 0 | [✅ adopted](specs/004-exp-more-passages/experiment.md) |
+| [Title in passage](evals/runs/20261130T085525Z-exp-title/) | article title at the start of each passage | [Former baseline (5 passages)](evals/runs/20261129T223523Z-baseline/) | 57.5% | -1.5 pp | 64.0% | 6 / 9 | [❌ not adopted](specs/005-exp-title-in-passage/experiment.md) |
+| [Hybrid search](evals/runs/20261130T093313Z-exp-hybrid/) | dense + full-text search, fused with RRF | [Former baseline (5 passages)](evals/runs/20261129T223523Z-baseline/) | 53.0% | -6.0 pp | 58.5% | 12 / 24 | [❌ not adopted](specs/006-exp-hybrid-search/experiment.md) |
+| [Reranker](evals/runs/20261130T080441Z-exp-rerank-n50/) | cross-encoder reranker over 50 candidates | [Former baseline (5 passages)](evals/runs/20261129T223523Z-baseline/) | 55.0% | -4.0 pp | 60.3% | 18 / 26 | [❌ not adopted](specs/007-exp-reranker/experiment.md) |
+| [All four combined](evals/runs/20261130T162118Z-exp-combination/) | the four changes together | [Former baseline (5 passages)](evals/runs/20261129T223523Z-baseline/) | 68.5% | +9.5 pp | 74.3% | 30 / 11 | [❌ not adopted](specs/008-exp-combination/experiment.md) |
+| [Baseline (10 passages)](evals/runs/20261203T154719Z-baseline-k10/) | the former baseline's config with 10 passages, adopted on 2026-11-30 | [Former baseline (5 passages)](evals/runs/20261129T223523Z-baseline/) | 70.5% | +11.5 pp | 75.2% | 23 / 0 | — |
 
 ### Single-article vs multi-article questions
 
 | Run | Single-article: article found | Multi-article: share of gold articles found | Multi-article: every gold article found |
 | --- | ---: | ---: | ---: |
-| [Baseline](evals/runs/20261129T223523Z-baseline/) | 66.0% | 52.0% | 31.7% |
-| [Baseline, repeated](evals/runs/20261130T003933Z-baseline-repeat/) | 66.0% | 52.0% | 31.7% |
+| [Former baseline (5 passages)](evals/runs/20261129T223523Z-baseline/) | 66.0% | 52.0% | 31.7% |
+| [Former baseline, repeated](evals/runs/20261130T003933Z-baseline-repeat/) | 66.0% | 52.0% | 31.7% |
 | [10 passages](evals/runs/20261130T004700Z-exp-k10/) | 78.6% | 62.2% | 39.0% |
 | [Title in passage](evals/runs/20261130T085525Z-exp-title/) | 67.9% | 48.8% | 17.1% |
 | [Hybrid search](evals/runs/20261130T093313Z-exp-hybrid/) | 61.0% | 48.8% | 22.0% |
 | [Reranker](evals/runs/20261130T080441Z-exp-rerank-n50/) | 62.3% | 52.8% | 26.8% |
 | [All four combined](evals/runs/20261130T162118Z-exp-combination/) | 76.7% | 65.0% | 36.6% |
-| [Baseline with 10 passages, waiting for the owner's acceptance](evals/runs/20261203T154719Z-baseline-k10/) | 78.6% | 62.2% | 39.0% |
+| [Baseline (10 passages)](evals/runs/20261203T154719Z-baseline-k10/) | 78.6% | 62.2% | 39.0% |
 
 ### Cost and latency
 
 | Run | Cost per run (200 questions) | Cost per question | Median latency | p95 |
 | --- | ---: | ---: | ---: | ---: |
-| [Baseline](evals/runs/20261129T223523Z-baseline/) | $0.0368 | $0.00018 | 1.44 s | 2.05 s |
-| [Baseline, repeated](evals/runs/20261130T003933Z-baseline-repeat/) | $0.0371 | $0.00019 | 1.68 s | 2.47 s |
+| [Former baseline (5 passages)](evals/runs/20261129T223523Z-baseline/) | $0.0368 | $0.00018 | 1.44 s | 2.05 s |
+| [Former baseline, repeated](evals/runs/20261130T003933Z-baseline-repeat/) | $0.0371 | $0.00019 | 1.68 s | 2.47 s |
 | [10 passages](evals/runs/20261130T004700Z-exp-k10/) | $0.0653 | $0.00033 | 1.59 s | 2.26 s |
 | [Title in passage](evals/runs/20261130T085525Z-exp-title/) | $0.0386 | $0.00019 | 1.64 s | 2.71 s |
 | [Hybrid search](evals/runs/20261130T093313Z-exp-hybrid/) | $0.0367 | $0.00018 | 1.83 s | 2.66 s |
 | [Reranker](evals/runs/20261130T080441Z-exp-rerank-n50/) | $0.0408 | $0.00020 | 2.95 s | 3.96 s |
 | [All four combined](evals/runs/20261130T162118Z-exp-combination/) | $0.0752 | $0.00038 | 4.07 s | 9.51 s |
-| [Baseline with 10 passages, waiting for the owner's acceptance](evals/runs/20261203T154719Z-baseline-k10/) | $0.0650 | $0.00032 | 1.61 s | 2.38 s |
+| [Baseline (10 passages)](evals/runs/20261203T154719Z-baseline-k10/) | $0.0650 | $0.00032 | 1.61 s | 2.38 s |
 
 Budget of one run: $1.00.
 
@@ -94,14 +94,14 @@ Counted apart from retrieval misses. "No answer" means the model declined to ans
 
 | Run | Answered | No answer | Error | Timeout | Call limit |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| [Baseline](evals/runs/20261129T223523Z-baseline/) | 167 | 33 | 0 | 0 | 0 |
-| [Baseline, repeated](evals/runs/20261130T003933Z-baseline-repeat/) | 169 | 31 | 0 | 0 | 0 |
+| [Former baseline (5 passages)](evals/runs/20261129T223523Z-baseline/) | 167 | 33 | 0 | 0 | 0 |
+| [Former baseline, repeated](evals/runs/20261130T003933Z-baseline-repeat/) | 169 | 31 | 0 | 0 | 0 |
 | [10 passages](evals/runs/20261130T004700Z-exp-k10/) | 178 | 22 | 0 | 0 | 0 |
 | [Title in passage](evals/runs/20261130T085525Z-exp-title/) | 168 | 32 | 0 | 0 | 0 |
 | [Hybrid search](evals/runs/20261130T093313Z-exp-hybrid/) | 167 | 33 | 0 | 0 | 0 |
 | [Reranker](evals/runs/20261130T080441Z-exp-rerank-n50/) | 162 | 38 | 0 | 0 | 0 |
 | [All four combined](evals/runs/20261130T162118Z-exp-combination/) | 173 | 27 | 0 | 0 | 0 |
-| [Baseline with 10 passages, waiting for the owner's acceptance](evals/runs/20261203T154719Z-baseline-k10/) | 178 | 22 | 0 | 0 | 0 |
+| [Baseline (10 passages)](evals/runs/20261203T154719Z-baseline-k10/) | 178 | 22 | 0 | 0 | 0 |
 
 ### How the numbers are measured
 

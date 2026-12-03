@@ -203,12 +203,23 @@ Found by the consistency check of 2026-12-02. Neither changes what is built or m
 - **Amendment A (FR-012)**, approved on 2026-12-03. Before: "The plan states the bound of the judging, shows that it fits the budget with a margin, and checks …". After: "The plan states the bound of the judging and the estimate of its cost, shows that the estimate fits the budget with a margin and how the stop at the budget keeps the spend within it when the bound does not, and checks …". Alternative: keep the words, which would forbid the judging, since its bound is above 2.00 by construction (as for the former judging, bound 16.66).
 - **Amendment B ("Acceptance Checks", first paragraph)**, approved on 2026-12-03. Before: "Every check fails before the feature is implemented and passes once it is implemented." After: "Every check fails before the feature is implemented and passes once it is implemented, except AC-006 and AC-011, which check that recorded files and the former judging stay as they are, and AC-013, which the amendment made at the approval satisfies; their tests are shown failing on a state where what they check does not hold." Alternative: drop the three checks, which would leave SC-002 and SC-005 and FR-013 without a check.
 
+## Proposed amendment E (for the owner)
+
+Found on 2026-12-03 after the second judging of the former baseline (spec.md, "Recorded events"). Four approved checks find the former baseline's judging by listing `evals/runs/20261129T223523Z-baseline/judgings/` and expect one entry; there are now two. Recommended: each check names the judging it means.
+
+- AC-011 of this spec. Before: `test "$(ls evals/runs/20261129T223523Z-baseline/judgings)" = 20261201T161935Z-judge-001`. After: the folder holds exactly `20261201T161935Z-judge-001` and `20261203T165018Z-judge-001`, and `judge check --run 20261129T223523Z-baseline` passes; no other judging is added.
+- AC-016 of spec 009 (its test asserts exactly one judging): the judging `20261201T161935Z-judge-001` exists and passes its check, among the judgings of the former baseline.
+- AC-017 and AC-018 of spec 009: `--judging "$(ls evals/runs/"$r"/judgings)"` becomes `--judging 20261201T161935Z-judge-001`.
+
+Alternative: move the second judging out of the registry. It would remove a record, which the constitution forbids ("Run Record Format": written once), and the owner decided to keep it. Until the owner decides, the tests of these four checks fail in the scope `full` of `acceptance`; `checks` does not run them (`real_data`).
+
 ## The owner's part
 
 0. Amendments A and B: approved on 2026-12-03 (T002a).
 1. The go-ahead for the run (T022): at most 1.00 US dollar, estimate 0.065. Given on 2026-12-03.
-2. Whether the new run is the baseline (T026), after reading its report and its comparison with `exp-k10`.
-3. The go-ahead for the judging (T031): at most 2.00, estimate about 1.28, bound about 20.7 by construction.
+2. Whether the new run is the baseline (T026), after reading its report and its comparison with `exp-k10`. Accepted on 2026-12-03.
+3. The go-ahead for the judging (T031): at most 2.00, estimate about 1.28, bound about 20.7 by construction. Given on 2026-12-03.
+3a. Amendment E (above).
 4. The merge of pull request #30.
 
 ## Complexity Tracking
