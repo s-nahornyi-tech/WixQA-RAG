@@ -23,7 +23,7 @@ Settings are chosen on the golden set only. The held-out sets are used rarely, a
 - **Combining everything did not beat 10 passages.** All four changes together reached 68.5%, at about 15% more cost and about 2.5 times the latency.
 - **Measurements are stable.** Re-running the baseline gave the same search results.
 
-To reproduce any number, see [Setting up](#setting-up).
+For the full record (every run, judge calibration, statistical tests), see the [study log](docs/study-log.md). To reproduce any number, see [Setting up](#setting-up).
 
 <!-- results:start -->
 ## Results
