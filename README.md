@@ -134,6 +134,7 @@ The rules and their reasons are in `PROJECT.md` under "Measurement invariants"; 
 | `.specify/memory/constitution.md` | The constitution: binding rules, exact metric definitions, and the workflow |
 | `.specify/templates/overrides/` | The project's spec and tasks templates: acceptance checks, evidence, and tests first |
 | `.claude/agents/` | The role files of the five agents: testing, coding, code review, DevOps and spec |
+| `docs/agent-models.md` | The model and effort level of each agent, and the reasons for them |
 | `specs/` | One folder per feature: its spec, plan, contracts and task list |
 | `dataset.json` | The pinned revision of the dataset, with the path and the row count of each part |
 | `evals/` | Everything used to measure quality: the golden set and the two held-out sets, the pipeline configs, the judge configs, the calibration sets, the run registry with the judgings of its runs, and the records of indexes. Three question sets, six configs, one reranking recipe, one judge config, seven runs, one depth check and two indexes are recorded; one calibration set, one judging and the calibration threshold are recorded, and there are no hand labels |
