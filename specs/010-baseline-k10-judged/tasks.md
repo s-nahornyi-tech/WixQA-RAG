@@ -198,7 +198,7 @@ T014 (Phase 2), red at T016; T007 for the numbers of the comparison.
 
 - [x] T040 (spec agent) Merge `origin/main` into the branch (a merge commit) to resolve the conflict of pull request #30 in `.specify/memory/constitution.md` and `PROJECT.md`, as the owner asked on 2026-12-04: keep the pull-request rules of version 2.1.0 from `main` (#35) and this spec's paragraph "Replacing the baseline", numbered 2.2.0 (MINOR) and dated 2026-12-04; in `PROJECT.md` the history of versions in order; plan.md and this list name 2.2.0; propose amendment F (plan.md) to the owner; correct the closing lines of the description of #30 (T037, T039)
 - [x] T040a (spec agent) After the owner's word on amendment F, write its words into `specs/010-baseline-k10-judged/spec.md` with the day in its status line and "Clarifications"
-- [ ] T041 (testing agent) After T040a: `AC_013` in `tests/acceptance/_s10_checks.py` and the docstring and message of `tests/acceptance/test_s10_ac_013_amendment.py` read `2.2.0` where they read `2.1.0`; nothing else changes. Show it red on the tree before T040 and green on the merge; push; report the identifier of the `checks` run. Until then `checks` fails on this one test
+- [x] T041 (testing agent) After T040a: `AC_013` in `tests/acceptance/_s10_checks.py` and the docstring and message of `tests/acceptance/test_s10_ac_013_amendment.py` read `2.2.0` where they read `2.1.0`; nothing else changes. Show it red on the tree before T040 and green on the merge; push; report the identifier of the `checks` run. Until then `checks` fails on this one test Done in `7971fe1`: red in the workspace on the tree of `1e52cf8` (the constitution says `Version**: 2.1.0`), green on the merge; `checks` run 47360735491 green (4567 passed, 0 failed)
 
 ---
 
@@ -213,7 +213,7 @@ T014 (Phase 2), red at T016; T007 for the numbers of the comparison.
 - **US3**: T031 after T030; T032 after T031 and the owner's go-ahead; T033 after T032
 - **US4**: T034 after T033; T035 after T034
 - **Acceptance and evidence**: T036 after T035; T037, T038, T039 after T036
-- **Merge of `main`**: T040 done; amendment F approved by the owner on 2026-12-04, T040a done; T041 after T040a; T036 reports AC-013 after T041
+- **Merge of `main`**: T040 done; amendment F approved by the owner on 2026-12-04, T040a and T041 done; T036 reports AC-013 after T041
 
 ### User Story Dependencies
 
