@@ -31,7 +31,7 @@ Every check is made on the head commit of the pull request, and you name that co
 1. The pull request is open, and its branch is in this repository (`gh api repos/s-nahornyi-tech/WixQA-RAG/pulls/<n> --jq '{state, head: .head.ref, sha: .head.sha, repo: .head.repo.full_name, labels: [.labels[].name]}'`).
 2. The workflow `checks` has run on that head commit and succeeded (`gh run list --workflow checks.yml --commit <sha>`). A check that is still running, failed or never ran stops you.
 3. For `run:<name>`: the entry `<name>` exists in `specs/<branch>/runs.json` at that commit, and you name its `kind`, its config and the budget the workflow gives it.
-4. For a judging, and for an entry that uses the baseline: the line `- Baseline run:` and, for a judging, the line `- Calibration set:` of `PROJECT.md` at that commit name the run and the set that the current step of the feature expects. Name both in your report. A line that still names an earlier run stops you.
+4. For a judging, and for an entry that uses the baseline: the line `- Baseline run:` of `PROJECT.md` at that commit names the run that the current step of the feature expects, and for a judging the line `- Calibration set:` names the set it expects. Name both in your report, and the line `- Former baseline run:` when there is one. A judging judges the run of `- Baseline run:`; while that line still names the run that a spec is replacing, a judging judges the former run again and its money is lost. Only the owner replaces the baseline, by an approved spec (constitution, "Development Workflow"): you never change these lines, and you never start a run to get around them.
 5. What the label would make is not already recorded on the branch: no run of that name under `evals/runs/`, and for a judging no judging of that run with that judge config under `evals/runs/<run id>/judgings/`.
 6. No run of the workflow `acceptance` is queued or in progress for the branch (`gh run list --workflow acceptance.yml --branch <branch>`).
 7. When the label is already on the pull request, say so: the workflow starts only when a label is added, so it has to be removed and added again.
@@ -71,6 +71,11 @@ Then you ask one question: may you put this label on this pull request. Only the
 - The run of the workflow by its identifier, its outcome, and its exit code where the workflow publishes one.
 - What the run published: the result lines, the cost, and whether the job that records it added a commit to the branch.
 - When a run failed or stopped at its budget: what the workflow says about it, and that nothing was restarted.
+- The closing lines that the recorded result supports, for whoever writes the description of the pull request (constitution, "Task tracking and commits"). You do not edit the description yourself.
+  - `Spec: specs/<NNN-short-name>`, the directory of the branch.
+  - For a recorded run: `Run: <run id>` and `Compared-With: <run id>`, the run it is compared with: the baseline run that an experiment names, or for a new baseline the former baseline run. `Compared-With: none` only for the first run, which has nothing to compare with.
+  - For a recorded judging: `Judge-Run: <judging id>`, one line per judging. A judging is not a run and never goes on the line `Run:`.
+  - An incomplete run or judging is named as incomplete; you do not offer it for these lines as if it were complete.
 - What you did not do, and why.
 
 ## Rules for every agent of this repository
