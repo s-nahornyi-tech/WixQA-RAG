@@ -29,6 +29,8 @@ EVALS_README = REPOSITORY / "evals" / "README.md"
 
 FORMER_BASELINE = "20261129T223523Z-baseline"
 FORMER_JUDGING = "20261201T161935Z-judge-001"
+# The second judging of the former baseline, of 2026-12-03 (spec, "Recorded events"; amendment E).
+SECOND_FORMER_JUDGING = "20261203T165018Z-judge-001"
 EXP_K10 = "20261130T004700Z-exp-k10"
 
 # The assignment of "Acceptance Checks", first paragraph, exactly as the spec writes it.
@@ -81,10 +83,11 @@ AC_010 = (
     f'{N}; python -m wixqa_rag judge report --run "$N" --judging "$(ls evals/runs/"$N"/judgings)"'
 )
 
-# AC-011.
+# AC-011, as amendment E of 2026-12-03 writes it.
 AC_011 = (
     f"python -m wixqa_rag judge check --run {FORMER_BASELINE}"
-    f' && test "$(ls evals/runs/{FORMER_BASELINE}/judgings)" = {FORMER_JUDGING}'
+    f" && test \"$(ls evals/runs/{FORMER_BASELINE}/judgings | tr '\\n' ' ')\""
+    f' = "{FORMER_JUDGING} {SECOND_FORMER_JUDGING} "'
 )
 
 # AC-013.

@@ -163,16 +163,20 @@ BASELINE_RUN = (
     r"r=$(sed -n 's/^- Former baseline run: `\([^`]*\)`, accepted by the owner on 2026-11-30,"
     r" replaced on [0-9]\{4\}-[0-9]\{2\}-[0-9]\{2\}\.$/\1/p' PROJECT.md)"
 )
+# The judging of AC-016 to AC-018, named since amendment E of spec 010 (approved by the owner on
+# 2026-12-03): the former baseline has two judgings since the second judging
+# 20261203T165018Z-judge-001 of 2026-12-03, and the checks name the first.
+BASELINE_JUDGING = "20261201T161935Z-judge-001"
 CALIBRATION_SET_OF_PROJECT = r"c=$(sed -n 's/^- Calibration set: `\([^`]*\)`.*$/\1/p' PROJECT.md)"
 # The judge check of AC-016 on the recorded judging, without the paid `judge make` before it.
 AC_016_CHECK = f'{BASELINE_RUN} && python -m wixqa_rag judge check --run "$r"'
 AC_017 = (
     f'{BASELINE_RUN} && python -m wixqa_rag judge report --run "$r" --judging'
-    ' "$(ls evals/runs/"$r"/judgings)" --threshold none'
+    f" {BASELINE_JUDGING} --threshold none"
 )
 AC_018 = (
     f"{BASELINE_RUN} && ! grep -q 'TODO(CALIBRATION_THRESHOLD)' .specify/memory/constitution.md"
-    ' && python -m wixqa_rag judge report --run "$r" --judging "$(ls evals/runs/"$r"/judgings)"'
+    f' && python -m wixqa_rag judge report --run "$r" --judging {BASELINE_JUDGING}'
 )
 
 PROJECT = REPOSITORY / "PROJECT.md"

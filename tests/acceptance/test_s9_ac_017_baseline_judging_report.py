@@ -3,14 +3,15 @@ Checks"; task T050).
 
     r=$(sed -n 's/^- Former baseline run: `\([^`]*\)`, accepted by the owner on 2026-11-30,
       replaced on [0-9]\{4\}-[0-9]\{2\}-[0-9]\{2\}\.$/\1/p' PROJECT.md)
-    && python -m wixqa_rag judge report --run "$r" --judging "$(ls evals/runs/"$r"/judgings)"
+    && python -m wixqa_rag judge report --run "$r" --judging 20261201T161935Z-judge-001
        --threshold none
 
 → exit code 0; the report prints `calibration set: calibration-001`, the lines that start with
 `correct, all items: TPR` and `grounded, all items: TPR`, each with numerators and denominators
 of 100, the calibration note, `correct: withheld: no calibration threshold is set`,
 `grounded: withheld: no calibration threshold is set` and `judge report: done`.
-`ls evals/runs/"$r"/judgings` names one judging: the baseline run has one.
+`--judging` names `20261201T161935Z-judge-001`, the first of the two judgings of the former
+baseline.
 
 Covers US4, FR-020, FR-021, FR-012 and SC-008. It spends nothing. Markers: `real_data`, because
 the report checks the judging against the pinned dataset copy (plan.md, point 3), and
@@ -21,6 +22,11 @@ It stays red until the paid judging of T067.
 Since spec 010 (FR-009; its tasks.md, T027) the check reads the run of the judging from the line
 `- Former baseline run:`, with the expression of spec 010's AC-005; the line `- Baseline run:`
 names the new baseline after the replacement.
+
+Since amendment E of spec 010 (approved by the owner on 2026-12-03; its tasks.md, T029b) the
+former baseline has two judgings, `20261201T161935Z-judge-001` and the second judging
+`20261203T165018Z-judge-001` of 2026-12-03, and this check names the first: the command types
+`--judging 20261201T161935Z-judge-001` (it typed `--judging "$(ls evals/runs/"$r"/judgings)"`).
 """
 
 import re
@@ -28,6 +34,7 @@ import re
 import pytest
 from _judge_checks import (
     AC_017,
+    BASELINE_JUDGING,
     NOTE,
     baseline_run_of_project,
     failure_text,
@@ -52,7 +59,10 @@ RATE = r"(?:\d\.\d{4}|undefined) \((\d+) of 100\)"
 def test_ac_017_the_report_gives_the_rates_and_withholds_every_figure(run_command):
     run = baseline_run_of_project()
     judgings = recorded_judgings(run)
-    assert len(judgings) == 1, f"`ls evals/runs/{run}/judgings` names one judging; got {judgings}"
+    assert BASELINE_JUDGING in judgings, (
+        f"amendment E of spec 010: {BASELINE_JUDGING} is among the judgings of {run}; got "
+        f"{judgings}"
+    )
 
     result = run_command(AC_017)
 
@@ -61,7 +71,7 @@ def test_ac_017_the_report_gives_the_rates_and_withholds_every_figure(run_comman
     for line in LINES_OF_THE_SPEC:
         assert line in lines, f"AC-017: the report prints `{line}`; got {lines}"
     assert result.last_line == "judge report: done"
-    assert f"judging: {judgings[0]}" in lines
+    assert f"judging: {BASELINE_JUDGING}" in lines
     for criterion in ("correct", "grounded"):
         found = [line for line in lines if line.startswith(f"{criterion}, all items: TPR")]
         assert len(found) == 1, f"one line `{criterion}, all items: TPR`; got {found}"

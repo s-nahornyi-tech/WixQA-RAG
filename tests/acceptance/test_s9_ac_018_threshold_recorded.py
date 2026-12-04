@@ -4,7 +4,7 @@ Checks"; task T051).
     r=$(sed -n 's/^- Former baseline run: `\([^`]*\)`, accepted by the owner on 2026-11-30,
       replaced on [0-9]\{4\}-[0-9]\{2\}-[0-9]\{2\}\.$/\1/p' PROJECT.md)
     && ! grep -q 'TODO(CALIBRATION_THRESHOLD)' .specify/memory/constitution.md
-    && python -m wixqa_rag judge report --run "$r" --judging "$(ls evals/runs/"$r"/judgings)"
+    && python -m wixqa_rag judge report --run "$r" --judging 20261201T161935Z-judge-001
 
 → exit code 0; the report prints `calibration threshold:` with the owner's two values and, for
 each criterion, either its figures or a withholding line that names the rate below the
@@ -27,6 +27,11 @@ stays red until the owner's threshold is recorded (T070).
 Since spec 010 (FR-009; its tasks.md, T027) the check reads the run of the judging from the line
 `- Former baseline run:`, with the expression of spec 010's AC-005; the line `- Baseline run:`
 names the new baseline after the replacement.
+
+Since amendment E of spec 010 (approved by the owner on 2026-12-03; its tasks.md, T029b) the
+former baseline has two judgings, `20261201T161935Z-judge-001` and the second judging
+`20261203T165018Z-judge-001` of 2026-12-03, and this check names the first: the command types
+`--judging 20261201T161935Z-judge-001` (it typed `--judging "$(ls evals/runs/"$r"/judgings)"`).
 """
 
 import json
