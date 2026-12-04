@@ -92,12 +92,15 @@ jobs:
       # the judging of the baseline run or the owner's calibration threshold, none of which is on
       # the branch yet; they are left out until those records are, and the exclusion is then
       # removed in a commit of its own (specs/009-judge-and-calibration/contracts/workflow.md,
-      # "The marker `judging`"; tasks T004 and T071). The report is written outside the repository.
+      # "The marker `judging`"; tasks T004 and T071). The tests marked "replacement" need the
+      # records of spec 010, which are not on the branch yet, and are left out until task T035
+      # removes the exclusion (specs/010-baseline-k10-judged/contracts/workflow.md, "What changes").
+      # The report is written outside the repository.
       - name: Tests
         id: tests
         if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         run: >-
-          uv run pytest -m "not provider and not real_data and not paid and not reranker"
+          uv run pytest -m "not provider and not real_data and not paid and not reranker and not replacement"
           --junit-xml="${RUNNER_TEMP}/junit-checks.xml"
 
       - name: Publish the test results as annotations

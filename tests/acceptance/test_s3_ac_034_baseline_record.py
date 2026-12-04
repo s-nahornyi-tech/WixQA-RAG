@@ -1,16 +1,18 @@
 """Acceptance test of check AC-034 (specs/003-end-to-end-skeleton/spec.md, "Acceptance
 Checks"), as corrected on 2026-11-29 ("Clarifications", the fourth point after the approval).
 
-    r=$(sed -n 's/^- Baseline run: `\\([^`]*\\)`, accepted by the owner on
-      [0-9]\\{4\\}-[0-9]\\{2\\}-[0-9]\\{2\\}\\.$/\\1/p' PROJECT.md) && test -n "$r"
+    r=$(sed -n 's/^- Former baseline run: `\\([^`]*\\)`, accepted by the owner on
+      2026-11-30, replaced on [0-9]\\{4\\}-[0-9]\\{2\\}-[0-9]\\{2\\}\\.$/\\1/p' PROJECT.md)
+    && test -n "$r"
     && python -m wixqa_rag run check && python -m wixqa_rag run check --run "$r"
     && python -m wixqa_rag run report --run "$r"
 
-(one line)
+(one line; since spec 010, FR-009, the check reads the line `- Former baseline run:`, the line
+that names the baseline of spec 3 after the owner replaced it)
 
-→ exit code 0. `PROJECT.md` holds exactly one line that starts with `- Baseline run: `; it
-stands in the list under "Decided" and has the form of FR-026, and `r` is the run identifier
-between its backticks. The check of the registry prints `failed runs: 0`,
+→ exit code 0. `PROJECT.md` holds exactly one line that starts with `- Former baseline run: `;
+it stands in the list under "Decided" and has the form of spec 010, FR-007, and `r` is the run
+identifier between its backticks. The check of the registry prints `failed runs: 0`,
 `runs on held-out sets: 0` and `run check: passed`; a line that starts with `incomplete runs:`
 may be among its lines. The check of the run prints `run: ` with the identifier `r`,
 `question set: golden-001 (golden)`, `questions: 200` and `run check: passed`, and no line
@@ -29,9 +31,9 @@ question set `golden-001` with the role `golden`, and no experiment, and states 
 did not differ from its commit. The directory of the run holds `run.json`, `results.jsonl`
 and `summary.json`; a further file in it does not fail this check. Each of the three files
 holds the fields that contracts/records.md, "Run record", gives it and no other. Before the
-owner has accepted a run, `PROJECT.md` holds no line that starts with `- Baseline run: `: `r`
-is empty, the command ends with exit code 1 at `test -n "$r"`, prints nothing and calls no
-command of the package, and this check is red.
+owner has replaced the baseline, `PROJECT.md` holds no line that starts with
+`- Former baseline run: `: `r` is empty, the command ends with exit code 1 at
+`test -n "$r"`, prints nothing and calls no command of the package, and this check is red.
 
 Covers US4, FR-013, FR-014, FR-015, FR-018, FR-021, FR-026, FR-027, FR-031, FR-032, SC-008
 and SC-010. It reads the record of the run that `PROJECT.md` names as the baseline and spends
@@ -39,9 +41,10 @@ nothing.
 
 The baseline is the run that the line of `PROJECT.md` names, "whatever name the run was
 given" (FR-026): the test finds it by that line and by nothing else. The place and the form
-of the line are read by hand with `read_baseline_record` of tests/conftest.py, by the rules
-of data-model.md, "The record of the baseline in `PROJECT.md`"; tests/unit/
-test_baseline_line.py tries that reading and the `sed` of the command on temporary files.
+of the line are read by hand with `read_former_baseline_record` of tests/conftest.py, by the
+rules of spec 010's data-model.md, "The two lines of `PROJECT.md`"; tests/unit/
+test_former_baseline_line.py tries that reading and the `sed` of the command on temporary
+files.
 
 The test carries the marker `baseline`, which every selection of tests leaves out until the
 line is on the branch (tasks.md, T111). Run by name before that, every test here fails and
@@ -68,8 +71,8 @@ import pytest
 pytestmark = pytest.mark.baseline
 
 COMMAND = (
-    "r=$(sed -n 's/^- Baseline run: `\\([^`]*\\)`, accepted by the owner on"
-    ' [0-9]\\{4\\}-[0-9]\\{2\\}-[0-9]\\{2\\}\\.$/\\1/p\' PROJECT.md) && test -n "$r"'
+    "r=$(sed -n 's/^- Former baseline run: `\\([^`]*\\)`, accepted by the owner on 2026-11-30,"
+    ' replaced on [0-9]\\{4\\}-[0-9]\\{2\\}-[0-9]\\{2\\}\\.$/\\1/p\' PROJECT.md) && test -n "$r"'
     ' && python -m wixqa_rag run check && python -m wixqa_rag run check --run "$r"'
     ' && python -m wixqa_rag run report --run "$r"'
 )
@@ -180,7 +183,7 @@ class Baseline:
 
 
 @pytest.fixture
-def find_baseline(run_command, repository_root, baseline_record_of):
+def find_baseline(run_command, repository_root, former_baseline_record_of):
     """A function that types the command of the check once and reads the line of
     `PROJECT.md` by hand. A test calls it first, so that it fails in its own body.
 
@@ -195,7 +198,7 @@ def find_baseline(run_command, repository_root, baseline_record_of):
             "AC-034 reads the record and writes nothing"
         )
 
-        record = baseline_record_of(project_file)
+        record = former_baseline_record_of(project_file)
         if not record.lines:
             assert (result.exit_code, result.stdout, result.stderr) == (1, "", ""), (
                 "AC-034: before the owner has accepted a run the command ends with exit code 1 at "
@@ -204,14 +207,15 @@ def find_baseline(run_command, repository_root, baseline_record_of):
                 f"{result.stderr!r}"
             )
             pytest.fail(
-                "AC-034: PROJECT.md names no baseline: it holds no line that starts with "
-                "`- Baseline run: `. The owner has not accepted a run yet (FR-026; tasks.md, "
-                "T110). The command ended with exit code 1 and printed nothing.",
+                "AC-034: PROJECT.md names no former baseline: it holds no line that starts "
+                "with `- Former baseline run: ` (spec 010, FR-007, FR-009; tasks.md of spec "
+                "010, T029). The command ended with exit code 1 and printed nothing.",
                 pytrace=False,
             )
         assert len(record.lines) == 1 and record.defects == (), (
-            "AC-034: PROJECT.md holds exactly one line that starts with `- Baseline run: `; it "
-            "stands in the list under `### Decided` and has the form of FR-026; got the lines "
+            "AC-034: PROJECT.md holds exactly one line that starts with `- Former baseline run: "
+            "`; it stands in the list under `### Decided` and has the form of spec 010, FR-007; "
+            "got the lines "
             f"{list(record.lines)} with {list(record.defects)}"
         )
         return Baseline(record.run, repository_root / "evals" / "runs" / record.run, result)

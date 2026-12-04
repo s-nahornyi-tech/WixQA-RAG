@@ -29,6 +29,10 @@
 # when there is one. Nothing is recorded when a step failed: a question set costs nothing to
 # produce, and the next run produces it again. Nothing is recorded for main.
 #
+# Neither scope runs a test marked "replacement": such a test needs the records of spec 010, which
+# are not on the branch yet, and the exclusion is removed by task T035
+# (specs/010-baseline-k10-judged/contracts/workflow.md, "What changes").
+#
 # Label "acceptance:paid", after the owner's go-ahead for this step: the job of the scope
 # "example" with one selection of tests, those marked "paid". Today those are two tests: spec 3's,
 # which asks three questions of the example data with the real providers, with a budget of 0.01
@@ -299,7 +303,7 @@ jobs:
           OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
         run: |
           status=0
-          uv run pytest -m "not real_data and not paid and not reranker" \
+          uv run pytest -m "not real_data and not paid and not reranker and not replacement" \
             --junit-xml="${RUNNER_TEMP}/junit-example.xml" || status="$?"
           echo "exit_code=${status}" >> "${GITHUB_OUTPUT}"
           exit "${status}"
@@ -353,7 +357,7 @@ jobs:
           bash .github/scripts/watch-store.sh 60 &
           watcher="$!"
           status=0
-          uv run pytest -m "real_data and not paid and not reranker" -o junit_logging=all \
+          uv run pytest -m "real_data and not paid and not reranker and not replacement" -o junit_logging=all \
             --junit-xml="${RUNNER_TEMP}/junit-real-data.xml" || status="$?"
           kill "${watcher}" 2> /dev/null || true
           wait "${watcher}" 2> /dev/null || true

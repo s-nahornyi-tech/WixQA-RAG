@@ -14,3 +14,25 @@ Everything used to measure quality. The rules behind this folder are the measure
 | `indexes/` | For each index built from the pinned dataset, one folder: the build record (`build.json`), the audit made right after the build (`audit.json`), and where the snapshot of the index is kept (`snapshot.json`). The folder appears with the first such index. The build record names the splitting rule of the index: `wixqa-001` has `line-pack-v1`; `wixqa-002` has `title-line-pack-v1`, the same passages with the article's title before each passage after the first. `wixqa-002` was built by workflow run 46383326327 on commit `22933ef`, started on 2026-11-30, and recorded by commit `67665ba`: 6,221 articles, 11,656 passages, 3,005,643 tokens embedded, 0.06011286 US dollar; its audit passed; its snapshot is the asset `wixqa-002.dump` of the release `index-wixqa-002`. It is the index of the experiment run `20261130T085525Z-exp-title`, whose change the owner did not adopt; the baseline config keeps `wixqa-001` |
 
 File formats are fixed by the specs, not here: the records of indexes in `specs/001-corpus-and-audit/contracts/records.md`, the records of question sets and of runs in `specs/002-evaluation-harness/contracts/records.md`, the pipeline config and the fields that `run make` adds to a run record in `specs/003-end-to-end-skeleton/contracts/records.md`, and the judge config, the calibration set and the judging in `specs/009-judge-and-calibration/contracts/records.md`.
+
+## Baselines
+
+The baseline was replaced on 2026-12-03 (spec 010, [`specs/010-baseline-k10-judged`](../specs/010-baseline-k10-judged/spec.md)): the new baseline is `20261203T154719Z-baseline-k10`, the run of `baseline-002` (the former baseline's config with 10 passages); the former baseline is `20261129T223523Z-baseline`. The experiments of 2026-11-30 stay compared with the former baseline. The comparison of the two baselines and the judging of the new one are added here when they are made.
+
+### A second judging of the former baseline (2026-12-03)
+
+Spec 010 says that the former baseline is not judged again. On 2026-12-03 the label `run:judge-001` was added to pull request #30 before `PROJECT.md` named the new baseline, so workflow run 47155227600 judged the run that the line `- Baseline run:` still named, the former baseline. The judging `20261203T165018Z-judge-001` is complete (400 of 400 items, 167 of 200 questions judged, 33 without an answer), spent 0.475163 US dollar on the answers and 0.524218 on the calibration set, 0.999381 in all, and is recorded by commit `690e719`. The owner decided to keep it as a check of the judge's repeatability. Nothing was tuned, and no decision rests on it. Both judgings use `judge-001` and `calibration-001`.
+
+| | `20261201T161935Z-judge-001` | `20261203T165018Z-judge-001` |
+|---|---:|---:|
+| *correct*, calibration set: TPR | 1.0000 (100 of 100) | 1.0000 (100 of 100) |
+| *correct*, calibration set: TNR | 0.9500 (95 of 100) | 0.9500 (95 of 100) |
+| *grounded*, calibration set: TPR | 0.4500 (45 of 100) | 0.4200 (42 of 100) |
+| *grounded*, calibration set: TNR | 0.9900 (99 of 100) | 0.9900 (99 of 100) |
+| *correct*, all questions | 57 of 200 (0.2850) | 58 of 200 (0.2900) |
+| questions with the status `no_answer` | 33 of 200 | 33 of 200 |
+| *grounded* | withheld: TPR 0.4500 is below 0.9000 | withheld: TPR 0.4200 is below 0.9000 |
+
+The verdict *correct* differs between the two judgings on 5 of the 167 judged questions. The judge is not repeatable word for word, which is why every judging judges the calibration set again (constitution, Principle V). The figures of *correct* are printed because both of its rates reach the owner's threshold of 0.90 in each judging; *grounded* is withheld in both. A question without an answer counts as not correct.
+
+Calibration note: the errors in the calibration set are made on purpose and are easier to find than the errors of real answers, so TPR and TNR are likely higher than on real answers. Two further limits hold: the TPR of *correct* is measured only on answers identical to the gold answer, and a known label can itself be wrong.

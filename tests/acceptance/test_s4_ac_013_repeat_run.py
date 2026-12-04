@@ -1,7 +1,7 @@
 """Acceptance test of check AC-013 (specs/004-exp-more-passages/spec.md, "Acceptance Checks").
 
-    b=$(sed -n 's/^- Baseline run: `\\([^`]*\\)`, accepted by the owner on
-      [0-9]\\{4\\}-[0-9]\\{2\\}-[0-9]\\{2\\}\\.$/\\1/p' PROJECT.md)
+    b=$(sed -n 's/^- Former baseline run: `\\([^`]*\\)`, accepted by the owner on
+      2026-11-30, replaced on [0-9]\\{4\\}-[0-9]\\{2\\}-[0-9]\\{2\\}\\.$/\\1/p' PROJECT.md)
     && q=$(sed -n 's/^- Repeat run: `\\([^`]*\\)`$/\\1/p'
       specs/004-exp-more-passages/experiment.md)
     && test "$b" = 20261129T223523Z-baseline && test -n "$q"
@@ -53,8 +53,8 @@ pytestmark = pytest.mark.experiment
 BASELINE = "20261129T223523Z-baseline"
 
 COMMAND = (
-    "b=$(sed -n 's/^- Baseline run: `\\([^`]*\\)`, accepted by the owner on"
-    " [0-9]\\{4\\}-[0-9]\\{2\\}-[0-9]\\{2\\}\\.$/\\1/p' PROJECT.md)"
+    "b=$(sed -n 's/^- Former baseline run: `\\([^`]*\\)`, accepted by the owner on 2026-11-30,"
+    " replaced on [0-9]\\{4\\}-[0-9]\\{2\\}-[0-9]\\{2\\}\\.$/\\1/p' PROJECT.md)"
     " && q=$(sed -n 's/^- Repeat run: `\\([^`]*\\)`$/\\1/p'"
     " specs/004-exp-more-passages/experiment.md)"
     ' && test "$b" = 20261129T223523Z-baseline && test -n "$q"'

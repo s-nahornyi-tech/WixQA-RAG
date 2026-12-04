@@ -1,0 +1,14 @@
+{
+  "runs": [
+    {
+      "name": "baseline-k10",
+      "config": "baseline-002",
+      "baseline": false
+    },
+    {
+      "kind": "judging",
+      "name": "judge-001",
+      "judge_config": "judge-001"
+    }
+  ]
+}

@@ -2,7 +2,9 @@
 the threshold, and the judge's figures of the run or why they are withheld
 (specs/009-judge-and-calibration: spec.md, FR-012 and FR-019 to FR-025; data-model.md,
 "Calibration and the report"; contracts/cli.md, "`judge report`"; contracts/records.md,
-"Signatures fixed by the tests").
+"Signatures fixed by the tests"); and, when the figure of *correct* is printed, the count of
+the run's `no_answer` entries right after its three lines (specs/010-baseline-k10-judged:
+spec.md, FR-016; contracts/commands.md, "The addition to `judge report`").
 
 Every rate, figure and threshold of the report is printed through `ratio`, and every
 withholding line through `withheld`. The module reads files only and calls no model.
@@ -308,5 +310,14 @@ def report(
                 f"{criterion}, {label} questions",
                 f"{count.numerator} of {count.denominator} "
                 f"({ratio(count.numerator, count.denominator)})",
+            )
+        if criterion == "correct":
+            # Spec 010, FR-016: the count of `no_answer` of the run beside the figure.
+            no_answer = sum(
+                1 for entry in context.run.entries.values() if entry.get("status") == "no_answer"
+            )
+            cli.result(
+                "correct, no_answer of the run",
+                f"{no_answer} of {of_figures['correct']['all'].denominator} questions",
             )
     return cli.verdict(NAME, "done")

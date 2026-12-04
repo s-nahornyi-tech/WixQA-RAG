@@ -295,6 +295,8 @@ grounded, multi-article questions: 1 of 2 (0.5000)
 judge report: done
 ```
 
+*(Changed on 2026-12-03 by spec 010, `specs/010-baseline-k10-judged`, FR-016 and amendment C: after `correct, multi-article questions: 1 of 4 (0.2500)` the report prints the line `correct, no_answer of the run: 1 of 8 questions`, the count of `no_answer` of the run next to the figure of *correct*; it is printed only when the three lines of *correct* are. The list above is kept as it was written.)*
+
 The calibration note stands before `calibration threshold:` in every report. With `threshold-080.json` (AC-012):
 
 ```text

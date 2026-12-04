@@ -1,21 +1,23 @@
 {
-  "baseline": "20261129T223523Z-baseline",
+  "baseline": "20261203T154719Z-baseline-k10",
   "runs": [
     {
       "id": "20261129T223523Z-baseline",
-      "role": "baseline",
-      "label": "Baseline",
+      "role": "former-baseline",
+      "label": "Former baseline (5 passages)",
       "change": "none: dense search, 5 passages",
       "decision": null,
-      "spec": null
+      "spec": null,
+      "compared_with": null
     },
     {
       "id": "20261130T003933Z-baseline-repeat",
       "role": "repeat",
-      "label": "Baseline, repeated",
-      "change": "none: the same config run again",
+      "label": "Former baseline, repeated",
+      "change": "none: the former baseline's config run again",
       "decision": null,
-      "spec": null
+      "spec": null,
+      "compared_with": "20261129T223523Z-baseline"
     },
     {
       "id": "20261130T004700Z-exp-k10",
@@ -56,6 +58,15 @@
       "change": "the four changes together",
       "decision": "not adopted",
       "spec": "specs/008-exp-combination/experiment.md"
+    },
+    {
+      "id": "20261203T154719Z-baseline-k10",
+      "role": "baseline",
+      "label": "Baseline (10 passages)",
+      "change": "the former baseline's config with 10 passages, adopted on 2026-11-30",
+      "decision": null,
+      "spec": "specs/010-baseline-k10-judged/spec.md",
+      "compared_with": "20261129T223523Z-baseline"
     }
   ]
 }

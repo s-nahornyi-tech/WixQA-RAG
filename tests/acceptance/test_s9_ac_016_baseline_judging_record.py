@@ -4,8 +4,8 @@ Checks"; task T049).
 AC-016 is the command of a workflow job, made once, with the owner's go-ahead (plan.md, "Points
 the spec leaves open", 12; contracts/workflow.md, the label `run:judge-001`):
 
-    r=$(sed -n 's/^- Baseline run: `\([^`]*\)`, accepted by the owner on [0-9-]*\.$/\1/p'
-      PROJECT.md)
+    r=$(sed -n 's/^- Former baseline run: `\([^`]*\)`, accepted by the owner on 2026-11-30,
+      replaced on [0-9]\{4\}-[0-9]\{2\}-[0-9]\{2\}\.$/\1/p' PROJECT.md)
     && c=$(sed -n 's/^- Calibration set: `\([^`]*\)`.*$/\1/p' PROJECT.md)
     && python -m wixqa_rag judge make --run "$r" --calibration-set "$c"
        --judge-config evals/judges/judge-001.json --name judge-001
@@ -24,6 +24,16 @@ Covers US4, FR-014, FR-016, FR-017, FR-018 and SC-008. Markers: `real_data`, bec
 reads the pinned dataset copy (plan.md, point 3), and `judging`, because it needs the recorded
 judging of the baseline run; it is left out of `checks` and of the scopes `example` and `full`
 until that record is on the branch (task T071). It stays red until the paid judging of T067.
+
+Since spec 010 (FR-009; its tasks.md, T027) the check reads the run of the judging from the line
+`- Former baseline run:`, with the expression of spec 010's AC-005; the line `- Baseline run:`
+names the new baseline after the replacement.
+
+Since amendment E of spec 010 (approved by the owner on 2026-12-03; its tasks.md, T029b) the
+former baseline has two judgings, `20261201T161935Z-judge-001` and the second judging
+`20261203T165018Z-judge-001` of 2026-12-03, and this check names the first: the test reads
+`20261201T161935Z-judge-001`, which exists among the judgings of the former baseline and
+passes its check (it read the one judging that `evals/runs/"$r"/judgings` held).
 """
 
 import json
@@ -32,6 +42,7 @@ from fractions import Fraction
 import pytest
 from _judge_checks import (
     AC_016_CHECK,
+    BASELINE_JUDGING,
     JUDGING_ID,
     REPOSITORY,
     baseline_run_of_project,
@@ -46,10 +57,11 @@ pytestmark = [pytest.mark.real_data, pytest.mark.judging]
 def the_judging() -> tuple[str, str]:
     run = baseline_run_of_project()
     judgings = recorded_judgings(run)
-    assert len(judgings) == 1, (
-        f"the baseline run {run} has exactly one judging (task T067); got {judgings}"
+    assert BASELINE_JUDGING in judgings, (
+        f"amendment E of spec 010: {BASELINE_JUDGING} is among the judgings of {run}; got "
+        f"{judgings}"
     )
-    return run, judgings[0]
+    return run, BASELINE_JUDGING
 
 
 def test_ac_016_the_baseline_run_has_one_judging_that_passes_its_check(run_command):

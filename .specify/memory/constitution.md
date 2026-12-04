@@ -117,7 +117,19 @@ and the new value. The baseline run of an experiment MUST be a complete run (Pri
 
 The baseline run of every experiment is the run that `PROJECT.md` names as the baseline. A change
 that an experiment adopts does not become the starting point of later experiments (owner's
-decision of 2026-11-30).
+decision of 2026-11-30), except by a replacement of the baseline under the next paragraph.
+
+**Replacing the baseline.** Only the owner replaces the baseline, by a spec that the owner
+approves; the replacement takes effect when the owner accepts the new baseline run in
+`PROJECT.md`. The new baseline run MUST be a complete run (Principle VII) on the golden set that
+passes its run check and names no experiment and no combination. Its config MUST differ from the
+config of the former baseline run only in its name and in parameters whose change the owner has
+adopted by a decision that cites the experiment run that measured it against the former baseline
+(Principle X). The former baseline run, every other recorded run and every recorded comparison
+stay as they are. An experiment run or a combination run keeps the baseline that it names, is
+compared only with that run, and its decision stands against it. A run made after the replacement
+names the new baseline, and no decision cites a comparison between runs that have different
+baselines. `PROJECT.md` names the new baseline and the former baseline.
 
 A *combination run* is a run whose config differs from the baseline run in two or more
 parameters, each of which has been measured alone by a complete experiment run against the same
@@ -178,7 +190,8 @@ decision from one that improves them at no cost.
 - A decision cites only runs on the golden set. A run on a held-out set justifies no decision
   about the pipeline (Principle III).
 - The configuration that produces the baseline is a starting point. It is recorded as chosen, not
-  as found.
+  as found; the changes of a baseline that replaced a former baseline are recorded with the runs
+  that justified them.
 - No spec states a numeric quality target before the baseline run exists. From then on, targets
   are stated relative to the baseline's numbers.
 
@@ -458,4 +471,4 @@ been measured yet. A public text claims only what the repository contains at tha
   review agent checks every pull request against the principles. A violation blocks the merge
   until the change is corrected or the constitution is amended.
 
-**Version**: 2.1.0 | **Ratified**: 2026-11-23 | **Last Amended**: 2026-12-04
+**Version**: 2.2.0 | **Ratified**: 2026-11-23 | **Last Amended**: 2026-12-04

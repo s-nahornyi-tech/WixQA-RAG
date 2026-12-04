@@ -1,7 +1,7 @@
 """Acceptance test of check AC-009 (specs/005-exp-title-in-passage/spec.md, "Acceptance Checks").
 
-    b=$(sed -n 's/^- Baseline run: `\\([^`]*\\)`, accepted by the owner on
-      [0-9]\\{4\\}-[0-9]\\{2\\}-[0-9]\\{2\\}\\.$/\\1/p' PROJECT.md)
+    b=$(sed -n 's/^- Former baseline run: `\\([^`]*\\)`, accepted by the owner on
+      2026-11-30, replaced on [0-9]\\{4\\}-[0-9]\\{2\\}-[0-9]\\{2\\}\\.$/\\1/p' PROJECT.md)
     && e=$(sed -n 's/^- Experiment run: `\\([^`]*\\)`$/\\1/p'
       specs/005-exp-title-in-passage/experiment.md)
     && test "$b" = 20261129T223523Z-baseline && test -n "$e"
@@ -43,8 +43,8 @@ BASELINE = "20261129T223523Z-baseline"
 EXPERIMENT_DOCUMENT = "specs/005-exp-title-in-passage/experiment.md"
 
 COMMAND = (
-    "b=$(sed -n 's/^- Baseline run: `\\([^`]*\\)`, accepted by the owner on"
-    " [0-9]\\{4\\}-[0-9]\\{2\\}-[0-9]\\{2\\}\\.$/\\1/p' PROJECT.md)"
+    "b=$(sed -n 's/^- Former baseline run: `\\([^`]*\\)`, accepted by the owner on 2026-11-30,"
+    " replaced on [0-9]\\{4\\}-[0-9]\\{2\\}-[0-9]\\{2\\}\\.$/\\1/p' PROJECT.md)"
     " && e=$(sed -n 's/^- Experiment run: `\\([^`]*\\)`$/\\1/p'"
     " specs/005-exp-title-in-passage/experiment.md)"
     ' && test "$b" = 20261129T223523Z-baseline && test -n "$e"'
@@ -120,7 +120,7 @@ def test_ac_009_the_experiment_run_is_recorded_checked_and_compared(run_command,
 
 
 def test_ac_009_the_run_is_complete_within_its_budget_and_the_baseline_is_unchanged(
-    repository_root, baseline_record_of
+    repository_root, former_baseline_record_of
 ):
     """SC-005: 200 entries, none with the status `not_asked`; what it spent is not above 1 US
     dollar. SC-007 and FR-016: `PROJECT.md` names the same baseline run as before, and
@@ -142,8 +142,9 @@ def test_ac_009_the_run_is_complete_within_its_budget_and_the_baseline_is_unchan
         f"SC-005: the run spent {document['spent_usd']}, not above 1 US dollar"
     )
 
-    assert baseline_record_of(repository_root / "PROJECT.md").run == BASELINE, (
-        "SC-007: PROJECT.md names the same baseline run as before"
+    assert former_baseline_record_of(repository_root / "PROJECT.md").run == BASELINE, (
+        "SC-007: PROJECT.md names the same baseline run as before, since spec 010 (FR-009) in "
+        "the line `- Former baseline run:`"
     )
     config = json.loads(
         (repository_root / "evals/configs/baseline-001.json").read_text(encoding="utf-8")
