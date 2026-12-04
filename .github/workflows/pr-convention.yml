@@ -37,10 +37,13 @@ jobs:
     timeout-minutes: 5
 
     steps:
-      # The checkout is needed for one rule: a spec branch has its directory under specs/.
+      # The checkout is needed for two rules: a spec branch has its directory under specs/, and a
+      # change to uv.lock needs a run. The commit checked out is the merge of the pull request
+      # into main; with its parent, HEAD^1 (main), the files the pull request changes are known.
       - name: Check out the code
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          fetch-depth: 2
           persist-credentials: false
 
       # The uv version comes from the range in pyproject.toml ([tool.uv] required-version), the
@@ -59,4 +62,4 @@ jobs:
           PR_TITLE: ${{ github.event.pull_request.title }}
           PR_BRANCH: ${{ github.event.pull_request.head.ref }}
           PR_BODY: ${{ github.event.pull_request.body }}
-        run: uv run --no-project python .github/scripts/check_pr.py
+        run: uv run --no-project python .github/scripts/check_pr.py --base HEAD^1
