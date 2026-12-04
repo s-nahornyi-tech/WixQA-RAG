@@ -21,8 +21,9 @@ identifier, `config.experiment` null, 200 entries, none `not_asked`.
 
 Covers US1, FR-002, FR-004, SC-001. It spends nothing and writes nothing.
 
-Marker `replacement`: it needs the new baseline run and the line `- Baseline run:` that names
-it. Red until T029: `N` names the former baseline, so the command ends at its first
+Marker `replacement`: it needs the new baseline run, named as the current baseline by
+`evals/baseline.json` (until 2026-12-04 by the line `- Baseline run:` of `PROJECT.md`; issue
+#37). Red until T029: `N` names the former baseline, so the command ends at its first
 `test "$N" != 20261129T223523Z-baseline` with exit code 1 and prints nothing.
 """
 

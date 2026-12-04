@@ -4,16 +4,17 @@ amendment D; tasks.md, T021a).
     python scripts/render_results.py --check
 
 → exit code 0 and the line `README.md Results section is up to date`;
-`evals/results-manifest.json` names as `baseline` the run of the line `- Baseline run:` of
-`PROJECT.md`; in the section `## Results` of `README.md`, the row of each of the five runs
+`evals/results-manifest.json` names as `baseline` the current baseline of
+`evals/baseline.json` (until 2026-12-04: the run of the line `- Baseline run:` of `PROJECT.md`;
+issue #37); in the section `## Results` of `README.md`, the row of each of the five runs
 `20261130T004700Z-exp-k10`, `20261130T085525Z-exp-title`, `20261130T093313Z-exp-hybrid`,
 `20261130T080441Z-exp-rerank-n50` and `20261130T162118Z-exp-combination` names
 `20261129T223523Z-baseline` as the run it is compared with, and its difference and its
 questions gained / lost are those of the same row at `912ce14`; when the registry holds the new
 run, its row names `20261129T223523Z-baseline` as the run it is compared with and carries no
-decision, and it is labelled as waiting for the owner's acceptance while the line
-`- Baseline run:` names `20261129T223523Z-baseline`, and as the baseline once it names the new
-run, with the row of `20261129T223523Z-baseline` labelled as the former baseline.
+decision, and it is labelled as waiting for the owner's acceptance while the current baseline
+is `20261129T223523Z-baseline`, and as the baseline once it is the new run, with the row of
+`20261129T223523Z-baseline` labelled as the former baseline.
 
 Covers US1, US2, US4, FR-020 and SC-006. It spends nothing and writes nothing.
 
@@ -123,13 +124,13 @@ def test_ac_014_the_section_is_up_to_date(run_command):
     assert "README.md Results section is up to date" in result.lines, failure_text(result)
 
 
-def test_ac_014_the_manifest_names_the_baseline_of_project_md():
+def test_ac_014_the_manifest_names_the_current_baseline():
     manifest = json.loads(MANIFEST.read_text(encoding="utf-8"))
     baseline = baseline_run_of_project()
-    assert baseline is not None, "PROJECT.md names one baseline run"
+    assert baseline is not None, "evals/baseline.json names one current baseline"
     assert manifest["baseline"] == baseline, (
-        f"FR-020: the manifest's baseline {manifest['baseline']} is the run of the line "
-        f"`- Baseline run:`, {baseline}"
+        f"FR-020: the manifest's baseline {manifest['baseline']} is the current baseline of "
+        f"evals/baseline.json, {baseline}"
     )
 
 
@@ -171,11 +172,11 @@ def test_ac_014_the_new_run_is_shown_as_waiting_or_as_the_baseline():
     baseline = baseline_run_of_project()
     if baseline == FORMER_BASELINE:
         assert WAITING in cells["label"], (
-            f"AC-014: while `- Baseline run:` names {FORMER_BASELINE}, the new run is labelled "
+            f"AC-014: while the current baseline is {FORMER_BASELINE}, the new run is labelled "
             f"as waiting for the owner's acceptance; got {cells['label']!r}"
         )
     else:
-        assert baseline == run, f"`- Baseline run:` names the new run {run}; got {baseline}"
+        assert baseline == run, f"the current baseline is the new run {run}; got {baseline}"
         assert roles[run] == "baseline" and WAITING not in cells["label"], (
             f"AC-014: the new run is shown as the baseline; got {roles[run]}, {cells['label']!r}"
         )

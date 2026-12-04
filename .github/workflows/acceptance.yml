@@ -49,7 +49,7 @@
 # types one command once, "run make" on the question set golden-001. For "run:baseline" the request
 # is fixed: the config baseline-001, named "baseline", as in spec 3. For any other name it is the
 # entry of that name in specs/<branch>/runs.json: its config and, when the entry says so, the
-# baseline that PROJECT.md names (specs/004-exp-more-passages/contracts/workflow.md). A label whose
+# current baseline of evals/baseline.json (specs/004-exp-more-passages/contracts/workflow.md). A label whose
 # name has no entry fails before anything is installed. The budget is 1.00 US dollar, the value of
 # the command when no budget is given. The exit code of the command decides what follows:
 #
@@ -94,8 +94,8 @@
 #
 # Label "run:<name>" whose entry has "kind": "judging", after the owner's go-ahead for that
 # judging (spec 009: at most 2.00 US dollars, the budget of "judge make" when none is given): the
-# same job judges the run that the line "- Baseline run:" of PROJECT.md names, with the calibration
-# set that its line "- Calibration set:" names and the judge config of the entry. It restores no
+# same job judges the current baseline of evals/baseline.json, with the calibration set that the
+# line "- Calibration set:" of PROJECT.md names and the judge config of the entry. It restores no
 # snapshot, fetches the dataset, and types the command of AC-016 of spec 009 once: "judge make",
 # the only step of the judging that receives the provider key, then "judge check". Exit code 0 or
 # 3, a judging that stopped at its budget, with "judge check: passed": the two reports "judge
@@ -968,8 +968,8 @@ jobs:
   #   "run make" with the config baseline-001 named "baseline"; no file is read. Its artifact is
   #   "baseline-run".
   # - any other "run:<name>": the entry <name> of specs/<branch>/runs.json of the commit, with its
-  #   config and, when the entry says so, "--baseline" with the run that the line
-  #   "- Baseline run:" of PROJECT.md names. Its artifact is "run-<name>".
+  #   config and, when the entry says so, "--baseline" with the current baseline of
+  #   evals/baseline.json. Its artifact is "run-<name>".
   #
   # - "run:<name>" whose entry has "kind": "depth": the depth check of
   #   specs/006-exp-hybrid-search/contracts/workflow.md, "retrieval depth" on golden-001 and
@@ -1937,17 +1937,18 @@ jobs:
       # everything that is published or saved; nothing added but the four files of one new
       # judging; and nothing recorded when a step failed.
       #
-      # Before the key reaches any step: the run and the calibration set, read from PROJECT.md
-      # with the two expressions of AC-016 of spec 009, word for word. The request has already
-      # confirmed that PROJECT.md holds exactly one line of each.
+      # Before the key reaches any step: the run, the current baseline of evals/baseline.json, and
+      # the calibration set, from the line "- Calibration set:" of PROJECT.md, each read with the
+      # expression of AC-016 of spec 009. The request has already confirmed that the file names
+      # exactly one current baseline and that PROJECT.md holds exactly one line "- Calibration set:".
       - name: Read the run and the calibration set of the judging
         id: judged
         if: ${{ steps.request.outputs.kind == 'judging' }}
         run: |
-          r=$(sed -n 's/^- Baseline run: `\([^`]*\)`, accepted by the owner on [0-9-]*\.$/\1/p' PROJECT.md)
+          r=$(jq -r '.baselines[] | select(.replaced == null) | .run' evals/baseline.json)
           c=$(sed -n 's/^- Calibration set: `\([^`]*\)`.*$/\1/p' PROJECT.md)
           if [[ ! "${r}" =~ ^[0-9]{8}T[0-9]{6}Z-[a-z0-9]+(-[a-z0-9]+)*$ ]] || [ ! -f "evals/runs/${r}/run.json" ]; then
-            echo "::error title=judging: not made::PROJECT.md names no recorded run in its line \"- Baseline run:\". Nothing was spent."
+            echo "::error title=judging: not made::evals/baseline.json names no recorded run as the current baseline. Nothing was spent."
             exit 1
           fi
           if [[ ! "${c}" =~ ^[a-z0-9]+(-[a-z0-9]+)*$ ]] || [ ! -f "evals/calibration/${c}.json" ]; then

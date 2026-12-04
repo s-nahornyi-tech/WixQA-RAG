@@ -1,8 +1,8 @@
 """Acceptance test of check AC-034 (specs/003-end-to-end-skeleton/spec.md, "Acceptance
 Checks"), as corrected on 2026-11-29 ("Clarifications", the fourth point after the approval).
 
-    r=$(sed -n 's/^- Former baseline run: `\\([^`]*\\)`, accepted by the owner on
-      2026-11-30, replaced on [0-9]\\{4\\}-[0-9]\\{2\\}-[0-9]\\{2\\}\\.$/\\1/p' PROJECT.md)
+    r=$(jq -r '.baselines[] | select(.accepted == "2026-11-30") | .run'
+      evals/baseline.json)
     && test -n "$r"
     && python -m wixqa_rag run check && python -m wixqa_rag run check --run "$r"
     && python -m wixqa_rag run report --run "$r"
@@ -10,9 +10,10 @@ Checks"), as corrected on 2026-11-29 ("Clarifications", the fourth point after t
 (one line; since spec 010, FR-009, the check reads the line `- Former baseline run:`, the line
 that names the baseline of spec 3 after the owner replaced it)
 
-→ exit code 0. `PROJECT.md` holds exactly one line that starts with `- Former baseline run: `;
-it stands in the list under "Decided" and has the form of spec 010, FR-007, and `r` is the run
-identifier between its backticks. The check of the registry prints `failed runs: 0`,
+→ exit code 0. `evals/baseline.json` names one baseline accepted on 2026-11-30, and `r` is
+its run identifier (until 2026-12-04: `PROJECT.md` holds exactly one line that starts with
+`- Former baseline run: `, in the list under "Decided" and of the form of spec 010, FR-007, and
+`r` is the run identifier between its backticks). The check of the registry prints `failed runs: 0`,
 `runs on held-out sets: 0` and `run check: passed`; a line that starts with `incomplete runs:`
 may be among its lines. The check of the run prints `run: ` with the identifier `r`,
 `question set: golden-001 (golden)`, `questions: 200` and `run check: passed`, and no line
@@ -30,21 +31,20 @@ models `gpt-6-luna` and `text-embedding-3-small`, the reasoning effort `none`, k
 question set `golden-001` with the role `golden`, and no experiment, and states that the code
 did not differ from its commit. The directory of the run holds `run.json`, `results.jsonl`
 and `summary.json`; a further file in it does not fail this check. Each of the three files
-holds the fields that contracts/records.md, "Run record", gives it and no other. Before the
-owner has replaced the baseline, `PROJECT.md` holds no line that starts with
-`- Former baseline run: `: `r` is empty, the command ends with exit code 1 at
-`test -n "$r"`, prints nothing and calls no command of the package, and this check is red.
+holds the fields that contracts/records.md, "Run record", gives it and no other. When
+`evals/baseline.json` names no baseline accepted on 2026-11-30, `r` is empty, the command ends
+with exit code 1 at `test -n "$r"`, prints nothing and calls no command of the package, and
+this check is red.
 
 Covers US4, FR-013, FR-014, FR-015, FR-018, FR-021, FR-026, FR-027, FR-031, FR-032, SC-008
-and SC-010. It reads the record of the run that `PROJECT.md` names as the baseline and spends
+and SC-010. It reads the record of the run that the study names as the baseline and spends
 nothing.
 
-The baseline is the run that the line of `PROJECT.md` names, "whatever name the run was
-given" (FR-026): the test finds it by that line and by nothing else. The place and the form
-of the line are read by hand with `read_former_baseline_record` of tests/conftest.py, by the
-rules of spec 010's data-model.md, "The two lines of `PROJECT.md`"; tests/unit/
-test_former_baseline_line.py tries that reading and the `sed` of the command on temporary
-files.
+The baseline is the run that the study names, "whatever name the run was given" (FR-026):
+the test finds it in `evals/baseline.json`, read with `wixqa_rag.baselines`, and by nothing
+else. That `PROJECT.md` names the same run in its line `- Former baseline run:`, in its place
+and form, is the agreement that `python -m wixqa_rag baseline check` confirms; tests/unit/
+test_baselines.py tries the file, the `jq` of the command and the agreement on temporary files.
 
 The test carries the marker `baseline`, which every selection of tests leaves out until the
 line is on the branch (tasks.md, T111). Run by name before that, every test here fails and
@@ -60,6 +60,10 @@ the run do not fail the test. The summary's fields are those of spec 2's contrac
 records.md, to which this feature "adds no field".
 
 The test writes nothing: `evals/` and `PROJECT.md` are read before and after the command.
+
+Since 2026-12-04 (issue #37) the check reads the former baseline, the baseline accepted on
+2026-11-30, from `evals/baseline.json` and no longer from the line `- Former baseline run:` of
+`PROJECT.md`; `python -m wixqa_rag baseline check` confirms that the file and the line agree.
 """
 
 import hashlib
@@ -68,11 +72,13 @@ import re
 
 import pytest
 
+from wixqa_rag import baselines
+
 pytestmark = pytest.mark.baseline
 
 COMMAND = (
-    "r=$(sed -n 's/^- Former baseline run: `\\([^`]*\\)`, accepted by the owner on 2026-11-30,"
-    ' replaced on [0-9]\\{4\\}-[0-9]\\{2\\}-[0-9]\\{2\\}\\.$/\\1/p\' PROJECT.md) && test -n "$r"'
+    "r=$(jq -r '.baselines[] | select(.accepted == \"2026-11-30\") | .run' evals/baseline.json)"
+    ' && test -n "$r"'
     ' && python -m wixqa_rag run check && python -m wixqa_rag run check --run "$r"'
     ' && python -m wixqa_rag run report --run "$r"'
 )
@@ -183,12 +189,12 @@ class Baseline:
 
 
 @pytest.fixture
-def find_baseline(run_command, repository_root, former_baseline_record_of):
-    """A function that types the command of the check once and reads the line of
-    `PROJECT.md` by hand. A test calls it first, so that it fails in its own body.
+def find_baseline(run_command, repository_root):
+    """A function that types the command of the check once and reads `evals/baseline.json`
+    with `wixqa_rag.baselines`. A test calls it first, so that it fails in its own body.
 
-    While `PROJECT.md` names no baseline, the function fails the test and says so, after it
-    has seen what the check states of that case: exit code 1 and no output."""
+    While the file names no baseline accepted on 2026-11-30, the function fails the test and
+    says so, after it has seen what the check states of that case: exit code 1 and no output."""
 
     def find() -> Baseline:
         project_file = repository_root / "PROJECT.md"
@@ -198,27 +204,20 @@ def find_baseline(run_command, repository_root, former_baseline_record_of):
             "AC-034 reads the record and writes nothing"
         )
 
-        record = former_baseline_record_of(project_file)
-        if not record.lines:
+        entry = baselines.load(repository_root / baselines.BASELINE_FILE).accepted_on("2026-11-30")
+        if entry is None:
             assert (result.exit_code, result.stdout, result.stderr) == (1, "", ""), (
-                "AC-034: before the owner has accepted a run the command ends with exit code 1 at "
+                "AC-034: without the baseline the command ends with exit code 1 at "
                 '`test -n "$r"`, prints nothing and calls no command of the package; got exit '
                 f"code {result.exit_code}, standard output {result.stdout!r}, standard error "
                 f"{result.stderr!r}"
             )
             pytest.fail(
-                "AC-034: PROJECT.md names no former baseline: it holds no line that starts "
-                "with `- Former baseline run: ` (spec 010, FR-007, FR-009; tasks.md of spec "
-                "010, T029). The command ended with exit code 1 and printed nothing.",
+                "AC-034: evals/baseline.json names no baseline accepted on 2026-11-30. The "
+                "command ended with exit code 1 and printed nothing.",
                 pytrace=False,
             )
-        assert len(record.lines) == 1 and record.defects == (), (
-            "AC-034: PROJECT.md holds exactly one line that starts with `- Former baseline run: "
-            "`; it stands in the list under `### Decided` and has the form of spec 010, FR-007; "
-            "got the lines "
-            f"{list(record.lines)} with {list(record.defects)}"
-        )
-        return Baseline(record.run, repository_root / "evals" / "runs" / record.run, result)
+        return Baseline(entry.run, repository_root / "evals" / "runs" / entry.run, result)
 
     return find
 

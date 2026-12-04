@@ -3,13 +3,14 @@ exactly as the spec writes them, and what the tests of those checks share. Nothi
 test, and nothing here imports the package.
 
 In the commands, `N=…` stands for the assignment that the first paragraph of "Acceptance
-Checks" gives: the identifier read from the line `- Baseline run:` of `PROJECT.md`,
+Checks" gives: the current baseline of `evals/baseline.json`,
 
-    N=$(sed -n 's/^- Baseline run: `\([^`]*\)`, accepted by the owner on
-      [0-9]\{4\}-[0-9]\{2\}-[0-9]\{2\}\.$/\1/p' PROJECT.md)
+    N=$(jq -r '.baselines[] | select(.replaced == null) | .run' evals/baseline.json)
 
-(one line). Each test types the whole line once, at the repository root, with the fixture
-`run_command` of tests/conftest.py.
+Until 2026-12-04 it was the identifier read from the line `- Baseline run:` of `PROJECT.md`;
+since then the checks read the file (issue #37), and `python -m wixqa_rag baseline check`
+confirms that the file and the lines of `PROJECT.md` agree. Each test types the whole line
+once, at the repository root, with the fixture `run_command` of tests/conftest.py.
 
 Until the owner accepts the new run (tasks.md, T026 and T029), `N` names the former baseline
 `20261129T223523Z-baseline`; the tests of AC-003, AC-004, AC-005, AC-010, AC-012 and the record
@@ -34,10 +35,7 @@ SECOND_FORMER_JUDGING = "20261203T165018Z-judge-001"
 EXP_K10 = "20261130T004700Z-exp-k10"
 
 # The assignment of "Acceptance Checks", first paragraph, exactly as the spec writes it.
-N = (
-    r"N=$(sed -n 's/^- Baseline run: `\([^`]*\)`, accepted by the owner on"
-    r" [0-9]\{4\}-[0-9]\{2\}-[0-9]\{2\}\.$/\1/p' PROJECT.md)"
-)
+N = "N=$(jq -r '.baselines[] | select(.replaced == null) | .run' evals/baseline.json)"
 
 # AC-001.
 AC_001 = (
@@ -58,14 +56,11 @@ AC_004 = f'{N}; python -m wixqa_rag run compare --first {EXP_K10} --second "$N"'
 
 # AC-005.
 FORMER_N = (
-    r"F=$(sed -n 's/^- Former baseline run: `\([^`]*\)`, accepted by the owner on 2026-11-30,"
-    r" replaced on [0-9]\{4\}-[0-9]\{2\}-[0-9]\{2\}\.$/\1/p' PROJECT.md)"
+    "F=$(jq -r '.baselines[] | select(.accepted == \"2026-11-30\") | .run' evals/baseline.json)"
 )
 AC_005 = (
     f'{N}; {FORMER_N} && test "$F" = {FORMER_BASELINE} && test -n "$N"'
-    ' && test "$N" != "$F"'
-    " && test \"$(grep -c '^- Baseline run: ' PROJECT.md)\" = 1"
-    " && test \"$(grep -c '^- Former baseline run: ' PROJECT.md)\" = 1"
+    ' && test "$N" != "$F" && python -m wixqa_rag baseline check'
 )
 
 # AC-006.
@@ -119,29 +114,20 @@ def failure_text(result) -> str:
 
 
 def baseline_run_of_project() -> str | None:
-    """The run that the line `- Baseline run:` of PROJECT.md names, read with the expression of
-    `N`: the identifier of the one line of that form, or None."""
-    found = [
-        match.group(1)
-        for line in PROJECT.read_text(encoding="utf-8").split("\n")
-        if (
-            match := re.fullmatch(
-                r"- Baseline run: `([^`]*)`, accepted by the owner on"
-                r" [0-9]{4}-[0-9]{2}-[0-9]{2}\.",
-                line,
-            )
-        )
-    ]
+    """The current baseline of `evals/baseline.json`, as `N` reads it: the run of the one entry
+    whose `replaced` is null, or None."""
+    document = json.loads((REPOSITORY / "evals" / "baseline.json").read_text(encoding="utf-8"))
+    found = [entry["run"] for entry in document["baselines"] if entry["replaced"] is None]
     return found[0] if len(found) == 1 else None
 
 
 def new_baseline_run() -> str:
     """The new baseline run: the run that `N` names, which is not the former baseline. Fails
-    the test, and says why, while `PROJECT.md` still names the former baseline."""
+    the test, and says why, while `evals/baseline.json` still names the former baseline."""
     run = baseline_run_of_project()
-    assert run is not None, "PROJECT.md holds exactly one line `- Baseline run:` of the form"
+    assert run is not None, "evals/baseline.json names exactly one current baseline"
     assert run != FORMER_BASELINE, (
-        f"the line `- Baseline run:` of PROJECT.md still names the former baseline {run}: the "
+        f"evals/baseline.json still names the former baseline {run} as current: the "
         "owner has not accepted the new run yet (FR-007, FR-010; tasks.md, T026 and T029)"
     )
     return run

@@ -54,7 +54,7 @@ The pipeline config of the experiment is `evals/configs/[config name].json`. It 
 
 ## 3. Baseline
 
-The baseline run is the run that `PROJECT.md` names in its line `- Baseline run:`.
+The baseline run is the current baseline of `evals/baseline.json`, which `PROJECT.md` also names in its line `- Baseline run:`. A check finds it with `` jq -r '.baselines[] | select(.replaced == null) | .run' evals/baseline.json ``.
 
 | | |
 |---|---|

@@ -1,7 +1,7 @@
 """Acceptance test of check AC-010 (specs/008-exp-combination/spec.md, "Acceptance Checks").
 
-    b=$(sed -n 's/^- Former baseline run: `\\([^`]*\\)`, accepted by the owner on
-      2026-11-30, replaced on [0-9]\\{4\\}-[0-9]\\{2\\}-[0-9]\\{2\\}\\.$/\\1/p' PROJECT.md)
+    b=$(jq -r '.baselines[] | select(.accepted == "2026-11-30") | .run'
+      evals/baseline.json)
     && c=$(sed -n 's/^- Combination run: `\\([^`]*\\)`$/\\1/p'
       specs/008-exp-combination/experiment.md)
     && test "$b" = 20261129T223523Z-baseline && test -n "$c"
@@ -58,6 +58,10 @@ writes nothing. It passes only once the record of the combination run is on the 
 run: not made yet`, which the expression does not match, so `test -n "$c"` ends the command
 with exit code 1. The test carries the marker `experiment` and is left out of every tier until
 T045.
+
+Since 2026-12-04 (issue #37) the check reads the former baseline, the baseline accepted on
+2026-11-30, from `evals/baseline.json` and no longer from the line `- Former baseline run:` of
+`PROJECT.md`; `python -m wixqa_rag baseline check` confirms that the file and the line agree.
 """
 
 import json
@@ -89,8 +93,7 @@ FINGERPRINTS = (
 )
 
 COMMAND = (
-    "b=$(sed -n 's/^- Former baseline run: `\\([^`]*\\)`, accepted by the owner on 2026-11-30,"
-    " replaced on [0-9]\\{4\\}-[0-9]\\{2\\}-[0-9]\\{2\\}\\.$/\\1/p' PROJECT.md)"
+    "b=$(jq -r '.baselines[] | select(.accepted == \"2026-11-30\") | .run' evals/baseline.json)"
     " && c=$(sed -n 's/^- Combination run: `\\([^`]*\\)`$/\\1/p'"
     " specs/008-exp-combination/experiment.md)"
     ' && test "$b" = 20261129T223523Z-baseline && test -n "$c"'

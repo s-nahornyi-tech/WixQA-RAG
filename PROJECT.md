@@ -131,6 +131,7 @@ Cycle for one spec:
 - Budget for one full evaluation run (owner's decision of 2026-11-29): at most 1 US dollar. A run that would spend more stops. The limit is raised only by a new decision of the owner, for example for an experiment with a more expensive model.
 - Baseline run: `20261203T154719Z-baseline-k10`, accepted by the owner on 2026-12-03.
 - Former baseline run: `20261129T223523Z-baseline`, accepted by the owner on 2026-11-30, replaced on 2026-12-03.
+- Baseline file: `evals/baseline.json` records the two baselines above, with the day each was accepted and replaced. Tests, scripts and workflows read the baseline from that file and never from these lines; `python -m wixqa_rag baseline check` confirms that the file and the two lines agree.
 - Calibration set: `calibration-001`, built on 2026-12-01 from `golden-001`, 100 questions, seed 20261130.
 - Cost of the former baseline run (as its record states): 0.03684222 US dollar spent for the 200 questions of `golden-001`, of a budget of 1.00; 0.00018421 per question, for the embedding of the question and the answer of `gpt-6-luna`. The index `wixqa-001` was built once before, for 0.0589.
 - Cost of the baseline run (as its record states): 0.06496252 US dollar spent for the 200 questions of `golden-001`, of a budget of 1.00; 0.00032481 per question, for the embedding of the question and the answer of `gpt-6-luna` with 10 passages. Its judging is not made yet.
@@ -164,7 +165,7 @@ The owner decides. Answers move to "Decided".
 - **Run** — one execution of the pipeline on the golden set or on a held-out set, with config and results recorded.
 - **Run registry** — where all runs are stored; the source of numbers for specs.
 - **Incomplete run** — a run that stopped at its budget before it asked every question of its question set; it is recorded, and it is neither compared with another run nor used as a baseline.
-- **Baseline** — the complete run on the golden set that passes its check and that the owner has accepted as the reference of the experiments: first the run of `baseline-001`, and after a replacement under Principle VI the run named in the line `- Baseline run:`; the reference point for thresholds.
+- **Baseline** — the complete run on the golden set that passes its check and that the owner has accepted as the reference of the experiments: first the run of `baseline-001`, and after a replacement under Principle VI the run named in the line `- Baseline run:` and in `evals/baseline.json`; the reference point for thresholds.
 - **Former baseline** — a baseline run that the owner replaced; the reference of the experiments that were measured against it.
 - **Judge** — an LLM that scores an answer against a rubric.
 - **Rubric** — the written definition of the criteria on which the judge gives its verdicts: *correct* and *grounded*.

@@ -11,9 +11,10 @@ Covers specs/009-judge-and-calibration/contracts/workflow.md, "The request file 
   and `artifact=calibration-<name>`;
 - kind `judging`: exactly the fields `kind`, `name`, `judge_config`; `judge_config` of the form
   of a name and `evals/judges/<judge_config>.json` exists; the outputs `kind=judging`, `name`,
-  `judge_config=evals/judges/<judge_config>.json` and `artifact=judging-<name>`; `PROJECT.md`
-  has exactly one line `- Baseline run:` of spec 3's form and exactly one line
-  `- Calibration set:` of the form of AC-016;
+  `judge_config=evals/judges/<judge_config>.json` and `artifact=judging-<name>`;
+  `evals/baseline.json` names exactly one current baseline (until 2026-12-04: `PROJECT.md` has
+  exactly one line `- Baseline run:` of spec 3's form; issue #37) and `PROJECT.md` has exactly
+  one line `- Calibration set:` of the form of AC-016;
 - "Any other field, or a value of the wrong form, fails the step before anything is installed,
   with an error that names the label, as for the existing kinds": exit code 1, an `::error`
   line naming the label, and no output written;
@@ -45,12 +46,15 @@ SCRIPT = ROOT / ".github" / "scripts" / "read-run-request.sh"
 FEATURE_REQUESTS = ROOT / "specs" / "009-judge-and-calibration" / "runs.json"
 BRANCH = "009-judge-and-calibration"
 BASELINE = "20261129T223523Z-baseline"
-BASELINE_LINE = f"- Baseline run: `{BASELINE}`, accepted by the owner on 2026-11-30."
+BASELINE_FILE = (
+    json.dumps({"baselines": [{"run": BASELINE, "accepted": "2026-11-30", "replaced": None}]})
+    + "\n"
+)
 CALIBRATION_LINE = (
     "- Calibration set: `calibration-001`, built on 2026-12-01 from `golden-001`, 100 questions,"
     " seed 20261130."
 )
-PROJECT = f"# P\n\n### Decided\n\n{BASELINE_LINE}\n{CALIBRATION_LINE}\n\n### Open\n"
+PROJECT = f"# P\n\n### Decided\n\n{CALIBRATION_LINE}\n\n### Open\n"
 
 CALIBRATION = {
     "kind": "calibration",
@@ -104,9 +108,16 @@ class Checkout:
         file.parent.mkdir(parents=True, exist_ok=True)
         file.write_text(text, encoding="utf-8")
 
-    def stand_ins(self, entries: list, project: str = PROJECT) -> None:
-        """`PROJECT.md`, `specs/<branch>/runs.json`, a judge config and a run config."""
+    def stand_ins(
+        self, entries: list, project: str = PROJECT, baselines: str | None = BASELINE_FILE
+    ) -> None:
+        """`PROJECT.md`, `evals/baseline.json` (none when `baselines` is None),
+        `specs/<branch>/runs.json`, a judge config and a run config."""
         self.write("PROJECT.md", project)
+        if baselines is not None:
+            self.write("evals/baseline.json", baselines)
+        else:
+            (self.root / "evals" / "baseline.json").unlink(missing_ok=True)
         self.write(f"specs/{BRANCH}/runs.json", json.dumps({"runs": entries}, indent=2) + "\n")
         self.write("evals/judges/judge-001.json", '{"name": "judge-001"}\n')
         self.write("evals/configs/exp-k10.json", '{"name": "exp-k10"}\n')
@@ -168,7 +179,7 @@ def test_a_calibration_entry_gives_its_outputs(checkout):
 def test_a_calibration_entry_needs_no_project_line_and_no_judge_config(checkout):
     """The build is free and judges nothing: its entry is read without `- Calibration set:`,
     which T065 adds only after the build."""
-    checkout.stand_ins([CALIBRATION], project=f"# P\n\n{BASELINE_LINE}\n")
+    checkout.stand_ins([CALIBRATION], project="# P\n", baselines=None)
     (checkout.root / "evals" / "judges" / "judge-001.json").unlink()
     done = checkout.run("run:calibration-001")
     assert done.returncode == 0, done.stdout + done.stderr
@@ -251,30 +262,50 @@ def test_a_judging_entry_not_of_its_form_is_refused(checkout, entry):
     assert_refused(checkout.run("run:judge-001"), "run:judge-001")
 
 
+TWO_CURRENT = (
+    json.dumps(
+        {
+            "baselines": [
+                {"run": BASELINE, "accepted": "2026-11-30", "replaced": None},
+                {
+                    "run": "20261203T154719Z-baseline-k10",
+                    "accepted": "2026-12-03",
+                    "replaced": None,
+                },
+            ]
+        }
+    )
+    + "\n"
+)
+
+
 @pytest.mark.parametrize(
-    "project",
+    ("project", "baselines"),
     [
-        f"# P\n\n{BASELINE_LINE}\n",
-        f"# P\n\n{BASELINE_LINE}\n{CALIBRATION_LINE}\n{CALIBRATION_LINE}\n",
-        f"# P\n\n{BASELINE_LINE}\n- Calibration set: calibration-001, without backticks.\n",
-        f"# P\n\n{CALIBRATION_LINE}\n",
-        f"# P\n\n{BASELINE_LINE}\n{BASELINE_LINE}\n{CALIBRATION_LINE}\n",
+        ("# P\n", BASELINE_FILE),
+        (f"# P\n\n{CALIBRATION_LINE}\n{CALIBRATION_LINE}\n", BASELINE_FILE),
+        ("# P\n\n- Calibration set: calibration-001, without backticks.\n", BASELINE_FILE),
+        (PROJECT, None),
+        (PROJECT, TWO_CURRENT),
     ],
     ids=[
         "no-calibration-line",
         "two-calibration-lines",
         "calibration-line-not-of-its-form",
-        "no-baseline-line",
-        "two-baseline-lines",
+        "no-baseline-file",
+        "two-current-baselines",
     ],
 )
-def test_a_judging_needs_one_baseline_line_and_one_calibration_line(checkout, project):
-    """contracts/workflow.md: for the kind `judging`, "`PROJECT.md` has exactly one line
-    `- Baseline run:` of spec 3's form and exactly one line `- Calibration set:` of the form of
-    AC-016"; tasks.md, T052: "a `PROJECT.md` without exactly one line `- Calibration set:` for a
-    judging fail[s] with an error naming the label"."""
+def test_a_judging_needs_one_current_baseline_and_one_calibration_line(
+    checkout, project, baselines
+):
+    """contracts/workflow.md: for the kind `judging`, one current baseline (since 2026-12-04 in
+    `evals/baseline.json`, before in the line `- Baseline run:` of `PROJECT.md`) and exactly one
+    line `- Calibration set:` of the form of AC-016; tasks.md, T052: "a `PROJECT.md` without
+    exactly one line `- Calibration set:` for a judging fail[s] with an error naming the
+    label"."""
     accepted(checkout, [CALIBRATION, JUDGING], "run:judge-001")
-    checkout.stand_ins([CALIBRATION, JUDGING], project=project)
+    checkout.stand_ins([CALIBRATION, JUDGING], project=project, baselines=baselines)
     assert_refused(checkout.run("run:judge-001"), "run:judge-001")
 
 
@@ -317,6 +348,7 @@ def test_the_request_file_of_this_feature_gives_both_entries(checkout):
     """contracts/records.md, "`specs/009-judge-and-calibration/runs.json`", as it is in the
     branch: both entries are read."""
     checkout.write("PROJECT.md", PROJECT)
+    checkout.write("evals/baseline.json", BASELINE_FILE)
     checkout.write(f"specs/{BRANCH}/runs.json", FEATURE_REQUESTS.read_text(encoding="utf-8"))
     checkout.write("evals/judges/judge-001.json", '{"name": "judge-001"}\n')
     done = checkout.run("run:calibration-001")
