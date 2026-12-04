@@ -101,6 +101,7 @@ Notes for whoever wires these in:
 - **Coding agent** writes the implementation and executes runs.
 - **Code review agent** checks the diff against the spec.
 - **DevOps agent** owns CI/CD.
+- **Run agent** starts the runs of the workflow `acceptance` by their labels: a paid one only after its checks passed and the owner said yes to that one label on that pull request.
 
 Cycle for one spec:
 
