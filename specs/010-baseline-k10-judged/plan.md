@@ -67,7 +67,7 @@ Checked against version 2.1.0, approved by the owner on 2026-12-02 and applied i
 | Run Record Format: written once | Yes | New folders only; AC-006 |
 | Metric Definitions | Yes | Unchanged; `no_answer` counts as 0 in `correct`, and its count is printed next to it (FR-016) |
 | Workflow: approved spec, tests first | Yes | Every check has its test, written and shown red on GitHub Actions before its implementation (T016, T028); the three checks that hold before any implementation (AC-006, AC-011, AC-013) are shown failing on a state where what they check does not hold, as amendment B of the spec, approved on 2026-12-03, says |
-| Workflow: one branch, one pull request | Yes | `010-baseline-k10-judged`, draft pull request #30, `feat(evals)`; its description ends with `Spec: specs/010-baseline-k10-judged`, `Closes #29`, `Run: 20261203T154719Z-baseline-k10`, `Compared-With: 20261129T223523Z-baseline`, `Judge-Run: 20261204T085229Z-judge-001`. FR-017 says `Compared-With: none`; since constitution 2.1.0 (2026-12-04) that line is written only for the first run, which has nothing to compare with, and the constitution prevails ("Governance"); amendment F proposes the words of FR-017 to the owner |
+| Workflow: one branch, one pull request | Yes | `010-baseline-k10-judged`, draft pull request #30, `feat(evals)`; its description ends with `Spec: specs/010-baseline-k10-judged`, `Closes #29`, `Run: 20261203T154719Z-baseline-k10`, `Compared-With: 20261129T223523Z-baseline`, `Judge-Run: 20261204T085229Z-judge-001`. FR-017 says `Compared-With: none`; since constitution 2.1.0 (2026-12-04) that line is written only for the first run, which has nothing to compare with, and the constitution prevails ("Governance"); amendment F, approved by the owner on 2026-12-04, gives FR-017 these words |
 | Public texts | Yes | README, `evals/README.md`, `PROJECT.md` with the numbers of the commands and the note (AC-012) |
 | Governance | Yes | The amendment, numbered 2.2.0 since the merge of `main` on 2026-12-04 and dated that day, is in this pull request with its reason, version and date, and `PROJECT.md` changes with it |
 
@@ -193,7 +193,7 @@ The plan reads them as follows. If the owner or the code review agent reads a po
 6. **The five checks of paid steps** that also contain the line `- Baseline run:` (AC-009 of spec 004, AC-007 of specs 005 and 006, AC-008 of spec 007, AC-009 of spec 008) are not in FR-009's list; they record a command typed once and stay as written (research.md, section 3).
 7. **The command texts of the 15 checks** in the specs 003 to 009 are changed with their tests (T029), so that each spec says what its test checks; FR-009 approves the change.
 8. **AC-006, AC-011 and AC-013 pass before the implementation.** AC-006 and AC-011 guard what must not change and pass from the start; AC-013 passes since `818a0cd` made the amendment, which the owner's approval required before the plan. The spec's sentence "Every check fails before the feature is implemented" is therefore not true of these three, and the constitution requires that acceptance tests fail when written ("Development Workflow", step 2). Their tests are shown failing on a state where what they check does not hold (T016: a changed copy of a recorded run, a second judging, the tree of `a9540ee` before the amendment). The owner approved **amendment B** of the spec's words on 2026-12-03 (T002a); the constitution is not changed.
-9. **The pull-request footer** names the new run as `Run:` (FR-017). FR-017 names `Compared-With: none`; constitution 2.1.0, merged from `main` on 2026-12-04, allows `none` only for the first run, so the footer names the run that the README's results section compares the new run with, the former baseline `20261129T223523Z-baseline` (FR-020), and the judging of the new run on a line `Judge-Run:`. Neither comparison, with the former baseline or with `exp-k10`, carries a decision. Amendment F proposes the words of FR-017 to the owner.
+9. **The pull-request footer** names the new run as `Run:` (FR-017). FR-017 names `Compared-With: none`; constitution 2.1.0, merged from `main` on 2026-12-04, allows `none` only for the first run, so the footer names the run that the README's results section compares the new run with, the former baseline `20261129T223523Z-baseline` (FR-020), and the judging of the new run on a line `Judge-Run:`. Neither comparison, with the former baseline or with `exp-k10`, carries a decision. Amendment F, approved by the owner on 2026-12-04, gives FR-017 these words.
 10. **For the next spec only**: a change of the generation model adds a price entry to the config, which may change how `run make --baseline` and `run check` count the changed parameters (research.md, section 10). Not planned here.
 
 ## Amendments of spec.md (T002a)
@@ -213,7 +213,7 @@ Found on 2026-12-03 after the second judging of the former baseline (spec.md, "R
 
 Alternative: move the second judging out of the registry. It would remove a record, which the constitution forbids ("Run Record Format": written once), and the owner decided to keep it. Until T029b changes their tests, the tests of these four checks fail in the scope `full` of `acceptance` (run 47193946868: 6 tests); `checks` does not run them (`real_data`).
 
-## Amendment F (proposed on 2026-12-04, waiting for the owner)
+## Amendment F (approved by the owner on 2026-12-04)
 
 Found when `main` was merged into the branch on 2026-12-04, to resolve the conflict of pull request #30. `main` gained version 2.1.0 of the constitution (pull request #35, the pull-request rules), so this spec's amendment, approved on 2026-12-02 as 2.1.0, is numbered 2.2.0 and dated 2026-12-04 in `.specify/memory/constitution.md` and `PROJECT.md`. MINOR, as choice 6 of the spec says: it adds a paragraph and redefines nothing. Nothing is built or measured differently. Proposed words of spec.md:
 
@@ -230,7 +230,7 @@ Alternatives considered. Keep `2.1.0` in the spec: AC-013 would then check a num
 2. Whether the new run is the baseline (T026), after reading its report and its comparison with `exp-k10`. Accepted on 2026-12-03.
 3. The go-ahead for the judging (T031): at most 2.00, estimate about 1.28, bound about 20.7 by construction. Given on 2026-12-03.
 3a. Amendment E (above): approved on 2026-12-03.
-3b. Amendment F (above): waiting.
+3b. Amendment F (above): approved on 2026-12-04 (T040a).
 4. The merge of pull request #30.
 
 ## Complexity Tracking
