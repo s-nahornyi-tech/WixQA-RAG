@@ -1176,8 +1176,13 @@ jobs:
       - name: Confirm that evals/baseline.json and PROJECT.md agree
         if: ${{ steps.request.outputs.kind == 'judging' || steps.request.outputs.baseline != '' }}
         run: |
-          if ! uv run python -m wixqa_rag baseline check; then
+          code=0
+          uv run python -m wixqa_rag baseline check || code=$?
+          if [ "${code}" = "1" ]; then
             echo "::error title=baseline check: failed::evals/baseline.json and PROJECT.md do not name the same baseline; see the lines above. Nothing was spent."
+            exit 1
+          elif [ "${code}" != "0" ]; then
+            echo "::error title=baseline check: not carried out::the baseline check could not run (exit code ${code}); see the reason above. Nothing was spent."
             exit 1
           fi
 
