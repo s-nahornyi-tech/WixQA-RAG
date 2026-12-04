@@ -284,26 +284,18 @@ def check_body(
         required.append(("Run", RUN_FORM, why))
     elif lock_changed:
         required.append(("Run", RUN_FORM, f"the pull request changes {LOCK_FILE}"))
-    # A closing line that stands above other text is reported whether it is required or not:
-    # in the history it would be read as a closing line, yet it is not one.
-    forms = {
-        "Spec": SPEC_FORM,
-        "Run": RUN_FORM,
-        "Compared-With": "Compared-With: <run-id>",
-        "Judge-Run": "Judge-Run: <judging-id>",
-    }
-    needed = {name for name, _, _ in required}
-    for name, form in forms.items():
-        if name not in needed and name not in names:
-            required.append((name, form, "it is written above other text"))
+    # A line in the form of a closing line that stands above other text is an error, whether its
+    # name is required or not and whether the closing lines hold it too: in the history it would
+    # be read as a closing line, yet it is not one.
+    stray = re.compile(r"(Spec|Run|Compared-With|Judge-Run):")
+    last = _shorten(lines[-1])
+    reported = set()
     for name, form, reason in required:
         if name in names:
             continue
-        last = _shorten(lines[-1])
         earlier = [n + 1 for n, line in enumerate(lines[:start]) if line.startswith(f"{name}:")]
-        if not earlier and name not in needed:
-            continue
         if earlier:
+            reported.update(earlier)
             errors.append(
                 f'PR description: the line "{name}:" ({reason}) is on line {earlier[-1]}, but '
                 f'other text follows it (the description ends with "{last}"). Only the footer of '
@@ -314,6 +306,13 @@ def check_body(
             errors.append(
                 f'PR description: the line "{name}:" is missing at the end ({reason}; the '
                 f'description ends with "{last}"). Expected: {form}'
+            )
+    for number, line in enumerate(lines[:start], start=1):
+        if number not in reported and stray.match(line):
+            errors.append(
+                f'PR description, line {number} "{_shorten(line)}": has the form of a closing '
+                f"line but stands above other text. Only the footer of the agents' tool may "
+                f"follow the closing lines: move it to the end, or reword it"
             )
 
     spec = values.get("Spec")
@@ -365,6 +364,11 @@ def check_body(
         errors.append(
             f'PR description, "Run: {run}": a run id needs the line "Compared-With: <run-id>" '
             f"after it, the run it is compared with"
+        )
+    if compared == "none" and kind in NEEDS_A_RUN_ID:
+        errors.append(
+            f'PR description, "Compared-With: none": an experiment ({kind}) is compared with the '
+            f"baseline run (constitution, Principle VI); expected Compared-With: <run-id>"
         )
     if compared is not None and compared != "none" and not is_run_id(compared):
         errors.append(
