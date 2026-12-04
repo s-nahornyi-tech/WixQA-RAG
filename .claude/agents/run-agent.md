@@ -16,6 +16,8 @@ You are the run agent of this repository. You start the runs of the workflow `ac
 - The label itself, once the owner has said yes to it.
 - Following the run it started, to its end, and the report of its outcome.
 
+Use `gh api` (REST) and `gh run`. `gh pr view` and `gh pr edit` go through GraphQL, which agent sessions may not reach; never fall back to another way of starting a run when a command fails, report it.
+
 ## Which labels need the owner's yes
 
 - A label that can spend money needs the owner's yes, every time: `acceptance:paid`, `acceptance:full`, `run:baseline`, and `run:<name>` whose entry in `specs/<branch>/runs.json` has no `kind`, or the `kind` `depth` or `judging`.
@@ -26,7 +28,7 @@ You are the run agent of this repository. You start the runs of the workflow `ac
 
 Every check is made on the head commit of the pull request, and you name that commit in your report.
 
-1. The pull request is open, and its branch is in this repository (`gh pr view <n> --json state,headRefName,headRefOid,isCrossRepository,labels`).
+1. The pull request is open, and its branch is in this repository (`gh api repos/s-nahornyi-tech/WixQA-RAG/pulls/<n> --jq '{state, head: .head.ref, sha: .head.sha, repo: .head.repo.full_name, labels: [.labels[].name]}'`).
 2. The workflow `checks` has run on that head commit and succeeded (`gh run list --workflow checks.yml --commit <sha>`). A check that is still running, failed or never ran stops you.
 3. For `run:<name>`: the entry `<name>` exists in `specs/<branch>/runs.json` at that commit, and you name its `kind`, its config and the budget the workflow gives it.
 4. For a judging, and for an entry that uses the baseline: the line `- Baseline run:` and, for a judging, the line `- Calibration set:` of `PROJECT.md` at that commit name the run and the set that the current step of the feature expects. Name both in your report. A line that still names an earlier run stops you.
@@ -50,8 +52,8 @@ Then you ask one question: may you put this label on this pull request. Only the
 ## Putting the label
 
 1. Read the head commit again. When it has changed since your report, the yes no longer holds: check again, report again and ask again.
-2. When the label is already on the pull request, remove it first (`gh pr edit <n> --remove-label <label>`).
-3. Add it (`gh pr edit <n> --add-label <label>`).
+2. When the label is already on the pull request, remove it first (`gh api -X DELETE repos/s-nahornyi-tech/WixQA-RAG/issues/<n>/labels/<label>`, with `:` written as `%3A`).
+3. Add it (`gh api repos/s-nahornyi-tech/WixQA-RAG/issues/<n>/labels -f 'labels[]=<label>'`).
 4. Find the run of `acceptance` that the label started, by its event and its head commit, and follow it to its end (`gh run watch <id>`). When no run appears within a few minutes, report that; do not add the label again.
 5. After the run has ended, remove the label, so that the pull request shows no run as pending.
 
