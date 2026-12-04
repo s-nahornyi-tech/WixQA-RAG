@@ -13,7 +13,7 @@ description: "Task list for spec 010: a new baseline with ten passages, judged"
 
 **Organization**: Grouped by user story, with three departures from the order of the stories, each for a reason. (1) Every test that can be written before the paid steps is written in one block (Phase 2) and shown red on GitHub Actions in one run (T016), before any code; this is the order of work asked for: setup, tests first with a red run, code, CI, then the paid run. (2) The 15 earlier tests of FR-009 are moved at the replacement, in User Story 2 (T027), not in Phase 2, so that they keep checking the former baseline through the line `- Baseline run:` until the owner accepts the new run (research.md, section 3). (3) The tests that need the records of this spec carry the marker `replacement`; they stay red from T016 until those records exist, are left out of CI from T021, and their green run is T035.
 
-**Roles**: Every task names its role. Tasks under a "Tests" heading belong to the testing agent, tasks under a "CI/CD" heading to the DevOps agent, the other tasks to the coding agent, unless a task names the spec agent, the orchestrator or the owner. The code review agent checks the diff against spec.md, the constitution 2.1.0 and contracts/ at the review checkpoint; that check is not a task. The tick boxes are kept by the orchestrator.
+**Roles**: Every task names its role. Tasks under a "Tests" heading belong to the testing agent, tasks under a "CI/CD" heading to the DevOps agent, the other tasks to the coding agent, unless a task names the spec agent, the orchestrator or the owner. The code review agent checks the diff against spec.md, the constitution in force (2.2.0 since the merge of `main` on 2026-12-04; 2.1.0 before) and contracts/ at the review checkpoint; that check is not a task. The tick boxes are kept by the orchestrator.
 
 ## Format: `[ID] [P?] [Story] (role) Description`
 
@@ -42,8 +42,8 @@ Rules learned from specs 3 to 009: before a label is added, the head of the pull
 
 **Purpose**: the approved documents on the branch and the marker
 
-- [x] T001 (spec agent) Record the owner's approval of 2026-12-02 in `specs/010-baseline-k10-judged/spec.md` (`a9540ee`); apply C1 to C4 to `.specify/memory/constitution.md` (version 2.1.0) and P3, P5, P6, P7 to `PROJECT.md` (`818a0cd`); write plan.md, research.md, data-model.md, contracts/, quickstart.md (`2b28587`) and this list
-- [ ] T002 (spec agent) Set the status line of issue #29 to what exists: the spec approved on 2026-12-02, the amendment 2.1.0 applied, the plan and the task list written; no test, no code, no run, no judging; no paid step has a go-ahead
+- [x] T001 (spec agent) Record the owner's approval of 2026-12-02 in `specs/010-baseline-k10-judged/spec.md` (`a9540ee`); apply C1 to C4 to `.specify/memory/constitution.md` (version 2.1.0, numbered 2.2.0 since T040) and P3, P5, P6, P7 to `PROJECT.md` (`818a0cd`); write plan.md, research.md, data-model.md, contracts/, quickstart.md (`2b28587`) and this list
+- [ ] T002 (spec agent) Set the status line of issue #29 to what exists: the spec approved on 2026-12-02, the amendment applied (2.1.0, numbered 2.2.0 since T040), the plan and the task list written; no test, no code, no run, no judging; no paid step has a go-ahead
 - [x] T002a (spec agent) Put amendments A (FR-012) and B ("Acceptance Checks", first paragraph) of plan.md, "Proposed amendments of spec.md", before the owner, one question at a time, with the recommended answer, a summary in plain words and a full translation kept outside the repository. After the owner's explicit word, write the approved words into `specs/010-baseline-k10-judged/spec.md` with the day in its status line and "Clarifications"; the orchestrator commits. Done: the owner approved both on 2026-12-03; spec.md carries their words
 - [x] T003 (DevOps agent) Add to `pyproject.toml`, `[tool.pytest.ini_options] markers`, the marker `replacement` with the text of data-model.md, "The marker `replacement`"; change no selection of any workflow; push; when the head on GitHub equals the local head, confirm that `checks` is green; report its identifier
 
@@ -188,11 +188,17 @@ T014 (Phase 2), red at T016; T007 for the numbers of the comparison.
 ### Acceptance and evidence (REQUIRED - last)
 
 - [ ] T036 (coding agent) Type every check AC-001 to AC-014 of spec.md exactly as written and report each with its outcome; AC-002 and AC-009 from the logs of T023 and T032, as they were made once; AC-007 as `python -m pytest -m "not real_data and not paid"`; none is reported as passed that was not run
-- [ ] T037 (coding agent) The evaluation run of this feature is the run of T023, recorded in `evals/runs/`. It is compared with `20261130T004700Z-exp-k10` only as the report of FR-018 (T024), which carries no decision; it is not an experiment, so its pull request names `Compared-With: none` (FR-017)
+- [ ] T037 (coding agent) The evaluation run of this feature is the run of T023, recorded in `evals/runs/`. It is compared with `20261130T004700Z-exp-k10` only as the report of FR-018 (T024), which carries no decision; it is not an experiment. Its pull request names `Run: 20261203T154719Z-baseline-k10` and `Compared-With: 20261129T223523Z-baseline`, the run the README's results section compares it with (FR-020), with no decision: constitution 2.1.0 writes `Compared-With: none` only for the first run, and prevails over the words of FR-017 until amendment F (plan.md) is decided
 - [ ] T038 (spec agent) Set the status line of issue #29 to what exists: the run, the replacement with its day, the judging, what the report prints and what it withholds, the spend; what was not done
-- [ ] T039 (coding agent) Write the description of pull request #30 to what was built and found: the amendment 2.1.0, the config, the run and its cost, the replacement, the move of the 15 checks, the added report line, the judging with TPR and TNR and the note, the figures printed or withheld, the count of `no_answer`, what was not measured (no conclusion about the effect of k on answer quality, FR-019); it ends with `Spec: specs/010-baseline-k10-judged`, `Closes #29`, `Run: <run id>`, `Compared-With: none`. Keep the pull request a draft; confirm its head on GitHub equals the local head; the owner is asked to merge only then
+- [ ] T039 (coding agent) Write the description of pull request #30 to what was built and found: the amendment 2.2.0 (approved as 2.1.0, renumbered at the merge of `main`), the config, the run and its cost, the replacement, the move of the 15 checks, the added report line, the judging with TPR and TNR and the note, the figures printed or withheld, the count of `no_answer`, what was not measured (no conclusion about the effect of k on answer quality, FR-019); it ends with `Spec: specs/010-baseline-k10-judged`, `Closes #29`, `Run: 20261203T154719Z-baseline-k10`, `Compared-With: 20261129T223523Z-baseline` (T037), and one line `Judge-Run: <judging id>` for each judging it cites, at least `20261204T085229Z-judge-001` (constitution 2.1.0, "Task tracking and commits"); nothing follows them but the footer of the agents' tool. Keep the pull request a draft; confirm its head on GitHub equals the local head; the owner is asked to merge only then
 
-> **NOTE**: the run's identifier goes into the pull request (`Run:`); `Compared-With: none` (T037).
+> **NOTE**: the run's identifier goes into the pull request (`Run:`); `Compared-With: 20261129T223523Z-baseline` (T037).
+
+### Merge of `main` (2026-12-04)
+
+- [ ] T040 (spec agent) Merge `origin/main` into the branch (a merge commit) to resolve the conflict of pull request #30 in `.specify/memory/constitution.md` and `PROJECT.md`, as the owner asked on 2026-12-04: keep the pull-request rules of version 2.1.0 from `main` (#35) and this spec's paragraph "Replacing the baseline", numbered 2.2.0 (MINOR) and dated 2026-12-04; in `PROJECT.md` the history of versions in order; plan.md and this list name 2.2.0; propose amendment F (plan.md) to the owner; correct the closing lines of the description of #30 (T037, T039)
+- [ ] T040a (spec agent) After the owner's word on amendment F, write its words into `specs/010-baseline-k10-judged/spec.md` with the day in its status line and "Clarifications"
+- [ ] T041 (testing agent) After T040a: `AC_013` in `tests/acceptance/_s10_checks.py` and the docstring and message of `tests/acceptance/test_s10_ac_013_amendment.py` read `2.2.0` where they read `2.1.0`; nothing else changes. Show it red on the tree before T040 and green on the merge; push; report the identifier of the `checks` run. Until then `checks` fails on this one test
 
 ---
 
@@ -207,6 +213,7 @@ T014 (Phase 2), red at T016; T007 for the numbers of the comparison.
 - **US3**: T031 after T030; T032 after T031 and the owner's go-ahead; T033 after T032
 - **US4**: T034 after T033; T035 after T034
 - **Acceptance and evidence**: T036 after T035; T037, T038, T039 after T036
+- **Merge of `main`**: T040 done; T040a after the owner's word on amendment F; T041 after T040a; T036 reports AC-013 after T041
 
 ### User Story Dependencies
 

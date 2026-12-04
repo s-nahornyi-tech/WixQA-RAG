@@ -2,7 +2,7 @@
 
 **Branch**: `010-baseline-k10-judged` | **Date**: 2026-12-02 | **Spec**: [spec.md](spec.md)
 
-**Input**: Feature specification from `/specs/010-baseline-k10-judged/spec.md`, approved by the owner on 2026-12-02 with all six choices answered "yes, as written", together with the amendment of the constitution to 2.1.0 and the changes to `PROJECT.md` that it lists (commits `a9540ee` and `818a0cd`)
+**Input**: Feature specification from `/specs/010-baseline-k10-judged/spec.md`, approved by the owner on 2026-12-02 with all six choices answered "yes, as written", together with the amendment of the constitution to 2.1.0 and the changes to `PROJECT.md` that it lists (commits `a9540ee` and `818a0cd`). Since the merge of `main` into the branch on 2026-12-04, the amendment is numbered 2.2.0: `main` gained version 2.1.0, the pull-request rules, first (see "Amendment F")
 
 ## Summary
 
@@ -15,7 +15,7 @@ The technical approach:
 - **The report**: one added line of `judge report`, the count of `no_answer` after the figure of *correct* (FR-016, AC-010; research.md, section 6; contracts/commands.md). It is the only change to the code.
 - **The README's results section** (amendment D): `scripts/render_results.py` and `evals/results-manifest.json` of `main` (`912ce14`) learn two baselines; each experiment stays compared with the baseline its `run.json` names; the manifest entry of the new run follows its record at once (research.md, section 11; contracts/results.md).
 - **The tiers**: a marker `replacement` for the tests that need the records of this spec, left out of CI between the red run and the records (research.md, section 5).
-- **The amendment** to 2.1.0 and P3, P5, P6, P7 of `PROJECT.md` are on the branch (`818a0cd`); P1, P2 and P4 wait for the owner's acceptance of the new run.
+- **The amendment** to 2.1.0, numbered 2.2.0 since the merge of `main` on 2026-12-04, and P3, P5, P6, P7 of `PROJECT.md` are on the branch (`818a0cd`); P1, P2 and P4 wait for the owner's acceptance of the new run.
 
 ## Technical Context
 
@@ -47,7 +47,7 @@ The technical approach:
 
 *GATE: Must pass before Phase 0 research. Re-check after Phase 1 design.*
 
-Checked against version 2.1.0, approved by the owner on 2026-12-02 and applied in `818a0cd`.
+Checked against version 2.1.0, approved by the owner on 2026-12-02 and applied in `818a0cd`. Checked again on 2026-12-04 against version 2.2.0, after the merge of `main`: `main` gained version 2.1.0 (pull request #35, the owner's decisions of 2026-12-04 on pull requests), so this spec's amendment is numbered 2.2.0, a MINOR change by "Governance" (it adds the paragraph "Replacing the baseline" to Principle VI and redefines nothing). The new rules of 2.1.0 change one row below, "Workflow: one branch, one pull request".
 
 | Rule of the constitution | Applies | How this plan meets it |
 |---|---|---|
@@ -56,7 +56,7 @@ Checked against version 2.1.0, approved by the owner on 2026-12-02 and applied i
 | III. Fixed golden set | Yes | The run and the judging are on `golden-001`; nothing on a held-out set; the comparison with `exp-k10` is on one set and carries no decision (FR-018) |
 | IV. A label belongs to one text | Yes | The judging records the hashes of what it judged, as in spec 009 |
 | V. Judge calibrated in every judging | Yes | The calibration set is judged again (choice 4, FR-012); TPR and TNR, the note, figures only at or above 0.90 (AC-010) |
-| VI. One change, one run; replacing the baseline (2.1.0) | Yes | The new run names no experiment and no combination; its config differs from `baseline-001` only in its name and `top_k`, adopted by the owner on 2026-11-30 on `20261130T004700Z-exp-k10` (AC-001, AC-003); the replacement takes effect at the owner's acceptance (T026, T029); the former baseline and every recorded run stay (AC-006); the experiments keep their baseline (FR-008, the 15 checks) |
+| VI. One change, one run; replacing the baseline (2.2.0) | Yes | The new run names no experiment and no combination; its config differs from `baseline-001` only in its name and `top_k`, adopted by the owner on 2026-11-30 on `20261130T004700Z-exp-k10` (AC-001, AC-003); the replacement takes effect at the owner's acceptance (T026, T029); the former baseline and every recorded run stay (AC-006); the experiments keep their baseline (FR-008, the 15 checks) |
 | VII. Failures are separate | Yes | An incomplete run is recorded and not accepted; an incomplete judging is recorded and never reported (Edge Cases; the recording jobs of specs 004 and 009) |
 | VIII. Breakdowns | Yes | All, single-article, multi-article, with denominators (FR-015) |
 | IX. Cost and latency | Yes | Budgets 1.00 and 2.00; cost of answering, of judging the answers and the calibration set apart; latency (FR-015) |
@@ -67,9 +67,9 @@ Checked against version 2.1.0, approved by the owner on 2026-12-02 and applied i
 | Run Record Format: written once | Yes | New folders only; AC-006 |
 | Metric Definitions | Yes | Unchanged; `no_answer` counts as 0 in `correct`, and its count is printed next to it (FR-016) |
 | Workflow: approved spec, tests first | Yes | Every check has its test, written and shown red on GitHub Actions before its implementation (T016, T028); the three checks that hold before any implementation (AC-006, AC-011, AC-013) are shown failing on a state where what they check does not hold, as amendment B of the spec, approved on 2026-12-03, says |
-| Workflow: one branch, one pull request | Yes | `010-baseline-k10-judged`, draft pull request #30, `feat(evals)`; its description ends with `Spec: specs/010-baseline-k10-judged`, `Closes #29`, `Run: <new run id>`, `Compared-With: none` (FR-017) |
+| Workflow: one branch, one pull request | Yes | `010-baseline-k10-judged`, draft pull request #30, `feat(evals)`; its description ends with `Spec: specs/010-baseline-k10-judged`, `Closes #29`, `Run: 20261203T154719Z-baseline-k10`, `Compared-With: 20261129T223523Z-baseline`, `Judge-Run: 20261204T085229Z-judge-001`. FR-017 says `Compared-With: none`; since constitution 2.1.0 (2026-12-04) that line is written only for the first run, which has nothing to compare with, and the constitution prevails ("Governance"); amendment F proposes the words of FR-017 to the owner |
 | Public texts | Yes | README, `evals/README.md`, `PROJECT.md` with the numbers of the commands and the note (AC-012) |
-| Governance | Yes | The amendment to 2.1.0 is in this pull request with its reason, version and date, and `PROJECT.md` changes with it |
+| Governance | Yes | The amendment, numbered 2.2.0 since the merge of `main` on 2026-12-04 and dated that day, is in this pull request with its reason, version and date, and `PROJECT.md` changes with it |
 
 **Result before research**: pass. **Result after design**: pass. The design adds what the spec does not name: the marker `replacement`, the line `correct, no_answer of the run:`, the reader of `- Former baseline run:` for tests, and the read of step 6 of quickstart.md. Each serves a requirement (FR-009, FR-016, FR-018, the order of work) and conflicts with no rule.
 
@@ -93,7 +93,7 @@ specs/010-baseline-k10-judged/
 │   └── requirements.md
 └── tasks.md
 
-.specify/memory/constitution.md   # 2.1.0 (C1 to C4), 818a0cd
+.specify/memory/constitution.md   # 2.1.0 (C1 to C4), 818a0cd; numbered 2.2.0 at the merge of main, 2026-12-04
 PROJECT.md                        # P3, P5, P6, P7 (818a0cd); P1, P2, P4 after the acceptance (T029, T034)
 ```
 
@@ -193,7 +193,7 @@ The plan reads them as follows. If the owner or the code review agent reads a po
 6. **The five checks of paid steps** that also contain the line `- Baseline run:` (AC-009 of spec 004, AC-007 of specs 005 and 006, AC-008 of spec 007, AC-009 of spec 008) are not in FR-009's list; they record a command typed once and stay as written (research.md, section 3).
 7. **The command texts of the 15 checks** in the specs 003 to 009 are changed with their tests (T029), so that each spec says what its test checks; FR-009 approves the change.
 8. **AC-006, AC-011 and AC-013 pass before the implementation.** AC-006 and AC-011 guard what must not change and pass from the start; AC-013 passes since `818a0cd` made the amendment, which the owner's approval required before the plan. The spec's sentence "Every check fails before the feature is implemented" is therefore not true of these three, and the constitution requires that acceptance tests fail when written ("Development Workflow", step 2). Their tests are shown failing on a state where what they check does not hold (T016: a changed copy of a recorded run, a second judging, the tree of `a9540ee` before the amendment). The owner approved **amendment B** of the spec's words on 2026-12-03 (T002a); the constitution is not changed.
-9. **The pull-request footer** names the new run as `Run:` and `Compared-With: none` (FR-017); the comparison with `exp-k10` is a report, not a decision.
+9. **The pull-request footer** names the new run as `Run:` (FR-017). FR-017 names `Compared-With: none`; constitution 2.1.0, merged from `main` on 2026-12-04, allows `none` only for the first run, so the footer names the run that the README's results section compares the new run with, the former baseline `20261129T223523Z-baseline` (FR-020), and the judging of the new run on a line `Judge-Run:`. Neither comparison, with the former baseline or with `exp-k10`, carries a decision. Amendment F proposes the words of FR-017 to the owner.
 10. **For the next spec only**: a change of the generation model adds a price entry to the config, which may change how `run make --baseline` and `run check` count the changed parameters (research.md, section 10). Not planned here.
 
 ## Amendments of spec.md (T002a)
@@ -213,6 +213,16 @@ Found on 2026-12-03 after the second judging of the former baseline (spec.md, "R
 
 Alternative: move the second judging out of the registry. It would remove a record, which the constitution forbids ("Run Record Format": written once), and the owner decided to keep it. Until T029b changes their tests, the tests of these four checks fail in the scope `full` of `acceptance` (run 47193946868: 6 tests); `checks` does not run them (`real_data`).
 
+## Amendment F (proposed on 2026-12-04, waiting for the owner)
+
+Found when `main` was merged into the branch on 2026-12-04, to resolve the conflict of pull request #30. `main` gained version 2.1.0 of the constitution (pull request #35, the pull-request rules), so this spec's amendment, approved on 2026-12-02 as 2.1.0, is numbered 2.2.0 and dated 2026-12-04 in `.specify/memory/constitution.md` and `PROJECT.md`. MINOR, as choice 6 of the spec says: it adds a paragraph and redefines nothing. Nothing is built or measured differently. Proposed words of spec.md:
+
+- Status line, choice 6 of "Clarifications", SC-005, the heading "Constitution, amendment to version 2.1.0" and the rows C4 and P3: `2.1.0` becomes `2.2.0`, with a sentence in "Clarifications" that says why. Row C4: `2.2.0`, Last Amended 2026-12-04, the day the amendment was made in the file after version 2.1.0 of `main` (before: the day of the owner's approval, 2026-12-02, which would put the date before that of 2.1.0).
+- AC-013. Before: `grep -q 'Version\*\*: 2.1.0' .specify/memory/constitution.md && grep -q 'Replacing the baseline' .specify/memory/constitution.md && grep -q 'version 2.1.0' PROJECT.md`. After: the same with `2.2.0` in both places. Its test (`tests/acceptance/_s10_checks.py`, `AC_013`, and `tests/acceptance/test_s10_ac_013_amendment.py`) is changed by the testing agent after the approval (T041). Until then the test fails in `checks`, because the constitution no longer says `Version**: 2.1.0`.
+- FR-017. Before: "The pull request names the run and, as `Compared-With`, none." After: "The pull request names the run and, as `Compared-With`, the former baseline `20261129T223523Z-baseline`, the run that the README's results section compares it with (FR-020); the comparison carries no decision. It names each judging of the new run on a line `Judge-Run:`." Reason: constitution 2.1.0 writes `Compared-With: none` only for the first run, which has nothing to compare with.
+
+Alternatives considered. Keep `2.1.0` in the spec: AC-013 would then check a number that names another amendment, and it fails. Give both amendments the number 2.1.0: two different texts would carry one version, which "Governance" forbids. Name `20261130T004700Z-exp-k10` as `Compared-With`: it is compared in FR-018 only to see whether the same config gives the same lists, and the README compares the new run with the former baseline.
+
 ## The owner's part
 
 0. Amendments A and B: approved on 2026-12-03 (T002a).
@@ -220,6 +230,7 @@ Alternative: move the second judging out of the registry. It would remove a reco
 2. Whether the new run is the baseline (T026), after reading its report and its comparison with `exp-k10`. Accepted on 2026-12-03.
 3. The go-ahead for the judging (T031): at most 2.00, estimate about 1.28, bound about 20.7 by construction. Given on 2026-12-03.
 3a. Amendment E (above): approved on 2026-12-03.
+3b. Amendment F (above): waiting.
 4. The merge of pull request #30.
 
 ## Complexity Tracking
