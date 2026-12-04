@@ -63,6 +63,8 @@ The two days are the day of the owner's acceptance. Rules: exactly one line of e
 | `- Baseline run:` | `` sed -n 's/^- Baseline run: `\([^`]*\)`, accepted by the owner on [0-9]\{4\}-[0-9]\{2\}-[0-9]\{2\}\.$/\1/p' PROJECT.md `` (unchanged, spec 003, AC-034) |
 | `- Former baseline run:` | `` sed -n 's/^- Former baseline run: `\([^`]*\)`, accepted by the owner on 2026-11-30, replaced on [0-9]\{4\}-[0-9]\{2\}-[0-9]\{2\}\.$/\1/p' PROJECT.md `` (AC-005) |
 
+*Changed on 2026-12-04, issue #37:* the checks no longer read these lines with `sed`. They read `evals/baseline.json`: the current baseline with `` jq -r '.baselines[] | select(.replaced == null) | .run' evals/baseline.json `` and the former one with `` jq -r '.baselines[] | select(.accepted == "2026-11-30") | .run' evals/baseline.json ``. `python -m wixqa_rag baseline check` reads the two lines with the readers of `src/wixqa_rag/baselines.py`, which replace those of `tests/conftest.py` named below, and confirms that they agree with the file. The table above is how the checks read the lines until then.
+
 Python readers for tests (T027, `tests/conftest.py`): beside `BASELINE_LINE` and `read_baseline_record`, a `FORMER_BASELINE_LINE`
 
 ```

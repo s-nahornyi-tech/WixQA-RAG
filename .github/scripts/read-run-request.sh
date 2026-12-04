@@ -74,7 +74,7 @@ read_baseline_file() {
     || refuse "${file} does not name exactly one current baseline, as its last entry with \"replaced\": null."
   baseline="$(jq --raw-output '.baselines[-1].run' "${file}")"
   [[ "${baseline}" =~ ^[0-9]{8}T[0-9]{6}Z-[a-z0-9]+(-[a-z0-9]+)*$ ]] \
-    || refuse "the current baseline \"${baseline}\" of ${file} is not a run identifier."
+    || refuse "the current baseline of ${file} is not a run identifier."
 }
 
 [[ "${LABEL}" == run:* ]] || refuse "it does not start with run:."

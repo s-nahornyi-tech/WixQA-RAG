@@ -17,7 +17,7 @@ The form of the file:
   identifier (spec 2); the days are real days in the form `2026-12-03`;
 - the last entry is the current baseline, and it alone has `replaced` set to `null`;
 - every other entry was replaced on the day the next entry was accepted;
-- no run is named twice.
+- no run is named twice, and no two baselines were accepted on the same day.
 
 The current baseline in a shell, with nothing installed but `jq`:
 
@@ -134,6 +134,9 @@ def parse(text: str) -> Baselines:
     runs = [entry.run for entry in entries]
     if len(set(runs)) != len(runs):
         raise BaselineFileError("a run is named twice")
+    days = [entry.accepted for entry in entries]
+    if len(set(days)) != len(days):
+        raise BaselineFileError("two baselines were accepted on the same day")
     if entries[-1].replaced is not None:
         raise BaselineFileError("the last entry, the current baseline, has a day of replacement")
     for number, (entry, following) in enumerate(zip(entries, entries[1:], strict=False), start=1):
@@ -154,7 +157,7 @@ def load(path: Path = BASELINE_FILE) -> Baselines:
     try:
         text = path.read_text(encoding="utf-8")
     except OSError as error:
-        raise BaselineFileError(f"{path.as_posix()} cannot be read ({error.strerror})") from None
+        raise BaselineFileError(f"the file cannot be read ({error.strerror})") from None
     return parse(text)
 
 
@@ -225,18 +228,36 @@ def former_line(text: str) -> ProjectLine:
     )
 
 
+def _decided_list(text: str) -> str:
+    """The lines under the heading `### Decided`, up to the next heading."""
+    lines = text.split("\n")
+    starts = [number for number, line in enumerate(lines) if line.rstrip() == "### Decided"]
+    if len(starts) != 1:
+        return ""
+    block: list[str] = []
+    for line in lines[starts[0] + 1 :]:
+        if line.startswith("#"):
+            break
+        block.append(line)
+    return "\n".join(block)
+
+
 def differences_with_project(baselines: Baselines, text: str) -> list[str]:
     """Where the text of a `PROJECT.md` and the baselines of the file disagree; empty when
     they agree.
 
-    They agree when `PROJECT.md` names the file `evals/baseline.json`; holds exactly one line
+    They agree when `PROJECT.md` names the file `evals/baseline.json` in the list under
+    `### Decided`; holds exactly one line
     `- Baseline run:` of its form, naming the current baseline and the day it was accepted;
     and, once a baseline has been replaced, exactly one line `- Former baseline run:` of its
     form, naming the baseline that the current one replaced with its two days. Before any
     replacement it holds no such line."""
     found: list[str] = []
-    if BASELINE_FILE.as_posix() not in text:
-        found.append(f"PROJECT.md does not name the file {BASELINE_FILE.as_posix()}")
+    if BASELINE_FILE.as_posix() not in _decided_list(text):
+        found.append(
+            f"PROJECT.md does not name the file {BASELINE_FILE.as_posix()} in the list under "
+            "`### Decided`"
+        )
 
     current = baselines.current
     line = baseline_line(text)
@@ -277,15 +298,33 @@ def check(
     path: Path = BASELINE_FILE, project_file: Path = PROJECT_FILE, runs_dir: Path | None = None
 ) -> int:
     """`baseline check`: the file has its form, each of its runs is in the registry, and
-    `PROJECT.md` agrees with it. Prints the baselines, every difference, and the verdict."""
+    `PROJECT.md` agrees with it. Prints the baselines, every difference, and the verdict.
+
+    A file, a `PROJECT.md` or a registry that cannot be read ends as `not carried out` (exit
+    code 2); a check that ran to the end and found a difference ends as `failed` (exit code 1),
+    as contracts/cli.md of spec 1 gives them."""
     from wixqa_rag import cli, settings
 
+    name = "baseline check"
     runs_dir = settings.RUNS_DIR if runs_dir is None else runs_dir
     try:
-        baselines = load(path)
+        file_text = path.read_text(encoding="utf-8")
+    except OSError as error:
+        cli.reason(f"{path.as_posix()} cannot be read ({error.strerror})")
+        return cli.verdict(name, "not carried out")
+    try:
+        project_text = project_file.read_text(encoding="utf-8")
+    except OSError as error:
+        cli.reason(f"{project_file.as_posix()} cannot be read ({error.strerror})")
+        return cli.verdict(name, "not carried out")
+    if not runs_dir.is_dir():
+        cli.reason(f"the run registry {runs_dir.as_posix()} is not a directory")
+        return cli.verdict(name, "not carried out")
+    try:
+        baselines = parse(file_text)
     except BaselineFileError as error:
         cli.difference(f"{path.as_posix()}: {error}")
-        return cli.verdict("baseline check", "failed")
+        return cli.verdict(name, "failed")
 
     cli.result("baseline", baselines.current.run)
     if baselines.former is not None:
@@ -295,12 +334,7 @@ def check(
         for entry in baselines.entries
         if not (runs_dir / entry.run / "run.json").is_file()
     ]
-    try:
-        text = project_file.read_text(encoding="utf-8")
-    except OSError as error:
-        found.append(f"{project_file.as_posix()} cannot be read ({error.strerror})")
-    else:
-        found.extend(differences_with_project(baselines, text))
+    found.extend(differences_with_project(baselines, project_text))
     for text in found:
         cli.difference(text)
-    return cli.verdict("baseline check", "failed" if found else "passed")
+    return cli.verdict(name, "failed" if found else "passed")

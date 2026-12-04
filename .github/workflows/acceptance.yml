@@ -1168,6 +1168,19 @@ jobs:
             uv sync --locked
           fi
 
+      # Before anything is fetched or spent (issue #37): a run whose entry names the baseline, and
+      # a judging, take the current baseline from evals/baseline.json, so this step first confirms
+      # that PROJECT.md names the same runs and days in its lines "- Baseline run:" and
+      # "- Former baseline run:". A disagreement ends the job here, and nothing is spent. The step
+      # receives no secret and writes nothing.
+      - name: Confirm that evals/baseline.json and PROJECT.md agree
+        if: ${{ steps.request.outputs.kind == 'judging' || steps.request.outputs.baseline != '' }}
+        run: |
+          if ! uv run python -m wixqa_rag baseline check; then
+            echo "::error title=baseline check: failed::evals/baseline.json and PROJECT.md do not name the same baseline; see the lines above. Nothing was spent."
+            exit 1
+          fi
+
       # As the scope "full" does: every index that has a snapshot record in the checkout is
       # brought back, wixqa-001 among them, so nothing is embedded for the index. The token only
       # reads the release. The build of a calibration set and a judging read no store, so for

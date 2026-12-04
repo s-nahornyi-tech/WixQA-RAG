@@ -158,6 +158,17 @@ def test_three_baselines_name_the_last_two_as_current_and_former():
             ),
             "was replaced on 2026-12-02",
         ),
+        (
+            text_of(
+                {
+                    "baselines": [
+                        entry(FORMER, "2026-12-03", "2026-12-03"),
+                        entry(CURRENT, "2026-12-03", None),
+                    ]
+                }
+            ),
+            "on the same day",
+        ),
     ],
     ids=[
         "not-json",
@@ -174,6 +185,7 @@ def test_three_baselines_name_the_last_two_as_current_and_former():
         "no-current",
         "two-current",
         "a-gap-between-replaced-and-accepted",
+        "two-accepted-on-one-day",
     ],
 )
 def test_a_file_that_breaks_a_rule_is_refused_with_the_rule(text, words):
@@ -287,6 +299,12 @@ def test_a_line_outside_the_list_under_decided_is_named():
     assert read.run is None
 
 
+def test_a_line_before_the_heading_decided_is_named():
+    read = baselines.baseline_line("# Project\n\n" + CURRENT_LINE + "\n\n" + project())
+    assert len(read.defects) == 1 and "### Decided" in read.defects[0]
+    assert read.run is None
+
+
 def test_two_lines_are_named():
     read = baselines.baseline_line(project(CURRENT_LINE + "\n" + CURRENT_LINE + "\n"))
     assert any("at most one" in defect for defect in read.defects)
@@ -370,6 +388,14 @@ def test_a_disagreement_is_named(text, words):
     assert found and any(words in difference for difference in found), found
 
 
+def test_a_pointer_to_the_file_outside_the_list_under_decided_does_not_count():
+    text = project(CURRENT_LINE + "\n" + FORMER_LINE + "\n", elsewhere="\n" + POINTER + "\n")
+    found = baselines.differences_with_project(baselines.parse(text_of(TWO)), text)
+    assert found == [
+        "PROJECT.md does not name the file evals/baseline.json in the list under `### Decided`"
+    ]
+
+
 def test_a_former_line_without_a_former_baseline_in_the_file_is_named():
     one = baselines.parse(text_of({"baselines": [entry(CURRENT, "2026-12-03", None)]}))
     found = baselines.differences_with_project(one, AGREEING)
@@ -444,6 +470,19 @@ def test_baseline_check_passes_on_agreeing_files(run_command, root):
     (root / "PROJECT.md").write_text(AGREEING, encoding="utf-8")
     result = run_command("python -m wixqa_rag baseline check", cwd=root)
     assert (result.exit_code, result.last_line) == (0, "baseline check: passed"), result.stdout
+
+
+def test_baseline_check_is_not_carried_out_without_the_file(run_command, root):
+    (root / "PROJECT.md").write_text(AGREEING, encoding="utf-8")
+    result = run_command("python -m wixqa_rag baseline check", cwd=root)
+    assert (result.exit_code, result.last_line) == (2, "baseline check: not carried out")
+    assert result.reasons and "evals/baseline.json cannot be read" in result.reasons[0]
+
+
+def test_baseline_check_is_not_carried_out_without_the_registry(run_command, tmp_path):
+    result = run_command(f"python -m wixqa_rag baseline check --runs-dir {tmp_path / 'none'}")
+    assert (result.exit_code, result.last_line) == (2, "baseline check: not carried out")
+    assert result.reasons and "is not a directory" in result.reasons[0]
 
 
 def test_the_project_file_of_the_repository_has_the_two_headings(repository_root):

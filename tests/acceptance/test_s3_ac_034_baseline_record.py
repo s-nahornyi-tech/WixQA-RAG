@@ -204,7 +204,8 @@ def find_baseline(run_command, repository_root):
             "AC-034 reads the record and writes nothing"
         )
 
-        entry = baselines.load(repository_root / baselines.BASELINE_FILE).accepted_on("2026-11-30")
+        recorded = baselines.load(repository_root / baselines.BASELINE_FILE)
+        entry = recorded.accepted_on("2026-11-30")
         if entry is None:
             assert (result.exit_code, result.stdout, result.stderr) == (1, "", ""), (
                 "AC-034: without the baseline the command ends with exit code 1 at "
@@ -217,6 +218,14 @@ def find_baseline(run_command, repository_root):
                 "command ended with exit code 1 and printed nothing.",
                 pytrace=False,
             )
+        disagreements = baselines.differences_with_project(
+            recorded, project_file.read_text(encoding="utf-8")
+        )
+        assert disagreements == [], (
+            "AC-034: PROJECT.md names the same run in exactly one line that starts with "
+            "`- Former baseline run: `, in the list under `### Decided` and of the form of spec "
+            f"010, FR-007, as `baseline check` confirms; got {disagreements}"
+        )
         return Baseline(entry.run, repository_root / "evals" / "runs" / entry.run, result)
 
     return find
