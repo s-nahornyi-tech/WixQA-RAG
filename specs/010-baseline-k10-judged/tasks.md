@@ -203,7 +203,7 @@ T014 (Phase 2), red at T016; T007 for the numbers of the comparison.
 ### Constitution 2.3.0 (pull request #44, 2026-12-05)
 
 - [x] T040b (spec agent) After the owner's word on amendment G (2026-12-05), write its words into `specs/010-baseline-k10-judged/spec.md` (status line, "Amendments", SC-005, AC-013) and `specs/010-baseline-k10-judged/plan.md` ("Amendment G")
-- [ ] T041a (testing agent) After T040b, on the branch of pull request #44: `AC_013` in `tests/acceptance/_s10_checks.py` reads the command of AC-013 as amended by G; the docstring, the name of the test function and its message in `tests/acceptance/test_s10_ac_013_amendment.py` say what the check now checks (the paragraph "Replacing the baseline" and the line of `PROJECT.md` that records the amendment to version 2.2.0), not a version of the constitution; nothing else changes. Show it red on a tree before the amendment (as in T016) and green on the head; push; report the identifier of the `checks` run. Until then `checks` fails on this one test
+- [x] T041a (testing agent) After T040b, on the branch of pull request #44: `AC_013` in `tests/acceptance/_s10_checks.py` reads the command of AC-013 as amended by G; the docstring, the name of the test function and its message in `tests/acceptance/test_s10_ac_013_amendment.py` say what the check now checks (the paragraph "Replacing the baseline" and the line of `PROJECT.md` that records the amendment to version 2.2.0), not a version of the constitution; nothing else changes. Show it red on a tree before the amendment (as in T016) and green on the head; push; report the identifier of the `checks` run. Until then `checks` fails on this one test. Done in `b758947` (only those two files): red in the workspace on temporary copies of the head tree, one with the paragraph `Replacing the baseline` removed and one with the line of `PROJECT.md` changed, 1 failed each (`a9540ee` is not in the shallow clone); green on the head, 1 passed; `ruff check` and `ruff format --check` passed; `checks` run 47562128000 (job 145805572846) green on `b758947` (4593 passed, 0 failed)
 
 ---
 
@@ -219,7 +219,7 @@ T014 (Phase 2), red at T016; T007 for the numbers of the comparison.
 - **US4**: T034 after T033; T035 after T034
 - **Acceptance and evidence**: T036 after T035; T037, T038, T039 after T036
 - **Merge of `main`**: T040 done; amendment F approved by the owner on 2026-12-04, T040a and T041 done; T036 reports AC-013 after T041
-- **Constitution 2.3.0**: amendment G approved by the owner on 2026-12-05, T040b done; T041a after T040b
+- **Constitution 2.3.0**: amendment G approved by the owner on 2026-12-05, T040b and T041a done
 
 ### User Story Dependencies
 
