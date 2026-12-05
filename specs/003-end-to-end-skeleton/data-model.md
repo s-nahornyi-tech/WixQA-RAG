@@ -180,6 +180,8 @@ Added on 2026-11-29 with the fourth clarification of the spec made after the app
 | Who writes it | The spec agent prepares the change of `PROJECT.md` after the owner's acceptance; the owner approves it in the pull request of spec 3 (tasks.md, T110). No command of the package reads or writes `PROJECT.md` |
 | How a command reads it | `` sed -n 's/^- Baseline run: `\([^`]*\)`, accepted by the owner on [0-9]\{4\}-[0-9]\{2\}-[0-9]\{2\}\.$/\1/p' PROJECT.md ``: it prints the run identifier, and nothing when the line is absent or has another form |
 
+*Changed on 2026-12-04, issue #37:* commands no longer read the line; they read the current baseline from `evals/baseline.json` with `` jq -r '.baselines[] | select(.replaced == null) | .run' evals/baseline.json ``, and `python -m wixqa_rag baseline check` confirms that the file and the line agree. The row above is how a command read it until then.
+
 If the owner later accepts another run in place of this one, that is a new decision of the owner, and the line is replaced, not repeated. A record of an earlier attempt stays in the registry and is not named anywhere in `PROJECT.md`.
 
 ## The steps before a run

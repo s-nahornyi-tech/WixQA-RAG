@@ -1,8 +1,8 @@
 r"""Acceptance test of check AC-017 (specs/009-judge-and-calibration/spec.md, "Acceptance
 Checks"; task T050).
 
-    r=$(sed -n 's/^- Former baseline run: `\([^`]*\)`, accepted by the owner on 2026-11-30,
-      replaced on [0-9]\{4\}-[0-9]\{2\}-[0-9]\{2\}\.$/\1/p' PROJECT.md)
+    r=$(jq -r '.baselines[] | select(.accepted == "2026-11-30") | .run'
+      evals/baseline.json)
     && python -m wixqa_rag judge report --run "$r" --judging 20261201T161935Z-judge-001
        --threshold none
 
@@ -27,6 +27,10 @@ Since amendment E of spec 010 (approved by the owner on 2026-12-03; its tasks.md
 former baseline has two judgings, `20261201T161935Z-judge-001` and the second judging
 `20261203T165018Z-judge-001` of 2026-12-03, and this check names the first: the command types
 `--judging 20261201T161935Z-judge-001` (it typed `--judging "$(ls evals/runs/"$r"/judgings)"`).
+
+Since 2026-12-04 (issue #37) the check reads the former baseline, the baseline accepted on
+2026-11-30, from `evals/baseline.json` and no longer from the line `- Former baseline run:` of
+`PROJECT.md`; `python -m wixqa_rag baseline check` confirms that the file and the line agree.
 """
 
 import re

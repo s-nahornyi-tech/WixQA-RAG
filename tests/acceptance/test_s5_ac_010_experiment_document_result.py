@@ -42,6 +42,10 @@ The command reads the registry of the study and the two experiment documents, an
 nothing. Until the run is recorded and section 7 is written (tasks.md, T037 to T039),
 `experiment.md` names no experiment run and the command ends with exit code 1. The test
 carries the marker `experiment` and is left out of every tier until T040.
+
+Since 2026-12-04 (issue #37) the check reads the former baseline, the baseline accepted on
+2026-11-30, from `evals/baseline.json` and no longer from the line `- Former baseline run:` of
+`PROJECT.md`; `python -m wixqa_rag baseline check` confirms that the file and the line agree.
 """
 
 import re
@@ -65,8 +69,7 @@ THIS_DOCUMENT = Path("specs/005-exp-title-in-passage/experiment.md")
 SPEC_004_DOCUMENT = Path("specs/004-exp-more-passages/experiment.md")
 
 AC_009 = (
-    "b=$(sed -n 's/^- Former baseline run: `\\([^`]*\\)`, accepted by the owner on 2026-11-30,"
-    " replaced on [0-9]\\{4\\}-[0-9]\\{2\\}-[0-9]\\{2\\}\\.$/\\1/p' PROJECT.md)"
+    "b=$(jq -r '.baselines[] | select(.accepted == \"2026-11-30\") | .run' evals/baseline.json)"
     " && e=$(sed -n 's/^- Experiment run: `\\([^`]*\\)`$/\\1/p'"
     " specs/005-exp-title-in-passage/experiment.md)"
     ' && test "$b" = 20261129T223523Z-baseline && test -n "$e"'

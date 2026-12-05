@@ -12,8 +12,8 @@
 # - "run:baseline": the fixed request of spec 3, the run of evals/configs/baseline-001.json named
 #   "baseline", naming no baseline; no file is read. Its artifact is "baseline-run".
 # - "run:<name>", any other name of a run: the entry <name> of specs/<branch>/runs.json, with its
-#   config evals/configs/<config>.json and, when the entry says "baseline": true, the run that
-#   the line "- Baseline run:" of PROJECT.md names. Its artifact is "run-<name>". An entry has
+#   config evals/configs/<config>.json and, when the entry says "baseline": true, the current
+#   baseline of evals/baseline.json. Its artifact is "run-<name>". An entry has
 #   the kind "run" when it says "kind": "run" or names no kind.
 # - "run:<name>" whose entry has "kind": "depth": a depth check named <name>. The entry has no
 #   config and no baseline; the question set and the index are fixed in the workflow. The outputs
@@ -23,12 +23,12 @@
 #   a name, size an even whole number from 2, seed a whole number from 0. The outputs are the kind
 #   "calibration", the name, question_set, size, seed and the artifact "calibration-<name>". No
 #   line of PROJECT.md is read: the line "- Calibration set:" is added only after the build.
-# - "run:<name>" whose entry has "kind": "judging": a judging named <name> of the run that the
-#   line "- Baseline run:" of PROJECT.md names, on the calibration set that its line
-#   "- Calibration set:" names. The entry has exactly the fields kind, name and judge_config:
-#   judge_config a name, and evals/judges/<judge_config>.json exists. PROJECT.md has exactly one
-#   line "- Baseline run:" of the form of spec 3 and exactly one line "- Calibration set:" of the
-#   form of AC-016 of spec 009. The outputs are the kind "judging", the name, the judge config
+# - "run:<name>" whose entry has "kind": "judging": a judging named <name> of the current
+#   baseline of evals/baseline.json, on the calibration set that the line "- Calibration set:" of
+#   PROJECT.md names. The entry has exactly the fields kind, name and judge_config: judge_config a
+#   name, and evals/judges/<judge_config>.json exists. evals/baseline.json names exactly one
+#   current baseline, and PROJECT.md has exactly one line "- Calibration set:" of the form of
+#   AC-016 of spec 009. The outputs are the kind "judging", the name, the judge config
 #   evals/judges/<judge_config>.json and the artifact "judging-<name>".
 #
 # Anything else fails with an error that names the label, and no output is written. The outputs
@@ -57,17 +57,24 @@ is_a_name() {
   [[ "$1" =~ ${name_form} ]] && [ "${#1}" -le 40 ]
 }
 
-# Sets "baseline" to the run that the line "- Baseline run:" of PROJECT.md names: the expression
-# of AC-034 of specs/003-end-to-end-skeleton/spec.md, on exactly one line. Refuses when there is
-# not exactly one such line, or when it does not have the form of spec 3, FR-026. It is called
-# directly, never inside $( ), so that a refusal is printed and ends the script.
-read_baseline_of_project() {
-  local lines
-  lines="$(grep --count '^- Baseline run: ' PROJECT.md || true)"
-  [ "${lines}" = "1" ] || refuse "PROJECT.md holds ${lines} lines that start with \"- Baseline run: \", not one."
-  baseline="$(sed -n 's/^- Baseline run: `\([^`]*\)`, accepted by the owner on [0-9]\{4\}-[0-9]\{2\}-[0-9]\{2\}\.$/\1/p' PROJECT.md)"
+# Sets "baseline" to the current baseline of evals/baseline.json: the one entry whose "replaced"
+# is null, which is the last entry (src/wixqa_rag/baselines.py gives the whole form of the file;
+# "python -m wixqa_rag baseline check" checks it and its agreement with PROJECT.md in "checks").
+# Refuses when the file is missing or not JSON, when it has not exactly one such entry, when that
+# entry is not the last, or when its run is not a run identifier. It is called directly, never
+# inside $( ), so that a refusal is printed and ends the script.
+read_baseline_file() {
+  local file="evals/baseline.json"
+  [ -f "${file}" ] || refuse "${file} does not exist."
+  jq --exit-status '
+    type == "object" and (.baselines | type == "array" and length >= 1)
+    and ([.baselines[] | select(.replaced == null)] | length == 1)
+    and (.baselines[-1].replaced == null)
+  ' "${file}" > /dev/null 2>&1 \
+    || refuse "${file} does not name exactly one current baseline, as its last entry with \"replaced\": null."
+  baseline="$(jq --raw-output '.baselines[-1].run' "${file}")"
   [[ "${baseline}" =~ ^[0-9]{8}T[0-9]{6}Z-[a-z0-9]+(-[a-z0-9]+)*$ ]] \
-    || refuse "the line \"- Baseline run:\" of PROJECT.md does not have the form of spec 3, FR-026."
+    || refuse "the current baseline of ${file} is not a run identifier."
 }
 
 [[ "${LABEL}" == run:* ]] || refuse "it does not start with run:."
@@ -162,9 +169,10 @@ else
       || refuse "the judge config \"${judge_name}\" of the entry ${name} is not a name of a judge config."
     judge_config="evals/judges/${judge_name}.json"
     [ -f "${judge_config}" ] || refuse "${judge_config}, the judge config of the entry ${name}, does not exist."
-    # The run that is judged and the calibration set it is judged with, as AC-016 of
-    # specs/009-judge-and-calibration/spec.md reads them: exactly one line of each.
-    read_baseline_of_project
+    # The run that is judged, the current baseline of evals/baseline.json, and the calibration
+    # set it is judged with, from exactly one line "- Calibration set:" of PROJECT.md, as AC-016 of
+    # specs/009-judge-and-calibration/spec.md reads it.
+    read_baseline_file
     lines="$(grep --count '^- Calibration set: ' PROJECT.md || true)"
     [ "${lines}" = "1" ] || refuse "PROJECT.md holds ${lines} lines that start with \"- Calibration set: \", not one."
     calibration="$(sed -n 's/^- Calibration set: `\([^`]*\)`.*$/\1/p' PROJECT.md)"
@@ -188,7 +196,7 @@ else
 
   baseline=""
   if [ "$(jq --raw-output --arg name "${name}" '.runs[] | select(.name == $name) | .baseline' "${requests}")" = "true" ]; then
-    read_baseline_of_project
+    read_baseline_file
   fi
   artifact="run-${name}"
 fi
