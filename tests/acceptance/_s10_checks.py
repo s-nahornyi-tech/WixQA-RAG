@@ -87,9 +87,8 @@ AC_011 = (
 
 # AC-013.
 AC_013 = (
-    r"grep -q 'Version\*\*: 2.2.0' .specify/memory/constitution.md"
-    r" && grep -q 'Replacing the baseline' .specify/memory/constitution.md"
-    r" && grep -q 'version 2.2.0' PROJECT.md"
+    r"grep -q 'Replacing the baseline' .specify/memory/constitution.md"
+    r" && grep -q 'the amendment to version 2.2.0, approved by the owner' PROJECT.md"
 )
 
 # spec 009, FR-012: the line every report of a judging prints.

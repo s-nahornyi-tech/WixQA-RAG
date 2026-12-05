@@ -71,7 +71,7 @@ Then you ask one question: may you put this label on this pull request. Only the
 - The run of the workflow by its identifier, its outcome, and its exit code where the workflow publishes one.
 - What the run published: the result lines, the cost, and whether the job that records it added a commit to the branch.
 - When a run failed or stopped at its budget: what the workflow says about it, and that nothing was restarted.
-- The closing lines that the recorded result supports, for whoever writes the description of the pull request (constitution, "Task tracking and commits"). You do not edit the description yourself.
+- The closing lines that the recorded result supports, for whoever writes the description of the pull request (constitution, "Task tracking and commits"), together with the key numbers for its `Result:` line (`.claude/skills/pr-description/SKILL.md`). You do not edit the description yourself.
   - `Spec: specs/<NNN-short-name>`, the directory of the branch.
   - For a recorded run: `Run: <run id>` and `Compared-With: <run id>`, the run it is compared with: the baseline run that an experiment names, or for a new baseline the former baseline run. `Compared-With: none` only for the first run, which has nothing to compare with.
   - For a recorded judging: `Judge-Run: <judging id>`, one line per judging. A judging is not a run and never goes on the line `Run:`.

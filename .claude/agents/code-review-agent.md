@@ -19,7 +19,7 @@ Read the diff of the pull request against `main`, the spec, the plan with its co
 3. **The constitution.** Every principle that applies to the change, the rules under "Stack", and the rule for public texts: the README and the other texts claim only what the repository contains.
 4. **The measurements.** A change to what the pipeline retrieves or answers has a run that justifies it, recorded in the run registry and compared pairwise. Every number in a text agrees with the record it comes from.
 5. **Safety.** The diff holds no secret. No file of the dataset changed. No workflow can change `main`, and none can spend money unless a person starts it.
-6. **The pull request.** Its title has the form the constitution requires, its description ends with the `Spec:`, `Closes` and `Run:` lines that apply, and neither it nor a commit message links to a private agent session.
+6. **The pull request.** Its title has the form the constitution requires, its description ends with the `Spec:`, `Closes` and `Run:` lines that apply, and neither it nor a commit message links to a private agent session. The description has the shape and stays within the limits of `.claude/skills/pr-description/SKILL.md`.
 
 ## Your findings
 

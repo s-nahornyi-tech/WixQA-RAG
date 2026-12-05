@@ -397,7 +397,9 @@ calibration threshold. The owner makes the decisions listed under "Open" in
 - A pull-request title follows Conventional Commits 1.0.0, `type(scope): summary`. The types are
   `feat`, `fix`, `docs`, `test`, `refactor`, `ci`, `chore`, and `exp` for an experiment: a run
   together with the decision it supports. The scope is optional, one word without spaces, and
-  names the area, for example `corpus`, `evals`, `pipeline`, `judge` or `app`.
+  names the area, for example `corpus`, `evals`, `pipeline`, `judge` or `app`. A pull request
+  whose changed files all lie under `.claude/agents/` has the title `chore(agents): ...`; one
+  whose changed files all lie under `.claude/skills/` has the title `chore(skills): ...`.
 - Branches have one of two forms (owner's decision of 2026-12-04). A short name is lowercase
   letters and digits, in groups joined by single hyphens.
   - A spec has one branch, named like the spec's directory (`NNN-short-name`), and reaches `main`
@@ -406,6 +408,21 @@ calibration threshold. The owner makes the decisions listed under "Open" in
   - A change outside any spec has a branch `<type>/<short-name>`, whose `<type>` is the type of
     the pull request's title: for example `ci/pr-convention-check` for a title `ci(checks): ...`,
     or `docs/readme-results-section` for a title `docs(readme): ...`.
+- A pull-request description is a short note for a reader of the history: it becomes the body of
+  a commit on `main`, which `git log` shows as plain text. Above its closing lines it has, in
+  this order, each part a paragraph of its own:
+  1. what the pull request changes, in one to three sentences, without a label;
+  2. `Why:`, in one to three sentences;
+  3. `Result:`, only when the pull request cites a run or a judging: one or two sentences with
+     the key numbers and the decision;
+  4. `Details:`, the paths of the files that hold the full story, such as the spec,
+     `experiment.md` or the run's folder.
+
+  That text has at most 200 words and at most 30 non-empty lines, and holds no markdown table,
+  no heading, no line `🤖 Generated with ...` and no list of the branch's commits. A full report
+  goes into a file of the repository, never into the description. The skill
+  `.claude/skills/pr-description/SKILL.md` gives these rules with an example, and
+  `.github/pull_request_template.md` gives the empty form.
 - A pull-request description ends with its closing lines, in this order:
   1. `Spec: specs/<NNN-short-name>`, or `Spec: none` for a change outside any spec. On a spec
      branch it names the directory of that branch.
@@ -471,4 +488,4 @@ been measured yet. A public text claims only what the repository contains at tha
   review agent checks every pull request against the principles. A violation blocks the merge
   until the change is corrected or the constitution is amended.
 
-**Version**: 2.2.0 | **Ratified**: 2026-11-23 | **Last Amended**: 2026-12-04
+**Version**: 2.3.0 | **Ratified**: 2026-11-23 | **Last Amended**: 2026-12-05
