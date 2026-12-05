@@ -223,6 +223,15 @@ Found when `main` was merged into the branch on 2026-12-04, to resolve the confl
 
 Alternatives considered. Keep `2.1.0` in the spec: AC-013 would then check a number that names another amendment, and it fails. Give both amendments the number 2.1.0: two different texts would carry one version, which "Governance" forbids. Name `20261130T004700Z-exp-k10` as `Compared-With`: it is compared in FR-018 only to see whether the same config gives the same lists, and the README compares the new run with the former baseline.
 
+## Amendment G (approved by the owner on 2026-12-05)
+
+Found on 2026-12-05: pull request #44 amends the constitution from 2.2.0 to 2.3.0 (the shape of a pull-request description), and the test of AC-013 (`tests/acceptance/test_s10_ac_013_amendment.py`) fails in `checks`, because AC-013 and SC-005 require the constitution to be at version 2.2.0. Any later amendment breaks them in the same way. Approved by the owner on 2026-12-05 (translated: "I approve"), inside pull request #44. Nothing is built or measured differently, and no requirement changes. Words of spec.md:
+
+- AC-013. Before: `grep -q 'Version\*\*: 2.2.0' .specify/memory/constitution.md && grep -q 'Replacing the baseline' .specify/memory/constitution.md && grep -q 'version 2.2.0' PROJECT.md`. After: `grep -q 'Replacing the baseline' .specify/memory/constitution.md && grep -q 'the amendment to version 2.2.0, approved by the owner' PROJECT.md`. Checked on 2026-12-05 at `397c77c`: the constitution holds `Replacing the baseline` once, `PROJECT.md` holds exactly one line with `the amendment to version 2.2.0, approved by the owner`, and the command exits with code 0. Its test (`tests/acceptance/_s10_checks.py`, `AC_013`, and `tests/acceptance/test_s10_ac_013_amendment.py`) is changed by the testing agent after the approval (T041a). Until then the test fails in `checks` on the head of pull request #44.
+- SC-005. Before: "The constitution is at version 2.2.0 with the text approved by the owner, and `PROJECT.md` has the changes listed here." After: "The constitution holds the amendment of version 2.2.0 with the text approved by the owner, and `PROJECT.md` records that amendment and has the changes listed here."
+
+Alternatives considered. Write `2.3.0` into AC-013: the next amendment breaks it again, and the check would name a version that is not this spec's. Drop the version line from the command and keep `version 2.2.0` for `PROJECT.md`: that text stands in the history of versions whatever the current version is, but it does not say that the owner approved it; the line of the amendment does.
+
 ## The owner's part
 
 0. Amendments A and B: approved on 2026-12-03 (T002a).
@@ -231,6 +240,7 @@ Alternatives considered. Keep `2.1.0` in the spec: AC-013 would then check a num
 3. The go-ahead for the judging (T031): at most 2.00, estimate about 1.28, bound about 20.7 by construction. Given on 2026-12-03.
 3a. Amendment E (above): approved on 2026-12-03.
 3b. Amendment F (above): approved on 2026-12-04 (T040a).
+3c. Amendment G (above): approved on 2026-12-05 (T040b).
 4. The merge of pull request #30.
 
 ## Complexity Tracking
