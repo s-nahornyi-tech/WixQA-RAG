@@ -1,7 +1,7 @@
 """Acceptance test of check AC-010 (specs/004-exp-more-passages/spec.md, "Acceptance Checks").
 
-    b=$(sed -n 's/^- Former baseline run: `\\([^`]*\\)`, accepted by the owner on
-      2026-11-30, replaced on [0-9]\\{4\\}-[0-9]\\{2\\}-[0-9]\\{2\\}\\.$/\\1/p' PROJECT.md)
+    b=$(jq -r '.baselines[] | select(.accepted == "2026-11-30") | .run'
+      evals/baseline.json)
     && e=$(sed -n 's/^- Experiment run: `\\([^`]*\\)`$/\\1/p'
       specs/004-exp-more-passages/experiment.md)
     && test "$b" = 20261129T223523Z-baseline && test -n "$e"
@@ -27,6 +27,10 @@ once the record of the experiment run is on the branch and `experiment.md` names
 (tasks.md, T034 and T036): until then the line reads `- Experiment run: not made yet`, which
 the expression does not match, so `test -n "$e"` ends the command with exit code 1. The test
 carries the marker `experiment` and is left out of every tier until T037.
+
+Since 2026-12-04 (issue #37) the check reads the former baseline, the baseline accepted on
+2026-11-30, from `evals/baseline.json` and no longer from the line `- Former baseline run:` of
+`PROJECT.md`; `python -m wixqa_rag baseline check` confirms that the file and the line agree.
 """
 
 import json
@@ -38,8 +42,7 @@ pytestmark = pytest.mark.experiment
 BASELINE = "20261129T223523Z-baseline"
 
 COMMAND = (
-    "b=$(sed -n 's/^- Former baseline run: `\\([^`]*\\)`, accepted by the owner on 2026-11-30,"
-    " replaced on [0-9]\\{4\\}-[0-9]\\{2\\}-[0-9]\\{2\\}\\.$/\\1/p' PROJECT.md)"
+    "b=$(jq -r '.baselines[] | select(.accepted == \"2026-11-30\") | .run' evals/baseline.json)"
     " && e=$(sed -n 's/^- Experiment run: `\\([^`]*\\)`$/\\1/p'"
     " specs/004-exp-more-passages/experiment.md)"
     ' && test "$b" = 20261129T223523Z-baseline && test -n "$e"'

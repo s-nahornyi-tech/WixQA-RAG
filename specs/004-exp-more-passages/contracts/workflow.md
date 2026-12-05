@@ -32,3 +32,7 @@ What changes with the name: the run identifier that the job accepts ends with `-
 ## The marker `experiment`
 
 `pyproject.toml` adds `experiment: needs the recorded runs of an experiment and its experiment document`. `checks.yml` and the scopes `example` and `full` add `and not experiment` to their selection until the records of this feature and section 7 of `experiment.md` are on the branch; then the exclusion is removed in a commit of its own.
+
+## Changed on 2026-12-04: the baseline file
+
+By the owner's decision of 2026-12-04 (issue #37), `.github/scripts/read-run-request.sh` and the step of `.github/workflows/acceptance.yml` that reads the run of a judging take the current baseline from `evals/baseline.json` (the one entry whose `replaced` is `null`) instead of the line `- Baseline run:` of `PROJECT.md`. A request refuses, before anything is installed, when that file is missing or does not name exactly one current baseline. Before anything is fetched or spent, the job of such a run or judging runs `python -m wixqa_rag baseline check`, which stops it when the file and the lines of `PROJECT.md` do not name the same runs and days; `checks` runs the same check on every pull request. So the run that is used is the one the text above names. Nothing else in this contract changes.

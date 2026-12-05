@@ -12,6 +12,8 @@ import json
 import re
 from pathlib import Path
 
+from wixqa_rag import baselines
+
 REPOSITORY = Path(__file__).resolve().parents[2]
 DATA = REPOSITORY / "data"
 RUN = "20261101T100000Z-example-a"
@@ -155,13 +157,13 @@ def block_ending_with(result, verdict_start: str) -> list[str]:
 
 # --- The checks of User Story 4 on the study's records (AC-016 to AC-018) -----------------------
 
-# The two shell assignments of AC-016 to AC-018: the run that PROJECT.md names in its line
-# "- Former baseline run:" (since spec 010, FR-009, with the shell expression of its AC-005; the
-# line "- Baseline run:" names the new baseline after the replacement), and the calibration set
-# of its line "- Calibration set:".
+# The two shell assignments of AC-016 to AC-018: the baseline that `evals/baseline.json` records
+# as accepted on 2026-11-30, the run of the judging of spec 009 and the former baseline since spec
+# 010 (the checks read the line "- Former baseline run:" of PROJECT.md from spec 010, FR-009, until
+# 2026-12-04, and the file since then, issue #37), and the calibration set of the line
+# "- Calibration set:" of PROJECT.md.
 BASELINE_RUN = (
-    r"r=$(sed -n 's/^- Former baseline run: `\([^`]*\)`, accepted by the owner on 2026-11-30,"
-    r" replaced on [0-9]\{4\}-[0-9]\{2\}-[0-9]\{2\}\.$/\1/p' PROJECT.md)"
+    "r=$(jq -r '.baselines[] | select(.accepted == \"2026-11-30\") | .run' evals/baseline.json)"
 )
 # The judging of AC-016 to AC-018, named since amendment E of spec 010 (approved by the owner on
 # 2026-12-03): the former baseline has two judgings since the second judging
@@ -183,22 +185,12 @@ PROJECT = REPOSITORY / "PROJECT.md"
 
 
 def baseline_run_of_project() -> str:
-    """The run of the judging of spec 009, the former baseline since spec 010 (FR-009), read
-    with the expression of `BASELINE_RUN`: the one line `- Former baseline run: \\`<id>\\`,
-    accepted by the owner on 2026-11-30, replaced on <day>.`"""
-    found = [
-        match.group(1)
-        for line in PROJECT.read_text(encoding="utf-8").split("\n")
-        if (
-            match := re.fullmatch(
-                r"- Former baseline run: `([^`]*)`, accepted by the owner on 2026-11-30,"
-                r" replaced on [0-9]{4}-[0-9]{2}-[0-9]{2}\.",
-                line,
-            )
-        )
-    ]
-    assert len(found) == 1, f"PROJECT.md names one former baseline run; got {found}"
-    return found[0]
+    """The run of the judging of spec 009, the former baseline since spec 010 (FR-009): the
+    baseline that `evals/baseline.json` records as accepted on 2026-11-30, as `BASELINE_RUN`
+    reads it."""
+    entry = baselines.load(REPOSITORY / baselines.BASELINE_FILE).accepted_on("2026-11-30")
+    assert entry is not None, "evals/baseline.json names one baseline accepted on 2026-11-30"
+    return entry.run
 
 
 def calibration_set_of_project() -> str | None:

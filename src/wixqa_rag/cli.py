@@ -1,7 +1,7 @@
 """The command line, `python -m wixqa_rag` (contracts/cli.md, "General rules").
 
-The frame: the groups `dataset`, `index`, `set`, `run`, `retrieval`, `rerank`, `calibration`
-and `judge`, the kinds
+The frame: the groups `dataset`, `index`, `set`, `run`, `retrieval`, `rerank`, `calibration`,
+`judge` and `baseline`, the kinds
 of output line, and the mapping of every outcome to an exit code.
 
 A command is added to its group in `build_parser` with `_add_command`: the start of its
@@ -331,6 +331,12 @@ def _judge_report(arguments: argparse.Namespace) -> int:
         arguments.sets_dir,
         arguments.runs_dir,
     )
+
+
+def _baseline_check(arguments: argparse.Namespace) -> int:
+    from wixqa_rag import baselines
+
+    return baselines.check(runs_dir=arguments.runs_dir)
 
 
 def _add_calibration_dir(command) -> None:
@@ -822,6 +828,23 @@ def build_parser() -> argparse.ArgumentParser:
         help="the data directory; without it, the default data directory",
     )
     _add_registry(report_judging)
+
+    baseline = _add_group(
+        groups, "baseline", "The baselines of the study, recorded in evals/baseline.json."
+    )
+    check_baseline = _add_command(
+        baseline,
+        "check",
+        "baseline check",
+        _baseline_check,
+        "Check evals/baseline.json, its runs in the registry, and that PROJECT.md agrees with it.",
+    )
+    check_baseline.add_argument(
+        "--runs-dir",
+        type=Path,
+        metavar="DIR",
+        help=f"the run registry; without it, {settings.RUNS_DIR.as_posix()}",
+    )
     return parser
 
 

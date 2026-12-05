@@ -7,15 +7,17 @@ Covers specs/004-exp-more-passages/contracts/workflow.md and data-model.md, "The
 - `run:baseline` gives the fixed request of spec 3 (`evals/configs/baseline-001.json`, the
   name `baseline`, no baseline, the artifact `baseline-run`) and reads no file;
 - `run:<name>` gives the entry `<name>` of `specs/<branch>/runs.json`: its config
-  `evals/configs/<config>.json` and, with `"baseline": true`, the run that the line
-  `- Baseline run:` of `PROJECT.md` names; the artifact `run-<name>`;
+  `evals/configs/<config>.json` and, with `"baseline": true`, the current baseline of
+  `evals/baseline.json` (until 2026-12-04 the run that the line `- Baseline run:` of
+  `PROJECT.md` named; issue #37); the artifact `run-<name>`;
 - anything else is refused: exit code 1, an `::error` line that names the label, and no
   output written.
 
 The script runs as the workflow runs it: `bash`, from the root of a checkout, with `LABEL`,
 `BRANCH` and `GITHUB_OUTPUT` in its environment. Each test makes a temporary Git checkout with
-stand-in files written here (a `PROJECT.md` with one baseline line, a request file and two
-configs whose content does not matter to the script), so no file of the repository is read
+stand-in files written here (a `PROJECT.md` with no baseline line, an `evals/baseline.json`
+with one current baseline, a request file and two configs whose content does not matter to
+the script), so no file of the repository is read
 but the script itself. It needs `bash`, `jq`, `grep` and `sed`, as the runner has them; no
 network, no key.
 """
@@ -31,7 +33,15 @@ import pytest
 SCRIPT = Path(__file__).resolve().parents[2] / ".github" / "scripts" / "read-run-request.sh"
 BRANCH = "004-exp-more-passages"
 BASELINE = "20261129T223523Z-baseline"
-BASELINE_LINE = f"- Baseline run: `{BASELINE}`, accepted by the owner on 2026-11-30."
+
+
+def baseline_file(*entries: tuple[str, str, str | None]) -> str:
+    """The text of an `evals/baseline.json` with the entries (run, accepted, replaced)."""
+    items = [{"run": run, "accepted": day, "replaced": end} for run, day, end in entries]
+    return json.dumps({"baselines": items}, indent=2) + "\n"
+
+
+BASELINE_FILE = baseline_file((BASELINE, "2026-11-30", None))
 REQUESTS = {
     "runs": [
         {"name": "baseline-repeat", "config": "baseline-001", "baseline": False},
@@ -71,9 +81,19 @@ class Checkout:
         file.parent.mkdir(parents=True, exist_ok=True)
         file.write_text(text, encoding="utf-8")
 
-    def stand_ins(self, requests: object = REQUESTS, project: str | None = None) -> None:
-        """`PROJECT.md`, `specs/<branch>/runs.json` and the two configs."""
-        self.write("PROJECT.md", project if project is not None else f"# P\n\n{BASELINE_LINE}\n")
+    def stand_ins(
+        self,
+        requests: object = REQUESTS,
+        project: str | None = None,
+        baselines: str | None = BASELINE_FILE,
+    ) -> None:
+        """`PROJECT.md`, `evals/baseline.json` (none when `baselines` is None),
+        `specs/<branch>/runs.json` and the two configs."""
+        self.write("PROJECT.md", project if project is not None else "# P\n")
+        if baselines is not None:
+            self.write("evals/baseline.json", baselines)
+        else:
+            (self.root / "evals" / "baseline.json").unlink(missing_ok=True)
         text = requests if isinstance(requests, str) else json.dumps(requests, indent=2) + "\n"
         self.write(f"specs/{BRANCH}/runs.json", text)
         for name in ("baseline-001", "exp-k10"):
@@ -245,23 +265,47 @@ def test_a_config_file_that_does_not_exist_is_refused(checkout):
 
 
 @pytest.mark.parametrize(
-    "project",
+    "baselines",
     [
-        f"# P\n\n{BASELINE_LINE}\n{BASELINE_LINE}\n",
-        "# P\n\nno line\n",
-        f"# P\n\n- Baseline run: `{BASELINE}`, accepted by the owner.\n",
-        "# P\n\n- Baseline run: `not a run`, accepted by the owner on 2026-11-30.\n",
+        None,
+        "not JSON\n",
+        '{"baselines": []}\n',
+        baseline_file((BASELINE, "2026-11-30", "2026-12-03")),
+        baseline_file((BASELINE, "2026-11-30", None), ("20261203T154719Z-k10", "2026-12-03", None)),
+        baseline_file((BASELINE, "2026-11-30", None), ("20261203T154719Z-k10", "2026-12-03", "x")),
+        baseline_file(("not a run", "2026-11-30", None)),
     ],
-    ids=["two-lines", "no-line", "no-day", "not-a-run-identifier"],
+    ids=[
+        "no-file",
+        "not-json",
+        "no-entry",
+        "no-current",
+        "two-current",
+        "current-not-last",
+        "not-a-run-identifier",
+    ],
 )
-def test_a_baseline_line_not_of_its_form_is_refused(checkout, project):
-    checkout.stand_ins(project=project)
-    assert_refused(checkout.run("run:exp-k10"), "run:exp-k10")
+def test_a_baseline_file_without_one_current_baseline_is_refused(checkout, baselines):
+    checkout.stand_ins(baselines=baselines)
+    done = checkout.run("run:exp-k10")
+    assert_refused(done, "run:exp-k10")
+    assert "evals/baseline.json" in done.stdout, done.stdout
 
 
-def test_a_bad_baseline_line_does_not_matter_to_an_entry_without_a_baseline(checkout):
-    """`PROJECT.md` is read only for an entry with `"baseline": true`."""
-    checkout.stand_ins(project="# P\n\nno line\n")
+def test_the_baseline_line_of_project_md_is_not_read(checkout):
+    """The baseline comes from `evals/baseline.json`, whatever `PROJECT.md` says (issue #37)."""
+    checkout.stand_ins(
+        project="# P\n\n- Baseline run: `20261203T154719Z-other`, accepted by the owner on "
+        "2026-12-03.\n"
+    )
+    done = checkout.run("run:exp-k10")
+    assert done.returncode == 0, done.stdout + done.stderr
+    assert done.outputs["baseline"] == BASELINE
+
+
+def test_a_missing_baseline_file_does_not_matter_to_an_entry_without_a_baseline(checkout):
+    """`evals/baseline.json` is read only for an entry with `"baseline": true`."""
+    checkout.stand_ins(baselines=None)
     done = checkout.run("run:baseline-repeat")
     assert done.returncode == 0, done.stdout + done.stderr
 
@@ -296,7 +340,7 @@ def requests_only(checkout: Checkout, requests: object, project: str = "# P\n\nn
 def test_a_depth_entry_gives_its_kind_its_name_and_its_artifact(checkout):
     """contracts/workflow.md: `run:<name>` of an entry of kind `depth` gives exactly `kind`,
     `name` and `artifact` `depth-<name>`; no config, no baseline. It needs no config file, and
-    a `- Baseline run:` line that is not of the form does not matter to it."""
+    `evals/baseline.json` is not read for it."""
     requests_only(checkout, {"runs": [DEPTH]})
     done = checkout.run("run:depth")
     assert done.returncode == 0, done.stdout + done.stderr

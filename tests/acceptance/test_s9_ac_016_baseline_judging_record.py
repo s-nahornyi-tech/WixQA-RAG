@@ -4,8 +4,8 @@ Checks"; task T049).
 AC-016 is the command of a workflow job, made once, with the owner's go-ahead (plan.md, "Points
 the spec leaves open", 12; contracts/workflow.md, the label `run:judge-001`):
 
-    r=$(sed -n 's/^- Former baseline run: `\([^`]*\)`, accepted by the owner on 2026-11-30,
-      replaced on [0-9]\{4\}-[0-9]\{2\}-[0-9]\{2\}\.$/\1/p' PROJECT.md)
+    r=$(jq -r '.baselines[] | select(.accepted == "2026-11-30") | .run'
+      evals/baseline.json)
     && c=$(sed -n 's/^- Calibration set: `\([^`]*\)`.*$/\1/p' PROJECT.md)
     && python -m wixqa_rag judge make --run "$r" --calibration-set "$c"
        --judge-config evals/judges/judge-001.json --name judge-001
@@ -34,6 +34,10 @@ former baseline has two judgings, `20261201T161935Z-judge-001` and the second ju
 `20261203T165018Z-judge-001` of 2026-12-03, and this check names the first: the test reads
 `20261201T161935Z-judge-001`, which exists among the judgings of the former baseline and
 passes its check (it read the one judging that `evals/runs/"$r"/judgings` held).
+
+Since 2026-12-04 (issue #37) the check reads the former baseline, the baseline accepted on
+2026-11-30, from `evals/baseline.json` and no longer from the line `- Former baseline run:` of
+`PROJECT.md`; `python -m wixqa_rag baseline check` confirms that the file and the line agree.
 """
 
 import json

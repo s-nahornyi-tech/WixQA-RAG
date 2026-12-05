@@ -66,3 +66,7 @@ For every label: never for `main` or a pull request from another repository; the
 ## The marker `judging`
 
 `pyproject.toml` adds `judging: needs the recorded calibration set calibration-001, the judging of the baseline run, or the owner's calibration threshold`. `checks.yml` and the scopes `example` and `full` add `and not judging` to their selection until those are on the branch (T004); then the exclusion is removed in a commit of its own (T071), so that the workflows reach `main` as they are on `main` today apart from the jobs above.
+
+## Changed on 2026-12-04: the baseline file
+
+By the owner's decision of 2026-12-04 (issue #37), `.github/scripts/read-run-request.sh` and the step of `.github/workflows/acceptance.yml` that reads the run of a judging take the current baseline from `evals/baseline.json` (the one entry whose `replaced` is `null`) instead of the line `- Baseline run:` of `PROJECT.md`. A request refuses, before anything is installed, when that file is missing or does not name exactly one current baseline. Before anything is fetched or spent, the job of such a run or judging runs `python -m wixqa_rag baseline check`, which stops it when the file and the lines of `PROJECT.md` do not name the same runs and days; `checks` runs the same check on every pull request. So the run that is used is the one the text above names. Nothing else in this contract changes.
