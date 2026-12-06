@@ -23,10 +23,11 @@ seconds`.
 
 The listener of the command line stands in for the store: no PostgreSQL is needed, and the
 test carries no marker. It needs `timeout` of coreutils (research.md, section 16). The
-listener sleeps for 40 seconds and holds the output of the command line open for that long, so
-the test takes about 40 seconds whatever the audit does; a second listener on the same port
-within that time fails to bind, and the first still serves the check. The audit is not
-carried out, so it writes no result file.
+listener sleeps for 40 seconds and keeps the output of the command line open for that long;
+`run_command` stops reading once the shell has ended, so the test takes as long as the audit,
+about 10 seconds. The listener outlives the test; a second listener on the same port within
+its 40 seconds fails to bind, and the first still serves the check. The audit is not carried
+out, so it writes no result file.
 """
 
 COMMAND = (
