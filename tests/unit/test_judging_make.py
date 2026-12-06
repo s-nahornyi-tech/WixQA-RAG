@@ -1323,9 +1323,20 @@ def test_outside_the_registry_a_baseline_file_that_is_missing_or_broken_is_not_r
     assert len(world.judgings()) == 1
 
 
+def without_timings(value):
+    """A record without what differs by nature between two judgings: the measured time of each
+    request (`latency_seconds`, at any depth)."""
+    if isinstance(value, dict):
+        return {k: without_timings(v) for k, v in value.items() if k != "latency_seconds"}
+    if isinstance(value, list):
+        return [without_timings(v) for v in value]
+    return value
+
+
 def test_outside_the_registry_the_option_is_accepted_and_changes_nothing(run_command, tmp_path):
     """ "`--other-than-baseline` changes nothing": the same judging with and without the option
-    ends the same way and records the same verdicts and summary."""
+    ends the same way and records the same verdicts and summary; the measured times, which
+    differ between any two judgings, are left out of the comparison."""
     plain, flagged = JudgeWorld(tmp_path / "plain"), JudgeWorld(tmp_path / "flagged")
     first = make(run_command, plain)
     second = make(run_command, flagged, extra="--other-than-baseline")
@@ -1334,7 +1345,14 @@ def test_outside_the_registry_the_option_is_accepted_and_changes_nothing(run_com
         return [line for line in result.lines if not line.startswith(("judging:", "record:"))]
 
     assert lines(first) == lines(second)
-    for name in ("items.jsonl", "questions.jsonl", "summary.json"):
-        left = plain.judging_file(plain.only_judging(), name).read_text(encoding="utf-8")
-        right = flagged.judging_file(flagged.only_judging(), name).read_text(encoding="utf-8")
-        assert left == right, f"{name} is the same with and without the option"
+    for name in ("items.jsonl", "questions.jsonl"):
+        left = read_lines(plain.judging_file(plain.only_judging(), name))
+        right = read_lines(flagged.judging_file(flagged.only_judging(), name))
+        assert without_timings(left) == without_timings(right), (
+            f"{name}: the verdicts, statuses, hashes, usage and costs are the same with and "
+            "without the option"
+        )
+    summary = "summary.json"
+    assert read_json(plain.judging_file(plain.only_judging(), summary)) == read_json(
+        flagged.judging_file(flagged.only_judging(), summary)
+    )
