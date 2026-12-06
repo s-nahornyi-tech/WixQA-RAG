@@ -17,9 +17,11 @@ import hashlib
 import json
 import os
 import re
+import selectors
 import shutil
 import subprocess
 import sys
+import time
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from pathlib import Path
@@ -152,6 +154,64 @@ def _hide(text: str, values: Mapping[str, set[str]]) -> tuple[str, set[str]]:
     return text, found
 
 
+def _run_shell(
+    command: str, folder: Path, environment: dict[str, str], timeout: float | None
+) -> tuple[int, bytes, bytes]:
+    """Run the command line in a POSIX shell; return its exit code, standard output and error.
+
+    The helper stops reading once the shell has ended and its pipes hold nothing more. It does
+    not wait until every process that holds the pipes closes them, as `subprocess.run` does: a
+    process the command line starts in the background (the listener of AC-022 and AC-023 of
+    specs/003-end-to-end-skeleton/spec.md sleeps for 40 seconds) would keep it waiting after
+    the command itself has ended. What the command wrote before it ended is in the pipes and is
+    read. With `timeout` the shell is killed after that many seconds and
+    `subprocess.TimeoutExpired` is raised, as `subprocess.run` does.
+    """
+    process = subprocess.Popen(
+        ["/bin/sh", "-c", command],
+        cwd=folder,
+        env=environment,
+        stdin=subprocess.DEVNULL,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE,
+    )
+    assert process.stdout is not None and process.stderr is not None
+    out, err = process.stdout.fileno(), process.stderr.fileno()
+    chunks: dict[int, list[bytes]] = {out: [], err: []}
+    deadline = None if timeout is None else time.monotonic() + timeout
+    try:
+        with selectors.DefaultSelector() as selector:
+            for descriptor in chunks:
+                selector.register(descriptor, selectors.EVENT_READ)
+            while selector.get_map():
+                ended = process.poll() is not None
+                if ended:
+                    wait = 0.0
+                elif deadline is None:
+                    wait = 0.1
+                else:
+                    left = deadline - time.monotonic()
+                    if left <= 0:
+                        process.kill()
+                        process.wait()
+                        raise subprocess.TimeoutExpired(process.args, timeout)
+                    wait = min(left, 0.1)
+                ready = selector.select(wait)
+                if not ready and ended:
+                    break
+                for key, _ in ready:
+                    data = os.read(key.fd, 65536)
+                    if data:
+                        chunks[key.fd].append(data)
+                    else:
+                        selector.unregister(key.fd)
+    finally:
+        process.stdout.close()
+        process.stderr.close()
+    returncode = process.wait()
+    return returncode, b"".join(chunks[out]), b"".join(chunks[err])
+
+
 def _run_command(
     command: str,
     *,
@@ -161,20 +221,12 @@ def _run_command(
 ) -> CommandResult:
     environment = _environment(env)
     folder = REPOSITORY_ROOT if cwd is None else Path(cwd)
-    completed = subprocess.run(
-        ["/bin/sh", "-c", command],
-        cwd=folder,
-        env=environment,
-        stdin=subprocess.DEVNULL,
-        capture_output=True,
-        timeout=timeout,
-        check=False,
-    )
+    returncode, raw_stdout, raw_stderr = _run_shell(command, folder, environment, timeout)
 
     values = _values_to_hide(environment)
     shown_command, _ = _hide(command, values)
-    stdout, found_in_stdout = _hide(completed.stdout.decode("utf-8", errors="replace"), values)
-    stderr, found_in_stderr = _hide(completed.stderr.decode("utf-8", errors="replace"), values)
+    stdout, found_in_stdout = _hide(raw_stdout.decode("utf-8", errors="replace"), values)
+    stderr, found_in_stderr = _hide(raw_stderr.decode("utf-8", errors="replace"), values)
 
     # The output of the test: the command line, then the standard output of the command as
     # the command printed it, so that a verdict line stays a line of its own.
@@ -183,13 +235,13 @@ def _run_command(
         print(f"[typed in {folder}]")
     if stdout:
         print(stdout, end="" if stdout.endswith("\n") else "\n")
-    print(f"[exit code {completed.returncode}]", flush=True)
+    print(f"[exit code {returncode}]", flush=True)
     if stderr:
         print(stderr, end="" if stderr.endswith("\n") else "\n", file=sys.stderr, flush=True)
 
     return CommandResult(
         command=shown_command,
-        exit_code=completed.returncode,
+        exit_code=returncode,
         stdout=stdout,
         stderr=stderr,
         settings_printed=tuple(sorted(found_in_stdout | found_in_stderr)),
