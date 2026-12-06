@@ -63,9 +63,22 @@ Not tested, because no input of `judge make` brings it about: a record that fail
 and is kept in `data/rejected-judgings/` (research.md, section 13: the code review covers it).
 
 What fails before the feature is implemented: the command group `judge` is unknown.
+
+Added for issue #38 (the order of steps of a judging; the contract is the body of the issue, "In
+`judge make`"), registry of the study only: J1, after step 6, the run is the current baseline of
+`evals/baseline.json` unless `--other-than-baseline` is given (reason `the run <run> is not the
+current baseline <current> of evals/baseline.json; a judging of another run needs
+--other-than-baseline`; a file that cannot be read gives `not carried out` with a reason that
+starts `evals/baseline.json: `); J2, after J1, the run has no complete judging whose
+`judging.json` names a judge config of the same `name` (reason `the run <run> already has a
+complete judging <judging id> with the judge config <name>`). Both come before step 7, with
+nothing written and no request received; outside the registry neither applies and the option
+changes nothing. The tests are at the end of the file; `registry_world` gives the stand-in run
+as the current baseline, so that the tests of steps 11 to 15 keep reaching their step.
 """
 
 import datetime
+import json
 import os
 import re
 import shutil
@@ -364,15 +377,41 @@ def test_judge_check_and_report_on_a_copy_at_another_revision_are_not_carried_ou
     assert paths(world.root) == before, "nothing is written"
 
 
-def registry_world(world: JudgeWorld, project: str | None) -> str:
-    """The example run in the registry `evals/runs` of the temporary root, and a `PROJECT.md`
-    with this text (none when `project` is None). The command has no stand-ins and no key."""
+def baseline_file(*runs: str) -> str:
+    """The text of an `evals/baseline.json` that names these runs in the order of their
+    acceptance; the last one is the current baseline."""
+    entries = [
+        {
+            "run": run,
+            "accepted": f"2026-11-{number:02d}",
+            "replaced": None if number == len(runs) else f"2026-11-{number + 1:02d}",
+        }
+        for number, run in enumerate(runs, start=1)
+    ]
+    return json.dumps({"baselines": entries}, indent=2) + "\n"
+
+
+SAME_BASELINE = ...  # the default of `registry_world`: the stand-in run is the current baseline
+
+
+def registry_world(
+    world: JudgeWorld, project: str | None, baseline: str | None = SAME_BASELINE, extra: str = ""
+) -> str:
+    """The example run in the registry `evals/runs` of the temporary root, a `PROJECT.md` with
+    this text (none when `project` is None) and an `evals/baseline.json` with this text (by
+    default one that names the example run as the current baseline, issue #38, J1; none when
+    `baseline` is None). The command has no stand-ins and no key; `extra` is added to it."""
     registry = world.root / "evals" / "runs"
     registry.mkdir(parents=True)
     shutil.copytree(world.run_dir, registry / RUN)
     if project is not None:
         (world.root / "PROJECT.md").write_text(project, encoding="utf-8")
-    return world.judge_make(stand_in=False).replace(f" --runs-dir {world.RUNS_DIR}", "")
+    if baseline is SAME_BASELINE:
+        baseline = baseline_file(RUN)
+    if baseline is not None:
+        (world.root / "evals" / "baseline.json").write_text(baseline, encoding="utf-8")
+    command = world.judge_make(stand_in=False, extra=extra)
+    return command.replace(f" --runs-dir {world.RUNS_DIR}", "")
 
 
 @pytest.mark.parametrize(
@@ -978,3 +1017,365 @@ def test_after_a_stop_before_the_first_item_every_unit_is_listed_as_not_judged(r
         {q: ("not_judged" if q in ANSWERED else "not_answered") for q in QUESTION_ORDER},
     )
     assert progress_lines(result) == expected, result.stderr
+
+
+# --- J1 and J2 (issue #38; the order of steps of a judging, registry of the study only) ----------
+
+OTHER_RUN = "20261203T154719Z-baseline-k10"
+KEYLESS = "env -u OPENAI_API_KEY"
+COMPLETE_ID = "20261201T093000Z-harness"
+INCOMPLETE_ID = "20261201T093100Z-harness"
+
+
+def j1_reason(current: str) -> str:
+    return (
+        f"the run {RUN} is not the current baseline {current} of evals/baseline.json; "
+        "a judging of another run needs --other-than-baseline"
+    )
+
+
+def j2_reason(judging_id: str, name: str = "harness") -> str:
+    return f"the run {RUN} already has a complete judging {judging_id} with the judge config {name}"
+
+
+def stand_in_judging(world: JudgeWorld, judging_id: str, *, name: str, complete: bool) -> None:
+    """A stand-in judging of the example run in the registry of the temporary root: only
+    `judging.json` (naming the judge config) and `summary.json` (saying whether it is
+    complete), as much as J2 reads. Called after `registry_world`."""
+    folder = world.root / "evals" / "runs" / RUN / "judgings" / judging_id
+    folder.mkdir(parents=True)
+    (folder / "judging.json").write_text(json.dumps({"judge_config": {"name": name}}), "utf-8")
+    (folder / "summary.json").write_text(json.dumps({"complete": complete}), "utf-8")
+
+
+def keyless(world: JudgeWorld, **options) -> str:
+    """The command of `registry_world` for the example calibration set, typed without a key."""
+    return f"{KEYLESS} {registry_world(world, PROJECT_EXAMPLE, **options)}"
+
+
+def goes_on_to_step_13(run_command, world: JudgeWorld, command: str) -> None:
+    """J1 and J2 did not stop the command: it ends at step 13, without the key."""
+    refused_or_not_carried_out(run_command, world, command, "not carried out", "OPENAI_API_KEY")
+
+
+@pytest.mark.parametrize(
+    "baselines",
+    [baseline_file(OTHER_RUN), baseline_file(RUN, OTHER_RUN)],
+    ids=["the-file-names-another-run", "the-run-is-a-former-baseline"],
+)
+def test_j1_a_run_that_is_not_the_current_baseline_is_refused(run_command, world, baselines):
+    """J1: "the run is the current baseline of `evals/baseline.json`, unless the new option
+    `--other-than-baseline` is given"; otherwise `refused`, exit code 2, one `reason:` line
+    with the words of the contract, naming the run and the current baseline."""
+    command = keyless(world, baseline=baselines)
+    result = refused_or_not_carried_out(run_command, world, command, "refused")
+    assert result.reasons == [j1_reason(OTHER_RUN)]
+
+
+def test_j1_passes_with_the_option(run_command, world):
+    """J1: "unless the new option `--other-than-baseline` is given": the command goes on, here
+    to step 13."""
+    command = keyless(world, baseline=baseline_file(OTHER_RUN), extra="--other-than-baseline")
+    goes_on_to_step_13(run_command, world, command)
+
+
+def test_j1_the_option_stands_anywhere_among_the_options(run_command, world):
+    """The option is a flag without a value; it may stand before the others."""
+    command = keyless(world, baseline=baseline_file(OTHER_RUN))
+    command = command.replace(" judge make ", " judge make --other-than-baseline ", 1)
+    goes_on_to_step_13(run_command, world, command)
+
+
+@pytest.mark.parametrize("extra", ["", "--other-than-baseline"], ids=["no-option", "option"])
+def test_j1_the_current_baseline_passes_with_or_without_the_option(run_command, world, extra):
+    """J1: the run is the current baseline: it passes, the option changes nothing."""
+    command = keyless(world, baseline=baseline_file(OTHER_RUN, RUN), extra=extra)
+    goes_on_to_step_13(run_command, world, command)
+
+
+@pytest.mark.parametrize(
+    "baselines",
+    [
+        None,
+        "{not json\n",
+        "[]\n",
+        '{"baselines": []}\n',
+        '{"baselines": [{"run": "not-a-run", "accepted": "2026-11-30", "replaced": null}]}\n',
+        json.dumps({"baselines": [{"run": RUN, "accepted": "2026-11-01", "replaced": None}] * 2}),
+    ],
+    ids=["missing", "not-json", "not-an-object", "empty-list", "not-a-run-id", "run-named-twice"],
+)
+def test_j1_a_baseline_file_that_cannot_be_read_is_not_carried_out(run_command, world, baselines):
+    """J1: "If `evals/baseline.json` cannot be read or breaks its form, the command ends `not
+    carried out` with the reason `evals/baseline.json: <what is wrong>`"."""
+    command = keyless(world, baseline=baselines)
+    result = refused_or_not_carried_out(run_command, world, command, "not carried out")
+    assert result.reasons[0].startswith("evals/baseline.json: "), result.reasons
+    assert len(result.reasons[0]) > len("evals/baseline.json: "), "it says what is wrong"
+
+
+def test_j2_a_run_with_a_complete_judging_of_the_same_judge_config_is_refused(run_command, world):
+    """J2: "the run has no complete judging (`summary.json` with `"complete": true`) whose
+    `judging.json` names a judge config of the same `name`"; otherwise `refused`, exit code 2,
+    with the reason `the run <run> already has a complete judging <judging id> with the judge
+    config <name>`."""
+    command = keyless(world)
+    stand_in_judging(world, COMPLETE_ID, name="harness", complete=True)
+    result = refused_or_not_carried_out(run_command, world, command, "refused")
+    assert result.reasons == [j2_reason(COMPLETE_ID)]
+
+
+def test_j2_names_the_complete_judging_among_others(run_command, world):
+    """An incomplete judging of the same config and a complete one of another config lie beside
+    the complete judging of the same config: the reason names the one that stops it."""
+    command = keyless(world)
+    stand_in_judging(world, INCOMPLETE_ID, name="harness", complete=False)
+    stand_in_judging(world, "20261201T093200Z-other", name="other", complete=True)
+    stand_in_judging(world, COMPLETE_ID, name="harness", complete=True)
+    result = refused_or_not_carried_out(run_command, world, command, "refused")
+    assert result.reasons == [j2_reason(COMPLETE_ID)]
+
+
+def test_j2_holds_with_the_option_too(run_command, world):
+    """The option is for J1 alone: with it, a run that is not the current baseline passes J1
+    and J2 still refuses a second judging with the judge config of a complete one."""
+    command = keyless(world, baseline=baseline_file(OTHER_RUN), extra="--other-than-baseline")
+    stand_in_judging(world, COMPLETE_ID, name="harness", complete=True)
+    result = refused_or_not_carried_out(run_command, world, command, "refused")
+    assert result.reasons == [j2_reason(COMPLETE_ID)]
+
+
+@pytest.mark.parametrize(
+    "judgings",
+    [
+        [(INCOMPLETE_ID, "harness", False)],
+        [(COMPLETE_ID, "other", True)],
+        [(INCOMPLETE_ID, "harness", False), (COMPLETE_ID, "other", True)],
+    ],
+    ids=["incomplete-same-config", "complete-other-config", "both"],
+)
+def test_j2_does_not_stop_for_an_incomplete_judging_or_another_judge_config(
+    run_command, world, judgings
+):
+    """J2: "An incomplete judging, or one made with another judge config, does not stop it":
+    the command goes on, here to step 13."""
+    command = keyless(world)
+    for judging_id, name, complete in judgings:
+        stand_in_judging(world, judging_id, name=name, complete=complete)
+    goes_on_to_step_13(run_command, world, command)
+
+
+@pytest.mark.parametrize(
+    "judge_config",
+    ["judge-001", ["harness"], 7, None],
+    ids=["text", "list", "number", "null"],
+)
+def test_j2_a_complete_judging_whose_judge_config_is_not_an_object_does_not_stop_it(
+    run_command, world, judge_config
+):
+    """J2 reads `judging.json` of each judging (issue #38, code review of the pull request): a
+    `judge_config` that is not an object names no judge config, so that judging is not counted
+    as complete with the config of the command; J2 does not stop for it, and the command goes
+    on, here to step 13, with a verdict line and no traceback."""
+    command = keyless(world)
+    folder = world.root / "evals" / "runs" / RUN / "judgings" / COMPLETE_ID
+    folder.mkdir(parents=True)
+    (folder / "judging.json").write_text(json.dumps({"judge_config": judge_config}), "utf-8")
+    (folder / "summary.json").write_text(json.dumps({"complete": True}), "utf-8")
+    result = refused_or_not_carried_out(
+        run_command, world, command, "not carried out", "OPENAI_API_KEY"
+    )
+    assert "Traceback" not in output(result), output(result)
+
+
+def test_j2_a_run_without_a_judging_goes_on(run_command, world):
+    """The run has no folder `judgings`: J2 holds."""
+    goes_on_to_step_13(run_command, world, keyless(world))
+
+
+# The order of the steps ---------------------------------------------------------------------------
+
+
+def test_j1_comes_before_j2(run_command, world):
+    """A run that is not the current baseline and has a complete judging of the same judge
+    config: J1 is named."""
+    command = keyless(world, baseline=baseline_file(OTHER_RUN))
+    stand_in_judging(world, COMPLETE_ID, name="harness", complete=True)
+    result = refused_or_not_carried_out(run_command, world, command, "refused")
+    assert result.reasons == [j1_reason(OTHER_RUN)]
+
+
+def test_step_3_comes_before_j1(run_command, world):
+    """A run that is not in the registry and a file that names another baseline: the run
+    that does not exist is named."""
+    command = keyless(world, baseline=baseline_file(OTHER_RUN)).replace(
+        f"--run {RUN}", "--run 20261101T100000Z-absent"
+    )
+    result = refused_or_not_carried_out(
+        run_command, world, command, "refused", "20261101T100000Z-absent"
+    )
+    assert "current baseline" not in result.reasons[0]
+
+
+def test_step_4_comes_before_j1(run_command, world):
+    """An incomplete run of the registry that is not the current baseline: the incomplete run
+    is named (steps 3 and 4 refuse as before)."""
+    incomplete = "20261105T100000Z-example-e"
+    command = keyless(world, baseline=baseline_file(OTHER_RUN)).replace(
+        f"--run {RUN}", f"--run {incomplete}"
+    )
+    shutil.copytree(RUNS_INVALID_003 / incomplete, world.root / "evals" / "runs" / incomplete)
+    result = refused_or_not_carried_out(run_command, world, command, "refused", "incomplete")
+    assert "current baseline" not in result.reasons[0]
+
+
+def test_step_5_comes_before_j1(run_command, world):
+    """A run on the held-out set that is not the current baseline: the held-out set is named."""
+    held_out = "20261103T100000Z-example-c"
+    command = keyless(world, baseline=baseline_file(OTHER_RUN)).replace(
+        f"--run {RUN}", f"--run {held_out}"
+    )
+    shutil.copytree(
+        world.root / world.RUNS_DIR / held_out, world.root / "evals" / "runs" / held_out
+    )
+    result = refused_or_not_carried_out(run_command, world, command, "refused", "harness-hxc")
+    assert "current baseline" not in result.reasons[0]
+
+
+@pytest.mark.parametrize("judged", [False, True], ids=["j1", "j2"])
+def test_step_6_comes_before_j1_and_j2(run_command, world, judged):
+    """A broken judge config, with a run that is not the current baseline (J1) or with a
+    complete judging of the same judge config (J2): the field of the config is named."""
+    world.change_config(lambda d: d.update(layout="judge-v2"))
+    command = keyless(world, baseline=baseline_file(RUN if judged else OTHER_RUN))
+    if judged:
+        stand_in_judging(world, COMPLETE_ID, name="harness", complete=True)
+    result = refused_or_not_carried_out(run_command, world, command, "refused", "layout")
+    assert "baseline" not in result.reasons[0] and "complete judging" not in result.reasons[0]
+
+
+def break_by_the_generation_model(world: JudgeWorld) -> None:
+    """The judge model of the config is the generation model of the example run (step 7)."""
+    world.change_config(
+        lambda d: d.update(model="example-model") or d["prices"][0].update(model="example-model")
+    )
+
+
+def test_j1_comes_before_step_7(run_command, world):
+    """The judge model is the run's generation model and the run is not the current baseline:
+    J1 is named."""
+    break_by_the_generation_model(world)
+    command = keyless(world, baseline=baseline_file(OTHER_RUN))
+    result = refused_or_not_carried_out(run_command, world, command, "refused")
+    assert result.reasons == [j1_reason(OTHER_RUN)]
+
+
+def test_j2_comes_before_step_7(run_command, world):
+    """The judge model is the run's generation model and the run has a complete judging of
+    the same judge config (the config is named `harness`): J2 is named."""
+    break_by_the_generation_model(world)
+    command = keyless(world)
+    stand_in_judging(world, COMPLETE_ID, name="harness", complete=True)
+    result = refused_or_not_carried_out(run_command, world, command, "refused")
+    assert result.reasons == [j2_reason(COMPLETE_ID)]
+
+
+def test_step_7_still_follows_j1_and_j2(run_command, world):
+    """With J1 and J2 held, the judge model that is the generation model is named as before."""
+    break_by_the_generation_model(world)
+    command = keyless(world)
+    result = refused_or_not_carried_out(run_command, world, command, "refused", "example-model")
+    assert "baseline" not in result.reasons[0]
+
+
+@pytest.mark.parametrize("judged", [False, True], ids=["j1", "j2"])
+def test_j1_and_j2_come_before_step_11(run_command, world, judged):
+    """A `PROJECT.md` without the line `- Calibration set:` (step 11) and a run that is not the
+    current baseline (J1) or that has a complete judging of the same config (J2): J1 or J2 is
+    named."""
+    project = "# P\n\n### Decided\n\n- Other line.\n"
+    command = f"{KEYLESS} " + registry_world(
+        world, project, baseline=baseline_file(RUN if judged else OTHER_RUN)
+    )
+    if judged:
+        stand_in_judging(world, COMPLETE_ID, name="harness", complete=True)
+    result = refused_or_not_carried_out(run_command, world, command, "refused")
+    assert result.reasons == [j2_reason(COMPLETE_ID) if judged else j1_reason(OTHER_RUN)]
+
+
+# No call and nothing written ---------------------------------------------------------------------
+
+
+@pytest.mark.parametrize("judged", [False, True], ids=["j1", "j2"])
+def test_a_refusal_of_j1_or_j2_is_made_before_any_call_with_a_key_set(run_command, world, judged):
+    """With a key that is not a key and a provider address at which nothing listens, J1 and J2
+    still end the command before any call: the same reason, nothing written (no judging, no
+    `judgings.writing`, no record) and no request received by a stand-in."""
+    command = registry_world(
+        world, PROJECT_EXAMPLE, baseline=baseline_file(RUN if judged else OTHER_RUN)
+    )
+    if judged:
+        stand_in_judging(world, COMPLETE_ID, name="harness", complete=True)
+    reason = ended_before_any_call(run_command, world, command, NO_PROVIDER, "refused")
+    assert reason == (j2_reason(COMPLETE_ID) if judged else j1_reason(OTHER_RUN))
+
+
+# Outside the registry of the study ---------------------------------------------------------------
+
+
+def test_outside_the_registry_j1_and_j2_do_not_apply(run_command, world):
+    """ "These steps apply to the registry of the study only, like step 11": a runs directory
+    that is not `evals/runs`, with an `evals/baseline.json` that names another run and a
+    complete judging of the same judge config, makes its judging."""
+    (world.root / "evals").mkdir()
+    (world.root / "evals" / "baseline.json").write_text(baseline_file(OTHER_RUN), "utf-8")
+    folder = world.run_dir / "judgings" / COMPLETE_ID
+    folder.mkdir(parents=True)
+    (folder / "judging.json").write_text(json.dumps({"judge_config": {"name": "harness"}}), "utf-8")
+    (folder / "summary.json").write_text(json.dumps({"complete": True}), "utf-8")
+    make(run_command, world)
+    assert len(world.judgings()) == 2, world.judgings()
+
+
+def test_outside_the_registry_a_baseline_file_that_is_missing_or_broken_is_not_read(
+    run_command, world
+):
+    """Outside the registry the file is not read: no `evals/baseline.json` is no reason."""
+    assert not (world.root / "evals" / "baseline.json").exists()
+    make(run_command, world)
+    assert len(world.judgings()) == 1
+
+
+def without_timings(value):
+    """A record without what differs by nature between two judgings: the measured time of each
+    request (`latency_seconds`, at any depth)."""
+    if isinstance(value, dict):
+        return {k: without_timings(v) for k, v in value.items() if k != "latency_seconds"}
+    if isinstance(value, list):
+        return [without_timings(v) for v in value]
+    return value
+
+
+def test_outside_the_registry_the_option_is_accepted_and_changes_nothing(run_command, tmp_path):
+    """ "`--other-than-baseline` changes nothing": the same judging with and without the option
+    ends the same way and records the same verdicts and summary; the measured times, which
+    differ between any two judgings, are left out of the comparison."""
+    plain, flagged = JudgeWorld(tmp_path / "plain"), JudgeWorld(tmp_path / "flagged")
+    first = make(run_command, plain)
+    second = make(run_command, flagged, extra="--other-than-baseline")
+
+    def lines(result) -> list[str]:
+        return [line for line in result.lines if not line.startswith(("judging:", "record:"))]
+
+    assert lines(first) == lines(second)
+    for name in ("items.jsonl", "questions.jsonl"):
+        left = read_lines(plain.judging_file(plain.only_judging(), name))
+        right = read_lines(flagged.judging_file(flagged.only_judging(), name))
+        assert without_timings(left) == without_timings(right), (
+            f"{name}: the verdicts, statuses, hashes, usage and costs are the same with and "
+            "without the option"
+        )
+    summary = "summary.json"
+    assert read_json(plain.judging_file(plain.only_judging(), summary)) == read_json(
+        flagged.judging_file(flagged.only_judging(), summary)
+    )

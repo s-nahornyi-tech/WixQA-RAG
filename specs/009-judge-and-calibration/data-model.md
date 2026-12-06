@@ -198,6 +198,8 @@ The command works in this order and ends at the first step that does not hold. N
 
 Then: the bounds are printed; the items are judged in the order of the calibration set, then the questions in the order of the run's question set; before each item and each `answered` question the budget is compared (research.md, section 6); the record is written in `<runs dir>/<run id>/judgings.writing/<judging id>/`, checked, and moved into `<runs dir>/<run id>/judgings/<judging id>/` by one rename, or moved to `data/rejected-judgings/<run id>/<judging id>/` when its check fails; `judgings.writing` is removed when it is empty, as `run make` does with `<runs dir>.writing`; the result lines and the verdict are printed.
 
+*Changed on 2026-12-06, issue #38:* two steps follow step 6, in the registry of the study only, as step 11 is. J1: the run is the current baseline of `evals/baseline.json`, unless `--other-than-baseline` is given; otherwise `refused`, and `not carried out` when that file cannot be read or breaks its form. J2: the run has no complete judging whose judge config has the same `name`; otherwise `refused`. Each comes before any call, and nothing is written.
+
 ### Judging statuses
 
 As FR-015. One status for each item and each question of the run's question set:
