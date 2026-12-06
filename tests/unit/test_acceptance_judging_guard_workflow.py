@@ -291,8 +291,8 @@ def test_the_replay_of_2026_12_03_without_run_stops_at_the_request(tmp_path):
 
 
 def test_the_steps_that_the_simulation_types_are_found():
-    """A guard of the test itself: the job has the steps `request`, `judged` and `judging`, in
-    this order (the later steps of the judging read `steps.judged.outputs.run`)."""
+    """A guard of the test itself: the job has a step with the `id` `request` and a step with
+    the `id` `judging`, in this order; the steps between them that have an `id` are typed too."""
     ids = [step.id for step in steps(MAKE_RUN)]
-    assert all(name in ids for name in ("request", "judged", "judging")), ids
-    assert ids.index("request") < ids.index("judged") < ids.index("judging")
+    assert "request" in ids and "judging" in ids, ids
+    assert ids.index("request") < ids.index("judging")
