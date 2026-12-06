@@ -210,3 +210,5 @@ Building and auditing the index of the pinned dataset needs a PostgreSQL with pg
 ## How we work
 
 Spec-driven development with GitHub Spec Kit, plus seven additions of our own. They are listed in `PROJECT.md` under "Process".
+
+<!-- Demonstration for #47: a change to a file that tests read; closed without merging. -->
