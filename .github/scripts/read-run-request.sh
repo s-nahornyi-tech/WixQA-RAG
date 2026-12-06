@@ -23,13 +23,17 @@
 #   a name, size an even whole number from 2, seed a whole number from 0. The outputs are the kind
 #   "calibration", the name, question_set, size, seed and the artifact "calibration-<name>". No
 #   line of PROJECT.md is read: the line "- Calibration set:" is added only after the build.
-# - "run:<name>" whose entry has "kind": "judging": a judging named <name> of the current
-#   baseline of evals/baseline.json, on the calibration set that the line "- Calibration set:" of
-#   PROJECT.md names. The entry has exactly the fields kind, name and judge_config: judge_config a
-#   name, and evals/judges/<judge_config>.json exists. evals/baseline.json names exactly one
-#   current baseline, and PROJECT.md has exactly one line "- Calibration set:" of the form of
-#   AC-016 of spec 009. The outputs are the kind "judging", the name, the judge config
-#   evals/judges/<judge_config>.json and the artifact "judging-<name>".
+# - "run:<name>" whose entry has "kind": "judging": a judging named <name> of the run that the
+#   entry names, on the calibration set that the line "- Calibration set:" of PROJECT.md names.
+#   The entry has the fields kind, name, judge_config and run, and may have other_than_baseline
+#   (issue #38): judge_config a name, and evals/judges/<judge_config>.json exists; run a run
+#   identifier with a record evals/runs/<run>/run.json; other_than_baseline only true. The run
+#   is the current baseline of evals/baseline.json, unless other_than_baseline is true, the
+#   owner's explicit choice to judge another run. evals/baseline.json names exactly one current
+#   baseline, and PROJECT.md has exactly one line "- Calibration set:" of the form of AC-016 of
+#   spec 009. The outputs are the kind "judging", the name, the judge config
+#   evals/judges/<judge_config>.json and the artifact "judging-<name>"; the judging step reads
+#   run and other_than_baseline from the entry.
 #
 # Anything else fails with an error that names the label, and no output is written. The outputs
 # are written only when every check passed. Without GITHUB_OUTPUT they are printed instead.
@@ -99,8 +103,9 @@ else
   # an entry of kind "depth" has exactly the fields kind and name. Any other kind, and an entry of
   # kind "depth" with a config or a baseline, is not of the form. Spec 009's contracts/workflow.md
   # adds the kinds "calibration", with exactly the fields kind, name, question_set, size and seed
-  # (size an even whole number from 2, seed a whole number from 0), and "judging", with exactly
-  # the fields kind, name and judge_config.
+  # (size an even whole number from 2, seed a whole number from 0), and "judging", with the
+  # fields kind, name and judge_config, and since issue #38 run and, optionally,
+  # other_than_baseline: each is checked below, so that a missing run has a reason of its own.
   jq --exit-status '
     type == "object" and (keys == ["runs"]) and (.runs | type == "array")
     and all(.runs[]; type == "object" and (.name | type == "string")
@@ -113,8 +118,8 @@ else
           and (.question_set | type == "string")
           and (.size | type == "number" and . == floor and . >= 2 and . % 2 == 0)
           and (.seed | type == "number" and . == floor and . >= 0))
-        or (keys == ["judge_config", "kind", "name"] and .kind == "judging"
-          and (.judge_config | type == "string"))
+        or ((keys - ["other_than_baseline", "run"]) == ["judge_config", "kind", "name"]
+          and .kind == "judging" and (.judge_config | type == "string"))
       ))
     and ([.runs[].name] | length == (unique | length))
     and all(.runs[]; .name != "baseline")
@@ -169,10 +174,23 @@ else
       || refuse "the judge config \"${judge_name}\" of the entry ${name} is not a name of a judge config."
     judge_config="evals/judges/${judge_name}.json"
     [ -f "${judge_config}" ] || refuse "${judge_config}, the judge config of the entry ${name}, does not exist."
-    # The run that is judged, the current baseline of evals/baseline.json, and the calibration
-    # set it is judged with, from exactly one line "- Calibration set:" of PROJECT.md, as AC-016 of
-    # specs/009-judge-and-calibration/spec.md reads it.
+    # The run that is judged, named by the entry (issue #38), and the current baseline of
+    # evals/baseline.json, which it must be unless the owner chose another run explicitly.
+    run="$(jq --raw-output --arg name "${name}" '.runs[] | select(.name == $name) | .run // ""' "${requests}")"
+    [ -n "${run}" ] \
+      || refuse "the field \"run\" of the entry ${name} is missing: a judging entry names the run it judges (issue #38)."
+    [[ "${run}" =~ ^[0-9]{8}T[0-9]{6}Z-[a-z0-9]+(-[a-z0-9]+)*$ ]] \
+      || refuse "the run of the entry ${name} is not a run identifier."
+    [ -f "evals/runs/${run}/run.json" ] \
+      || refuse "the run ${run} of the entry ${name} has no record evals/runs/${run}/run.json."
+    other="$(jq --raw-output --arg name "${name}" '.runs[] | select(.name == $name) | if has("other_than_baseline") then (.other_than_baseline | tojson) else "absent" end' "${requests}")"
+    [ "${other}" = "absent" ] || [ "${other}" = "true" ] \
+      || refuse "the field \"other_than_baseline\" of the entry ${name} is ${other}; it may only be true."
     read_baseline_file
+    [ "${run}" = "${baseline}" ] || [ "${other}" = "true" ] \
+      || refuse "the request judges ${run}, but the current baseline of evals/baseline.json is ${baseline}. To judge another run, the owner adds \"other_than_baseline\": true to the entry ${name}."
+    # The calibration set, from exactly one line "- Calibration set:" of PROJECT.md, as AC-016 of
+    # specs/009-judge-and-calibration/spec.md reads it.
     lines="$(grep --count '^- Calibration set: ' PROJECT.md || true)"
     [ "${lines}" = "1" ] || refuse "PROJECT.md holds ${lines} lines that start with \"- Calibration set: \", not one."
     calibration="$(sed -n 's/^- Calibration set: `\([^`]*\)`.*$/\1/p' PROJECT.md)"
@@ -185,7 +203,7 @@ else
       echo "judge_config=${judge_config}"
       echo "artifact=${artifact}"
     } >> "${output}"
-    echo "::notice title=judging::label ${LABEL}: judging ${name}, judge config ${judge_config}, artifact ${artifact}"
+    echo "::notice title=judging::label ${LABEL}: judging ${name} of the run ${run}, judge config ${judge_config}, artifact ${artifact}"
     exit 0
   fi
 

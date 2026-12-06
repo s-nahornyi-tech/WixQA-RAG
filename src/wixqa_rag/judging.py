@@ -3,8 +3,12 @@ spec.md, FR-003, FR-007, FR-014 to FR-017, FR-019, FR-026 and FR-027; data-model
 "Judging"; contracts/cli.md, "`judge make`" and "`judge check`"; contracts/records.md, "A
 judging"; research.md, sections 6, 8, 10 and 11).
 
-`make` works through the 15 steps of data-model.md and ends at the first that does not hold;
-nothing is written and nothing is called before all 15 hold. Step 14 reads the commit of the
+`make` works through the 15 steps of data-model.md, and the steps J1 and J2 of issue #38 after
+step 6, and ends at the first that does not hold; nothing is written and nothing is called
+before all of them hold. J1 and J2 apply to the registry of the study only, as step 11 does: J1
+takes only the current baseline of `evals/baseline.json`, unless the owner names another run
+with `--other-than-baseline`; J2 refuses a run that already has a complete judging with a judge
+config of the same name. Step 14 reads the commit of the
 code with Git in the folder of the package, with the environment of the command (so `GIT_DIR`
 and `GIT_WORK_TREE` are honoured); step 15 refuses a judging identifier that exists or is left
 over, so that no paid call is made for a record that could not be written or moved. It then
@@ -33,7 +37,7 @@ from datetime import UTC, datetime
 from fractions import Fraction
 from pathlib import Path
 
-from wixqa_rag import calibration, cli, judgeconfig, providers, runs, settings, standin
+from wixqa_rag import baselines, calibration, cli, judgeconfig, providers, runs, settings, standin
 
 JUDGINGS = "judgings"
 JUDGING_FILE = "judging.json"
@@ -493,6 +497,25 @@ def _project_line(name: str) -> str | None:
     return None
 
 
+def _complete_judging_with(run_dir: Path, config_name: str) -> str | None:
+    """Step J2: the identifier of a complete judging of the run whose judge config has the
+    name `config_name`, or None. A judging whose `summary.json` or `judging.json` cannot be
+    read is not counted as complete."""
+    for judging_id in judgings_of(run_dir):
+        folder = Path(run_dir) / JUDGINGS / judging_id
+        try:
+            summary = json.loads((folder / SUMMARY_FILE).read_text(encoding="utf-8"))
+            document = json.loads((folder / JUDGING_FILE).read_text(encoding="utf-8"))
+        except OSError, UnicodeDecodeError, json.JSONDecodeError:
+            continue
+        if not isinstance(summary, dict) or not isinstance(document, dict):
+            continue
+        named = (document.get("judge_config") or {}).get("name")
+        if summary.get("complete") is True and named == config_name:
+            return judging_id
+    return None
+
+
 def make(
     run_id: str,
     calibration_set: str,
@@ -504,10 +527,12 @@ def make(
     data_dir: Path | None = None,
     sets_dir: Path | None = None,
     runs_dir: Path | None = None,
+    other_than_baseline: bool = False,
 ) -> int:
     """The command `judge make`: prints the lines and the verdict and returns the exit code
     0, 2 or 3. `judge_config` and `stand_in` are the paths as typed; `budget_usd` is the
-    budget as typed, or None for 2.00."""
+    budget as typed, or None for 2.00. `other_than_baseline` is the owner's explicit choice to
+    judge, in the registry of the study, a run that is not the current baseline (step J1)."""
     started = datetime.now(UTC).replace(microsecond=0)
     registry = settings.RUNS_DIR if runs_dir is None else Path(runs_dir)
     for_the_study = is_the_study_registry(registry)
@@ -574,6 +599,32 @@ def make(
         config = judgeconfig.read(judge_config)
     except judgeconfig.ConfigError as error:
         return _stop(error.reason, "refused")
+
+    # Step J1 (issue #38): the registry of the study judges the current baseline of
+    # evals/baseline.json, unless the owner names another run with --other-than-baseline.
+    if for_the_study:
+        try:
+            current = baselines.load().current.run
+        except baselines.BaselineFileError as error:
+            return _stop(f"{baselines.BASELINE_FILE.as_posix()}: {error}", "not carried out")
+        if run_id != current and not other_than_baseline:
+            return _stop(
+                f"the run {run_id} is not the current baseline {current} of "
+                f"{baselines.BASELINE_FILE.as_posix()}; a judging of another run needs "
+                "--other-than-baseline",
+                "refused",
+            )
+
+    # Step J2 (issue #38): the registry of the study does not judge a run again with a judge
+    # config of the same name once a complete judging of it exists.
+    if for_the_study:
+        judged = _complete_judging_with(registry / run_id, config.name)
+        if judged is not None:
+            return _stop(
+                f"the run {run_id} already has a complete judging {judged} with the judge "
+                f"config {config.name}",
+                "refused",
+            )
 
     # Between steps 6 and 7: the stand-in directory, read as spec 3 reads its stand-ins.
     judge_file = None

@@ -115,6 +115,8 @@ The request file of spec 004 with the two kinds of contracts/workflow.md:
 }
 ```
 
+*Changed on 2026-12-06, issue #38:* the judging entry of this file also names the run it judged, `"run": "20261129T223523Z-baseline"`; see contracts/workflow.md, "Changed on 2026-12-06: the judging names its run".
+
 ## Python names
 
 The modules of the package and what the others use of them. The names are fixed so that the tests can name them. The signatures of the table "Signatures fixed by the tests" below are fixed too, because the unit tests call those functions directly; every other signature is the coding agent's.

@@ -10,7 +10,8 @@
     {
       "kind": "judging",
       "name": "judge-001",
-      "judge_config": "judge-001"
+      "judge_config": "judge-001",
+      "run": "20261129T223523Z-baseline"
     }
   ]
 }

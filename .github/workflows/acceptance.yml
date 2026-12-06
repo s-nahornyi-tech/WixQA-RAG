@@ -94,8 +94,11 @@
 #
 # Label "run:<name>" whose entry has "kind": "judging", after the owner's go-ahead for that
 # judging (spec 009: at most 2.00 US dollars, the budget of "judge make" when none is given): the
-# same job judges the current baseline of evals/baseline.json, with the calibration set that the
-# line "- Calibration set:" of PROJECT.md names and the judge config of the entry. It restores no
+# same job judges the run that the entry names in its field "run" (issue #38), which is the
+# current baseline of evals/baseline.json unless the entry says "other_than_baseline": true, with
+# the calibration set that the line "- Calibration set:" of PROJECT.md names and the judge config
+# of the entry. A run that already has a complete judging with a judge config of the same name is
+# refused by "judge make" before any call. It restores no
 # snapshot, fetches the dataset, and types the command of AC-016 of spec 009 once: "judge make",
 # the only step of the judging that receives the provider key, then "judge check". Exit code 0 or
 # 3, a judging that stopped at its budget, with "judge check: passed": the two reports "judge
@@ -1955,27 +1958,35 @@ jobs:
       # everything that is published or saved; nothing added but the four files of one new
       # judging; and nothing recorded when a step failed.
       #
-      # Before the key reaches any step: the run, the current baseline of evals/baseline.json, and
-      # the calibration set, from the line "- Calibration set:" of PROJECT.md, each read with the
-      # expression of AC-016 of spec 009. The request has already confirmed that the file names
-      # exactly one current baseline and that PROJECT.md holds exactly one line "- Calibration set:".
+      # Before the key reaches any step: the run that the request names in its field "run"
+      # (issue #38), with "other_than_baseline", the owner's explicit choice to judge a run that is
+      # not the current baseline; and the calibration set, from the line "- Calibration set:" of
+      # PROJECT.md, read with the expression of AC-016 of spec 009. The request has already
+      # confirmed that the run is recorded and is the current baseline of evals/baseline.json
+      # unless "other_than_baseline" is true, and that PROJECT.md holds exactly one line
+      # "- Calibration set:". "judge make" checks the run again (steps J1 and J2) before any call.
       - name: Read the run and the calibration set of the judging
         id: judged
         if: ${{ steps.request.outputs.kind == 'judging' }}
+        env:
+          BRANCH: ${{ github.head_ref }}
+          NAME: ${{ steps.request.outputs.name }}
         run: |
-          r=$(jq -r '.baselines[] | select(.replaced == null) | .run' evals/baseline.json)
+          r=$(jq -r --arg name "${NAME}" '.runs[] | select(.name == $name) | .run' "specs/${BRANCH}/runs.json")
+          o=$(jq -r --arg name "${NAME}" '.runs[] | select(.name == $name) | .other_than_baseline == true' "specs/${BRANCH}/runs.json")
           c=$(sed -n 's/^- Calibration set: `\([^`]*\)`.*$/\1/p' PROJECT.md)
           if [[ ! "${r}" =~ ^[0-9]{8}T[0-9]{6}Z-[a-z0-9]+(-[a-z0-9]+)*$ ]] || [ ! -f "evals/runs/${r}/run.json" ]; then
-            echo "::error title=judging: not made::evals/baseline.json names no recorded run as the current baseline. Nothing was spent."
+            echo "::error title=judging: not made::The request names no recorded run in its field \"run\". Nothing was spent."
             exit 1
           fi
           if [[ ! "${c}" =~ ^[a-z0-9]+(-[a-z0-9]+)*$ ]] || [ ! -f "evals/calibration/${c}.json" ]; then
             echo "::error title=judging: not made::PROJECT.md names no recorded calibration set in its line \"- Calibration set:\". Nothing was spent."
             exit 1
           fi
-          echo "::notice title=judging::run ${r}, calibration set ${c}"
+          echo "::notice title=judging::run ${r}, calibration set ${c}, other than the baseline: ${o}"
           {
             echo "run=${r}"
+            echo "other_than_baseline=${o}"
             echo "calibration_set=${c}"
           } >> "${GITHUB_OUTPUT}"
 
@@ -1994,6 +2005,7 @@ jobs:
           OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
           PYTHONUNBUFFERED: "1"
           RUN_ID: ${{ steps.judged.outputs.run }}
+          OTHER_THAN_BASELINE: ${{ steps.judged.outputs.other_than_baseline }}
           CALIBRATION_SET: ${{ steps.judged.outputs.calibration_set }}
           JUDGE_CONFIG: ${{ steps.request.outputs.judge_config }}
           NAME: ${{ steps.request.outputs.name }}
@@ -2001,6 +2013,9 @@ jobs:
           folder="${RUNNER_TEMP}/judging-record/output"
           mkdir -p "${folder}"
           arguments=(judge make --run "${RUN_ID}" --calibration-set "${CALIBRATION_SET}" --judge-config "${JUDGE_CONFIG}" --name "${NAME}")
+          if [ "${OTHER_THAN_BASELINE}" = "true" ]; then
+            arguments+=(--other-than-baseline)
+          fi
           echo "The command typed: python -m wixqa_rag ${arguments[*]}"
           code=0
           uv run python -m wixqa_rag "${arguments[@]}" \

@@ -302,6 +302,7 @@ def _judge_make(arguments: argparse.Namespace) -> int:
         arguments.data_dir,
         arguments.sets_dir,
         arguments.runs_dir,
+        arguments.other_than_baseline,
     )
 
 
@@ -774,6 +775,12 @@ def build_parser() -> argparse.ArgumentParser:
         "--stand-in",
         metavar="DIR",
         help="a stand-in directory with judge.json in place of the judge",
+    )
+    make_judging.add_argument(
+        "--other-than-baseline",
+        action="store_true",
+        help="in the registry of the study, judge a run that is not the current baseline of "
+        "evals/baseline.json (the owner's explicit choice)",
     )
     _add_calibration_dir(make_judging)
     make_judging.add_argument(
