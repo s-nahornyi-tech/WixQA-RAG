@@ -1165,6 +1165,29 @@ def test_j2_does_not_stop_for_an_incomplete_judging_or_another_judge_config(
     goes_on_to_step_13(run_command, world, command)
 
 
+@pytest.mark.parametrize(
+    "judge_config",
+    ["judge-001", ["harness"], 7, None],
+    ids=["text", "list", "number", "null"],
+)
+def test_j2_a_complete_judging_whose_judge_config_is_not_an_object_does_not_stop_it(
+    run_command, world, judge_config
+):
+    """J2 reads `judging.json` of each judging (issue #38, code review of the pull request): a
+    `judge_config` that is not an object names no judge config, so that judging is not counted
+    as complete with the config of the command; J2 does not stop for it, and the command goes
+    on, here to step 13, with a verdict line and no traceback."""
+    command = keyless(world)
+    folder = world.root / "evals" / "runs" / RUN / "judgings" / COMPLETE_ID
+    folder.mkdir(parents=True)
+    (folder / "judging.json").write_text(json.dumps({"judge_config": judge_config}), "utf-8")
+    (folder / "summary.json").write_text(json.dumps({"complete": True}), "utf-8")
+    result = refused_or_not_carried_out(
+        run_command, world, command, "not carried out", "OPENAI_API_KEY"
+    )
+    assert "Traceback" not in output(result), output(result)
+
+
 def test_j2_a_run_without_a_judging_goes_on(run_command, world):
     """The run has no folder `judgings`: J2 holds."""
     goes_on_to_step_13(run_command, world, keyless(world))
