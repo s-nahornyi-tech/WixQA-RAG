@@ -6,6 +6,9 @@
 
 name: checks
 
+# No paths or paths-ignore filter here: the check "lint, format, tests" is required for main and
+# has to report a result for every pull request. Which files skip the tests is decided inside the
+# workflow, by .github/scripts/tests-needed.sh.
 on:
   pull_request:
   push:
@@ -20,16 +23,59 @@ defaults:
     shell: bash
 
 jobs:
+  # Which files the pull request changes, and whether the tests have to run for them. The rule
+  # and the list of paths that no test reads live in .github/scripts/tests-needed.sh: the tests
+  # are skipped only when every changed file lies on that list, and a push to main runs them all.
+  # A job of its own because the job below starts PostgreSQL before its first step, so the
+  # decision has to exist before that job starts.
+  changes:
+    name: changed files
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      tests: ${{ steps.decide.outputs.tests }}
+      reason: ${{ steps.decide.outputs.reason }}
+      files: ${{ steps.decide.outputs.files }}
+
+    steps:
+      # The whole history: git diff needs the merge base of the pull request's base and head.
+      - name: Check out the code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      # The commits come from the event through the environment, never written into the command.
+      - name: List the changed files and decide whether the tests run
+        id: decide
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          if [ "${EVENT_NAME}" = pull_request ]; then
+            bash .github/scripts/tests-needed.sh pull_request "${BASE_SHA}" "${HEAD_SHA}"
+          else
+            bash .github/scripts/tests-needed.sh "${EVENT_NAME}"
+          fi
+
+  # The check that the owner makes required for main, under this name. It always reports a
+  # result: lint and format run every time, and only the tests and PostgreSQL are left out when
+  # the job "changed files" decided tests=false. Anything else, including a failure of that job,
+  # leaves its output empty, and then the tests run.
   checks:
     name: lint, format, tests
+    needs: changes
+    if: ${{ !cancelled() }}
     runs-on: ubuntu-24.04
     timeout-minutes: 15
 
     services:
       # PostgreSQL 18 with pgvector 0.8.7. It accepts connections without a password, is reachable
-      # only inside this job and is discarded with it.
+      # only inside this job and is discarded with it. GitHub does not start a service whose image
+      # is empty: that is how it is left out when the tests are skipped.
       postgres:
-        image: pgvector/pgvector:0.8.7-pg18@sha256:38681dc6eaf55308e2a4c6de392d131652dcfac70e1263e35cd9b5ea3fe39782
+        image: ${{ needs.changes.outputs.tests != 'false' && 'pgvector/pgvector:0.8.7-pg18@sha256:38681dc6eaf55308e2a4c6de392d131652dcfac70e1263e35cd9b5ea3fe39782' || '' }}
         env:
           POSTGRES_HOST_AUTH_METHOD: trust
           POSTGRES_DB: wixqa
@@ -61,6 +107,26 @@ jobs:
         uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
         with:
           enable-cache: false
+
+      # The decision of the job "changed files", printed here so that this check shows it too.
+      - name: Whether the tests run, and why
+        env:
+          CHANGES_RESULT: ${{ needs.changes.result }}
+          TESTS: ${{ needs.changes.outputs.tests }}
+          REASON: ${{ needs.changes.outputs.reason }}
+          FILES: ${{ needs.changes.outputs.files }}
+        run: |
+          if [ -n "${FILES}" ]; then
+            echo "Changed files of the pull request, against the list of paths that no test reads:"
+            printf '%s\n' "${FILES}"
+          fi
+          if [ "${TESTS}" = false ]; then
+            echo "Tests: skipped. ${REASON}"
+          elif [ "${CHANGES_RESULT}" != success ]; then
+            echo "Tests: run. The job \"changed files\" did not succeed (${CHANGES_RESULT}), so every test runs."
+          else
+            echo "Tests: run. ${REASON}"
+          fi
 
       - name: Install from the lock file
         id: install
@@ -96,9 +162,11 @@ jobs:
       # records of spec 010, which are not on the branch yet, and are left out until task T035
       # removes the exclusion (specs/010-baseline-k10-judged/contracts/workflow.md, "What changes").
       # The report is written outside the repository.
+      # Skipped only when the job "changed files" decided tests=false: every changed file of the
+      # pull request lies on the list of paths that no test reads.
       - name: Tests
         id: tests
-        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        if: ${{ !cancelled() && steps.install.outcome == 'success' && needs.changes.outputs.tests != 'false' }}
         run: >-
           uv run pytest -m "not provider and not real_data and not paid and not reranker and not replacement"
           --junit-xml="${RUNNER_TEMP}/junit-checks.xml"
