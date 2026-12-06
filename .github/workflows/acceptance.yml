@@ -1171,9 +1171,10 @@ jobs:
             uv sync --locked
           fi
 
-      # Before anything is fetched or spent (issue #37): a run whose entry names the baseline, and
-      # a judging, take the current baseline from evals/baseline.json, so this step first confirms
-      # that PROJECT.md names the same runs and days in its lines "- Baseline run:" and
+      # Before anything is fetched or spent (issue #37): a run whose entry names the baseline takes
+      # the current baseline from evals/baseline.json, and a judging is refused unless its run is
+      # that baseline or the owner chose another (issue #38), so this step first confirms that
+      # PROJECT.md names the same runs and days in its lines "- Baseline run:" and
       # "- Former baseline run:". A disagreement ends the job here, and nothing is spent. The step
       # receives no secret and writes nothing.
       - name: Confirm that evals/baseline.json and PROJECT.md agree

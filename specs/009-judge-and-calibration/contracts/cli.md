@@ -87,6 +87,8 @@ A record or a question set or a dataset copy that cannot be read: `reason:` and 
 python -m wixqa_rag judge make --run ID --calibration-set NAME --judge-config FILE --name NAME [--budget-usd X] [--stand-in DIR] [--calibration-dir DIR] [--data-dir DIR] [--sets-dir DIR] [--runs-dir DIR]
 ```
 
+*Changed on 2026-12-06, issue #38:* the command also takes `[--other-than-baseline]`, the owner's explicit choice to judge, in the registry of the study, a run that is not the current baseline of `evals/baseline.json`; outside that registry it changes nothing. See "Steps J1 and J2" below.
+
 | Option | Meaning |
 |---|---|
 | `--run ID` | The run to judge; required |
@@ -195,6 +197,14 @@ Steps 14 and 15 (data-model.md, "The steps of `judge make`"), before any call an
 | The commit of the code cannot be read | `the commit of the code cannot be read` | `judge make: not carried out`, exit code 2 |
 | The runs directory is the registry and the working tree differs from its commit | `the code differs from its commit <hash>` | `judge make: refused`, exit code 2 |
 | A judging of the same identifier exists, or is left in `judgings.writing/` or in `data/rejected-judgings/` | `the judging <judging id> exists in <directory>`, for example `the judging 20261201T093000Z-harness exists in data/runs-judge/20261101T100000Z-example-a/judgings` | `judge make: refused`, exit code 2 |
+
+Steps J1 and J2 (*added on 2026-12-06, issue #38*), after step 6, in the registry of the study only, before any call and with nothing written:
+
+| Case | `reason:` | Verdict |
+|---|---|---|
+| J1: the run is not the current baseline, and `--other-than-baseline` is not given | `the run <run id> is not the current baseline <run id> of evals/baseline.json; a judging of another run needs --other-than-baseline` | `judge make: refused`, exit code 2 |
+| J1: `evals/baseline.json` cannot be read or breaks its form | `evals/baseline.json: <what is wrong>` | `judge make: not carried out`, exit code 2 |
+| J2: the run has a complete judging (`summary.json` with `"complete": true`) whose `judging.json` names a judge config of the same `name`, with or without `--other-than-baseline` | `the run <run id> already has a complete judging <judging id> with the judge config <name>` | `judge make: refused`, exit code 2 |
 
 The revision of the dataset copy, at steps 8 and 9 (data-model.md, "Steps 8 to 10: the revision"), before any call and with nothing written; `<DIR>` is the copy's directory as read, a revision `null` is written `none`:
 

@@ -500,7 +500,7 @@ def _project_line(name: str) -> str | None:
 def _complete_judging_with(run_dir: Path, config_name: str) -> str | None:
     """Step J2: the identifier of a complete judging of the run whose judge config has the
     name `config_name`, or None. A judging whose `summary.json` or `judging.json` cannot be
-    read is not counted as complete."""
+    read, or whose `judge_config` is not an object, is not counted as complete with it."""
     for judging_id in judgings_of(run_dir):
         folder = Path(run_dir) / JUDGINGS / judging_id
         try:
@@ -510,7 +510,8 @@ def _complete_judging_with(run_dir: Path, config_name: str) -> str | None:
             continue
         if not isinstance(summary, dict) or not isinstance(document, dict):
             continue
-        named = (document.get("judge_config") or {}).get("name")
+        recorded = document.get("judge_config")
+        named = recorded.get("name") if isinstance(recorded, dict) else None
         if summary.get("complete") is True and named == config_name:
             return judging_id
     return None
