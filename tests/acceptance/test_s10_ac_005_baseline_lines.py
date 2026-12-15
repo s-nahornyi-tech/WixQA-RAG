@@ -32,7 +32,7 @@ Marker `replacement`: it needs the lines of the replacement in `PROJECT.md`.
 """
 
 import pytest
-from _s10_checks import AC_005, FORMER_BASELINE, PROJECT, failure_text
+from _s10_checks import AC_005, FORMER_BASELINE, PROJECT, REPOSITORY, failure_text
 
 from wixqa_rag import baselines
 
@@ -46,15 +46,26 @@ def test_ac_005_the_file_names_the_new_baseline_and_project_md_agrees(run_comman
 
 
 def test_ac_005_the_two_lines_stand_in_their_order_with_the_day_of_the_replacement():
+    """Changed by spec 013 (FR-009, approved by the owner on 2026-12-15): after a second
+    replacement the line `- Former baseline run:` names the baseline that the current one
+    replaced, and the first baseline stays in `evals/baseline.json` with its two days. It was:
+    the line `- Former baseline run:` names `20261129T223523Z-baseline`, accepted on
+    2026-11-30."""
     text = PROJECT.read_text(encoding="utf-8")
     current, former = baselines.baseline_line(text), baselines.former_line(text)
     assert current.run is not None and current.run != FORMER_BASELINE, (
         f"FR-007: the line `- Baseline run:` names the new run, not {FORMER_BASELINE}; got "
         f"{list(current.lines)} with {list(current.defects)}"
     )
-    assert (former.run, former.accepted) == (FORMER_BASELINE, "2026-11-30"), (
-        f"FR-007: the line `- Former baseline run:` names {FORMER_BASELINE}, accepted on "
-        f"2026-11-30; got {list(former.lines)} with {list(former.defects)}"
+    recorded = baselines.load(REPOSITORY / "evals" / "baseline.json")
+    first = recorded.accepted_on("2026-11-30")
+    assert first is not None and (first.run, first.replaced) == (FORMER_BASELINE, "2026-12-03"), (
+        f"FR-007: evals/baseline.json keeps {FORMER_BASELINE}, accepted on 2026-11-30 and "
+        f"replaced on 2026-12-03; got {first}"
+    )
+    assert (former.run, former.accepted) == (recorded.former.run, recorded.former.accepted), (
+        "FR-007: the line `- Former baseline run:` names the baseline that the current one "
+        f"replaced, {recorded.former}; got {list(former.lines)} with {list(former.defects)}"
     )
     lines = text.split("\n")
     assert lines.index(former.lines[0]) == lines.index(current.lines[0]) + 1, (

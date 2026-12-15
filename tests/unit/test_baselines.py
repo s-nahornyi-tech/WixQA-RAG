@@ -407,14 +407,19 @@ def test_a_former_line_without_a_former_baseline_in_the_file_is_named():
 # --- The command `baseline check` ----------------------------------------------------------------
 
 
-def test_baseline_check_passes_on_the_repository(run_command):
+def test_baseline_check_passes_on_the_repository(run_command, repository_root):
     """The repository's `evals/baseline.json` has its form, its runs are recorded, and
-    `PROJECT.md` agrees with it."""
+    `PROJECT.md` agrees with it. Changed by spec 013 (FR-009, approved by the owner on
+    2026-12-15): the lines name the current and the former baseline of the file, since spec 013
+    replaces the baseline; it was: `CURRENT` and `FORMER`, the baselines of 2026-12-03 and
+    2026-11-30."""
+    recorded = baselines.load(repository_root / "evals" / "baseline.json")
+    assert recorded.former is not None
     result = run_command("python -m wixqa_rag baseline check")
     assert result.exit_code == 0, result.stdout + result.stderr
     assert result.lines == [
-        f"baseline: {CURRENT}",
-        f"former baseline: {FORMER}",
+        f"baseline: {recorded.current.run}",
+        f"former baseline: {recorded.former.run}",
         "baseline check: passed",
     ]
 

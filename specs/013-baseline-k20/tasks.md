@@ -8,7 +8,7 @@
 - [x] T002 [US2] Acceptance tests of AC-003 and AC-004 in `tests/acceptance/test_s13_ac_003_config_baseline_003.py`, `tests/acceptance/test_s13_ac_004_run_request.py`
 - [x] T003 [US3] Acceptance tests of AC-006, AC-007 and AC-010 (`replacement` for AC-006 and AC-010) in `tests/acceptance/test_s13_ac_006_new_baseline_accepted.py`, `test_s13_ac_007_recorded_files_unchanged.py`, `test_s13_ac_010_results_two_former_baselines.py`
 - [x] T004 [US4] Acceptance test of AC-009 (`replacement`) in `tests/acceptance/test_s13_ac_009_texts_equal_reports.py`
-- [ ] T005 [US1, US3] Change the tests listed in plan.md, "The checks changed under FR-009 and FR-010", and show the unit tests of Decisions 2 and 3 failing
+- [x] T005 [US1, US3] Change the tests listed in plan.md, "The checks changed under FR-009 and FR-010", and show the unit tests of Decisions 2 and 3 failing
 
 ## Phase 2: Implementation (coding role)
 
