@@ -470,7 +470,8 @@ def _answer(question, settings, partial, attempts, ended, timed_out, left) -> Ou
     partial._set(retrieved=passages, candidates=candidates)
 
     # Rerank the candidates (specs/007-exp-reranker): pair by pair, in the order of the search,
-    # each with the time that is left; the first k of the reranked order go to generation.
+    # each with the time that is left; the first k of the order of the recipe's rule go to
+    # generation: the reranked order, or the fused order (specs/015-exp-fused-rerank).
     placing = {}
     if settings.reranker is not None:
         partial._set(step="the reranking of the candidates")
@@ -498,7 +499,8 @@ def _answer(question, settings, partial, attempts, ended, timed_out, left) -> Ou
         if left() <= 0:
             return timed_out()
         positions = {id(passage): position for position, passage in enumerate(passages)}
-        _, passages = reranking.reranked(passages, scores, config.top_k)
+        rule = settings.reranker.recipe.to_generation
+        _, passages = reranking.reranked(passages, scores, config.top_k, rule)
         partial._set(scores=scores)
         placing["reranked"] = [
             {

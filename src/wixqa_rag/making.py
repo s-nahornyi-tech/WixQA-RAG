@@ -560,9 +560,11 @@ def command(
                 return _stop(error.reason, "not carried out")
             if not recipe.stand_in:
                 runtime = reranking.installed_versions()
+            # The fused order of specs/015-exp-fused-rerank is named; the line of spec 7 stays.
+            fused = " of the fused order" if recipe.to_generation == reranking.RRF_C60 else ""
             cli.result(
                 "reranking",
-                f"{recipe.name}, {recipe.candidates} candidates, first {config.top_k} to "
+                f"{recipe.name}, {recipe.candidates} candidates, first {config.top_k}{fused} to "
                 "generation",
             )
 

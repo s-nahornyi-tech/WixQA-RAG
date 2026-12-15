@@ -22,7 +22,7 @@ from dataclasses import dataclass
 from datetime import UTC, datetime
 from pathlib import Path
 
-from wixqa_rag import cli, metrics, questionsets, settings
+from wixqa_rag import cli, metrics, questionsets, reranking, settings
 
 RUN_FILE = "run.json"
 RESULTS_FILE = "results.jsonl"
@@ -1161,7 +1161,8 @@ def _differences_of_reranking(run_document: dict, config: dict, entries: list[di
     """Difference 21 of a run whose `config.reranking.enabled` is a text: the recipe is
     recorded under that name, no retrieved list holds more than its candidates, and the
     generation list of every entry is the first k of the order restored from the recorded
-    scores, which `reranked` names with their scores and positions (specs/007-exp-reranker,
+    scores in the order of the recorded recipe's rule (specs/015-exp-fused-rerank, FR-005),
+    which `reranked` names with their scores and positions (specs/007-exp-reranker,
     data-model.md, "The check of a run record: difference 21"; FR-009)."""
     name = config["reranking"]["enabled"]
     found = []
@@ -1176,6 +1177,16 @@ def _differences_of_reranking(run_document: dict, config: dict, entries: list[di
         )
     elif _is_whole(recipe.get("candidates")):
         candidates = recipe["candidates"]
+    # The rule of the recorded recipe (specs/015-exp-fused-rerank, FR-005); a recipe of spec 7
+    # and a stand-in recipe state none or `first-top_k`.
+    rule = recipe.get("to_generation", reranking.FIRST_TOP_K) if isinstance(recipe, dict) else None
+    order_name = "fused order" if rule == reranking.RRF_C60 else "reranked order"
+    if isinstance(recipe, dict) and rule not in reranking.TO_GENERATION:
+        found.append(
+            f"{RUN_FILE}: the to_generation of reranking_recipe {_show(rule)} is not a rule of "
+            "to_generation"
+        )
+        rule = None
     retrieval = config.get("retrieval")
     top_k = retrieval.get("top_k") if isinstance(retrieval, dict) else None
     if not _is_whole(top_k):
@@ -1202,16 +1213,15 @@ def _differences_of_reranking(run_document: dict, config: dict, entries: list[di
         if not isinstance(entry.get("reranked"), list):
             found.append(f"{question}: the entry has a generation list and no reranked")
             continue
-        if top_k is None:
+        if top_k is None or rule is None:
             continue
         scores = [item["score"] for item in retrieved]
-        first = sorted(range(len(scores)), key=lambda position: (-scores[position], position))
-        first = first[:top_k]
+        first = reranking.order_positions(scores, rule)[:top_k]
         if entry["generation_list"] != [
             retrieved[position].get("article_id") for position in first
         ]:
             found.append(
-                f"{question}: the generation list is not the first {top_k} of its reranked order"
+                f"{question}: the generation list is not the first {top_k} of its {order_name}"
             )
         expected = [
             {
@@ -1225,7 +1235,7 @@ def _differences_of_reranking(run_document: dict, config: dict, entries: list[di
         if entry["reranked"] != expected:
             found.append(
                 f"{question}: reranked does not name the first {top_k} candidates of its "
-                "reranked order with their scores and positions"
+                f"{order_name} with their scores and positions"
             )
     return found
 

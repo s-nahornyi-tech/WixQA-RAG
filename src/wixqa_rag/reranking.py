@@ -19,6 +19,7 @@ import re
 import tempfile
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass, field
+from fractions import Fraction
 from pathlib import Path
 
 from wixqa_rag import cli
@@ -40,6 +41,13 @@ _NAME = re.compile(r"[a-z0-9]+(-[a-z0-9]+)*")
 _HEX_40 = re.compile(r"[0-9a-f]{40}")
 _HEX_64 = re.compile(r"[0-9a-f]{64}")
 _FILE_FIELDS = ("path", "role", "bytes", "sha256")
+# The rules of `to_generation`: the first k of the reranker order (spec 7), or the first k of the
+# order that fuses the search order and the reranker order by Reciprocal Rank Fusion with c = 60
+# (specs/015-exp-fused-rerank, FR-001 and FR-002).
+FIRST_TOP_K = "first-top_k"
+RRF_C60 = "rrf-c60-first-top_k"
+TO_GENERATION = (FIRST_TOP_K, RRF_C60)
+_RRF_C = 60
 _ROLES = ("model", "tokenizer")
 
 
@@ -94,6 +102,8 @@ class Recipe:
     files: tuple[RecipeFile, ...] = ()
     runtime: dict | None = None
     input: dict | None = None
+    # The rule of `to_generation`; a stand-in recipe has the rule of spec 7.
+    to_generation: str = FIRST_TOP_K
     # The stand-ins whose reranker a stand-in recipe uses.
     _stand_ins: object = field(default=None, repr=False, compare=False)
 
@@ -165,7 +175,11 @@ _FIELDS = (
     ("input.truncation", _the("only_second"), "only_second"),
     ("score", _the("logits[0]"), "logits[0]"),
     ("ties", _the("earlier-retrieved-first"), "earlier-retrieved-first"),
-    ("to_generation", _the("first-top_k"), "first-top_k"),
+    (
+        "to_generation",
+        lambda value: isinstance(value, str) and value in TO_GENERATION,
+        " or ".join(TO_GENERATION),
+    ),
 )
 _OBJECTS = {"reranker": ["kind", "repository", "revision", "files"]}
 for _path, _, _ in _FIELDS:
@@ -266,6 +280,7 @@ def _read_record(name: str, file: Path) -> Recipe:
         files=files,
         runtime=dict(document["runtime"]),
         input=dict(document["input"]),
+        to_generation=values["to_generation"],
     )
 
 
@@ -295,12 +310,32 @@ def read_recipe(name: str, rerankers_dir: Path | None, stand_in=None) -> Recipe:
 # --- The order ----------------------------------------------------------------------------------
 
 
-def reranked(passages: Sequence, scores: Sequence[float], top_k: int) -> tuple[list, list]:
-    """The pair (order, first): `order` every passage by score, highest first, equal scores
-    in the order of `passages` (FR-003); `first` the first `top_k` of it, or all of them when
-    there are fewer. Neither argument is changed."""
-    positions = sorted(range(len(passages)), key=lambda position: (-scores[position], position))
-    order = [passages[position] for position in positions]
+def order_positions(scores: Sequence[float], rule: str = FIRST_TOP_K) -> list[int]:
+    """The positions in the search (from 0) of the candidates in the order of `rule`.
+
+    `first-top_k`: by score, highest first, equal scores in the order of the search (spec 7,
+    FR-003). `rrf-c60-first-top_k`: by the fused score 1/(60 + rank in the search) + 1/(60 +
+    rank in the order of `first-top_k`), both ranks counted from 1, highest first, equal fused
+    scores in the order of the search; the fused scores are exact fractions, so equal sums are
+    equal (specs/015-exp-fused-rerank, FR-002). Raises `ValueError` for another rule."""
+    by_score = sorted(range(len(scores)), key=lambda position: (-scores[position], position))
+    if rule == FIRST_TOP_K:
+        return by_score
+    if rule != RRF_C60:
+        raise ValueError(f"there is no rule {rule!r} of to_generation")
+    fused = [Fraction(1, _RRF_C + position + 1) for position in range(len(scores))]
+    for rank, position in enumerate(by_score, start=1):
+        fused[position] += Fraction(1, _RRF_C + rank)
+    return sorted(range(len(scores)), key=lambda position: (-fused[position], position))
+
+
+def reranked(
+    passages: Sequence, scores: Sequence[float], top_k: int, rule: str = FIRST_TOP_K
+) -> tuple[list, list]:
+    """The pair (order, first): `order` every passage in the order of `rule` (see
+    `order_positions`); `first` the first `top_k` of it, or all of them when there are fewer.
+    Neither argument is changed."""
+    order = [passages[position] for position in order_positions(scores, rule)]
     return order, order[:top_k]
 
 
