@@ -287,3 +287,109 @@ def test_the_recipe_file_of_the_experiment():
     assert files["tokenizer"] == reranking().RecipeFile(**spec_7["reranker"]["files"][1])
     for key in ("runtime", "input", "score", "ties"):
         assert recipe.record[key] == spec_7[key]
+
+
+# =============================================================================================
+# With the selection of spec 014 (FR-004, FR-005)
+# =============================================================================================
+#
+# The candidates and scores of tests/unit/test_pipeline_selection.py, k = 3. Search ranks 1 to 8,
+# scores 5, 3, 2, 6, 8, 1, 7, 4, so reranker ranks 4, 6, 7, 3, 1, 8, 2, 5. The fused order is
+# positions 1, 5, 4, 2, 7, 3, 8, 6: hx-005/0, hx-005/1 (feature_request, dropped), hx-002/0,
+# hx-001/0, hx-002/1 and hx-001/1 (later passages, dropped), hx-004/0. So the selection keeps
+# positions 4, 2 and 8; over the reranked order of spec 7 it keeps 7, 8 and 2.
+FUSED_SELECTED = [("hx-002", 0, 4), ("hx-001", 0, 2), ("hx-004", 0, 8)]
+RERANKED_SELECTED = [("hx-002", 1, 7), ("hx-004", 0, 8), ("hx-001", 0, 2)]
+
+
+def selection_world():
+    import test_pipeline_selection as selecting
+
+    class FusedReranker(selecting.Reranker):
+        recipe = dataclasses.replace(
+            reranking().Recipe(name="fused-double", candidates=8, stand_in=True, record={}),
+            to_generation=RRF,
+        )
+
+    return selecting, selecting.World("harness-rerank-select", reranker=FusedReranker())
+
+
+def test_with_the_selection_the_selection_is_made_on_the_full_fused_order():
+    selecting, world = selection_world()
+    entry = world.answer().entry
+    assert entry["status"] == "answered", entry
+    assert entry["generation_list"] == [article for article, _, _ in FUSED_SELECTED]
+    assert entry["selected"] == [
+        {"article_id": article, "passage_no": number, "retrieved_position": place}
+        for article, number, place in FUSED_SELECTED
+    ]
+    assert entry["reranked"] == [
+        {
+            "article_id": article,
+            "passage_no": number,
+            "score": selecting.SCORES[(article, number)],
+            "retrieved_position": place,
+        }
+        for article, number, place in FUSED_SELECTED
+    ]
+    assert entry["context"] == selecting.pipeline().compose_context(
+        [selecting.passage(article, number, place) for article, number, place in FUSED_SELECTED]
+    )
+
+
+def selection_record(rule: str, chosen: list[tuple[str, int, int]]):
+    """A run document, its config and one entry with the selection and a recipe of `rule`."""
+    import test_pipeline_selection as selecting
+
+    retrieved = [
+        {"article_id": article, "passage_no": number, "similarity": 0.5, "score": score}
+        for (article, number), score in (
+            (key, selecting.SCORES[key]) for key in selecting.CANDIDATES
+        )
+    ]
+    entry = {
+        "question_id": "hxa-001",
+        "retrieved_list": [item["article_id"] for item in retrieved],
+        "generation_list": [article for article, _, _ in chosen],
+        "retrieved": retrieved,
+        "reranked": [
+            {
+                "article_id": article,
+                "passage_no": number,
+                "score": selecting.SCORES[(article, number)],
+                "retrieved_position": place,
+            }
+            for article, number, place in chosen
+        ],
+        "selected": [
+            {"article_id": article, "passage_no": number, "retrieved_position": place}
+            for article, number, place in chosen
+        ],
+    }
+    config = {
+        "retrieval": {"top_k": 3, "selection": "articles-v1"},
+        "reranking": {"enabled": "fused-double"},
+    }
+    document = {
+        "reranking_recipe": {"name": "fused-double", "candidates": 8, "to_generation": rule},
+        "selection": {"name": "articles-v1", "candidates": 8},
+    }
+    return document, config, [entry]
+
+
+@pytest.mark.parametrize(
+    ("rule", "chosen", "passes"),
+    [
+        (RRF, FUSED_SELECTED, True),
+        (RRF, RERANKED_SELECTED, False),
+        ("first-top_k", RERANKED_SELECTED, True),
+        ("first-top_k", FUSED_SELECTED, False),
+    ],
+)
+def test_difference_23_reads_the_order_of_the_recorded_rule(rule, chosen, passes):
+    runs = importlib.import_module("wixqa_rag.runs")
+    document, config, entries = selection_record(rule, chosen)
+    found = runs._differences_of_reranking(
+        document, config, entries
+    ) + runs._differences_of_selection(document, config, entries)
+    assert (found == []) == passes, found
