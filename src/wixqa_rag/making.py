@@ -14,6 +14,10 @@ A config that names a reranking recipe (specs/007-exp-reranker) adds step 4b, th
 after step 4 and the stand-in directory, and step 10b, the reranker made ready, after step 10a;
 a config without one passes both without a line or a check.
 
+A config with the selection `articles-v1` (specs/014-exp-article-selection) reads the
+`article_type` of every article from the corpus file, as it reads the urls, prints the line
+`selection:`, and records the recipe in `run.json` as `selection`.
+
 `command` is the only function of this feature that writes a file, and it writes new files
 only. It reaches the store through `store.connect`, `store.state_of`, `store.search`,
 `store.longest_passage_bytes` and the audit gate, and, for a config of the method
@@ -47,6 +51,7 @@ from wixqa_rag import (
     questionsets,
     reranking,
     runs,
+    selection,
     settings,
     standin,
     store,
@@ -208,6 +213,8 @@ def _not_asked_with(question: str, config) -> dict:
     entry = _not_asked(question, with_candidates=config.method == hybrid.METHOD)
     if config.reranking is not None:
         entry["reranked"] = None
+    if config.selection is not None:
+        entry["selected"] = None
     return entry
 
 
@@ -571,7 +578,21 @@ def command(
         # The bounds, from the config, the index, the corpus file and the question set.
         prices = {price["model"]: price for price in config.prices}
         corpus = next(part for part in manifest.parts if part.role == "corpus")
-        urls = {row["id"]: row["url"] for row in _rows(directory / corpus.path)}
+        corpus_rows = _rows(directory / corpus.path)
+        urls = {row["id"]: row["url"] for row in corpus_rows}
+        article_types = None
+        selection_document = None
+        if config.selection is not None:
+            article_types = {row["id"]: row["article_type"] for row in corpus_rows}
+            selection_document = selection.document(
+                selection.CANDIDATES if recipe is None else recipe.candidates
+            )
+            cli.result(
+                "selection",
+                f"{config.selection}, {selection_document['candidates']} candidates, "
+                f"dropped article types {', '.join(selection.DROPPED_ARTICLE_TYPES)}, "
+                f"first passage of each article, first {config.top_k} to generation",
+            )
         texts = question_texts(directory, manifest)
         asked = [(question, texts[question]) for question, _ in the_set.questions]
         longest_question = max((_bytes(text) for _, text in asked), default=0)
@@ -642,6 +663,7 @@ def command(
             clock=time.monotonic,
             retrieve=retrieve if is_hybrid else None,
             reranker=reranker,
+            article_types=article_types,
         )
         budget_of_the_run = Budget(budget, question_bound, config.prices)
         entries: list[dict] = []
@@ -696,6 +718,8 @@ def command(
             if recipe is None
             else {"reranking_recipe": recipe.record, "reranking_runtime": runtime}
         ),
+        # Only for a config with the selection (specs/014-exp-article-selection, FR-005).
+        **({} if selection_document is None else {"selection": selection_document}),
         "budget_usd": float(budget),
         "spent_usd": float(budget_of_the_run.spent),
         "bound_of_a_question_usd": float(question_bound),

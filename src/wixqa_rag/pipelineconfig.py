@@ -10,7 +10,12 @@ mattered.
 One field is optional: `retrieval.method` (specs/006-exp-hybrid-search: spec.md, FR-001;
 data-model.md, "The setting `retrieval.method`"). Absent, the method is `dense`, and the
 config is read exactly as before; its one written value is `hybrid-rrf-v1`. The module
-imports nothing of the project but the recipe's constants of `wixqa_rag.hybrid`.
+imports nothing of the project but the recipe's constants of `wixqa_rag.hybrid` and
+`wixqa_rag.selection`.
+
+A second optional field is `retrieval.selection` (specs/014-exp-article-selection: spec.md,
+FR-001). Absent, every retrieved passage goes to generation as before; its one written value
+is `articles-v1`.
 """
 
 import json
@@ -19,7 +24,7 @@ import re
 from dataclasses import dataclass
 from pathlib import Path
 
-from wixqa_rag import hybrid
+from wixqa_rag import hybrid, selection
 
 # The method of a config without the setting `retrieval.method`.
 DENSE = "dense"
@@ -27,6 +32,8 @@ DENSE = "dense"
 _NAME = re.compile(r"[a-z0-9]+(-[a-z0-9]+)*")
 # An index identifier of spec 1: the same form, at most 40 characters.
 _LONGEST_INDEX = 40
+# The fields of an object that a config may leave out.
+_OPTIONAL = (("retrieval", "method"), ("retrieval", "selection"))
 _PRICE_FIELDS = ("model", "usd_per_million_input_tokens", "usd_per_million_output_tokens")
 
 
@@ -69,6 +76,9 @@ class PipelineConfig:
     # The name of the reranking recipe of `reranking.enabled`, or None for `false`
     # (specs/007-exp-reranker, FR-001).
     reranking: str | None = None
+    # The selection of `retrieval.selection`, or None without the setting
+    # (specs/014-exp-article-selection, FR-001).
+    selection: str | None = None
 
 
 def _is_text(value: object) -> bool:
@@ -217,13 +227,14 @@ def read(file: Path) -> PipelineConfig:
             raise not_of_rule(path, rule)
         values[path] = value
 
-    # Rule 2: no further field; `retrieval.method` is the one optional field.
+    # Rule 2: no further field; `retrieval.method` and `retrieval.selection` are the optional
+    # fields.
     for key in document:
         if key not in _TOP:
             raise not_sound(f"has the field {key}, which is not a field of a pipeline config")
     for parent, keys in _OBJECTS.items():
         for key in document[parent]:
-            if key not in keys and (parent, key) != ("retrieval", "method"):
+            if key not in keys and (parent, key) not in _OPTIONAL:
                 raise not_sound(
                     f"has the field {parent}.{key}, which is not a field of a pipeline config"
                 )
@@ -232,6 +243,11 @@ def read(file: Path) -> PipelineConfig:
     method = DENSE
     if "method" in document["retrieval"]:
         method = _method(document["retrieval"]["method"])
+
+    # The setting `retrieval.selection` (spec 014, FR-001).
+    chosen = None
+    if "selection" in document["retrieval"]:
+        chosen = _selection(document["retrieval"]["selection"], values["retrieval.top_k"])
 
     # The prices: one for each of the two models, none twice.
     if "prices" not in document:
@@ -268,6 +284,8 @@ def read(file: Path) -> PipelineConfig:
     }
     if method != DENSE:
         ordered["retrieval"]["method"] = method
+    if chosen is not None:
+        ordered["retrieval"]["selection"] = chosen
     ordered["prices"] = [{key: price[key] for key in _PRICE_FIELDS} for price in prices]
     return PipelineConfig(
         name=name,
@@ -287,6 +305,7 @@ def read(file: Path) -> PipelineConfig:
         prices=ordered["prices"],
         method=method,
         reranking=None if values["reranking.enabled"] is False else values["reranking.enabled"],
+        selection=chosen,
     )
 
 
@@ -307,5 +326,21 @@ def _method(value: object) -> str:
         raise NotSound(
             f"retrieval.method: the recipe {hybrid.METHOD} has no number of candidates per "
             "list yet (spec 006, FR-027)"
+        )
+    return value
+
+
+def _selection(value: object, top_k: int) -> str:
+    """The selection a config writes in `retrieval.selection`, or `NotSound` with the reason
+    of spec 014, FR-001."""
+    if not (isinstance(value, str) and value == selection.SELECTION):
+        raise NotSound(
+            f"retrieval.selection: {json.dumps(value)} is not a selection; "
+            f"the one selection that is written is {selection.SELECTION}"
+        )
+    if top_k > selection.CANDIDATES:
+        raise NotSound(
+            f"retrieval.selection: the selection {selection.SELECTION} has "
+            f"{selection.CANDIDATES} candidates, fewer than k = {top_k}"
         )
     return value

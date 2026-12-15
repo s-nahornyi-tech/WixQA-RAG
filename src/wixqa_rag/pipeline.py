@@ -18,17 +18,23 @@ through it in place of the search (specs/006-exp-hybrid-search, FR-002 and FR-00
 both, `retrieve` is asked for the candidates of the recipe, the first N of the fused list,
 which the reranker then scores (specs/008-exp-combination, FR-009 and FR-010).
 
+With the selection `articles-v1` in the config, the search (or `retrieve`) is asked for the
+50 candidates of the selection, or for the reranker's candidates with a reranker; the
+selection is made on the candidates in their order, or on the full reranked order, and the
+first k that remain are placed in the request (specs/014-exp-article-selection, FR-002 to
+FR-005). The article types come in through `Settings`.
+
 The module reads no file and prints nothing. The search, the retrieval, the wait, the clock
 and the reranker come in through `Settings`.
 """
 
 import hashlib
 import threading
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
 from fractions import Fraction
 
-from wixqa_rag import providers, reranking, store
+from wixqa_rag import providers, reranking, selection, store
 
 LAYOUT = "passages-question-v1"
 
@@ -146,6 +152,8 @@ class Partial:
         # passages of the generation list with their scores and positions, once it exists.
         self.scores: list[float] | None = None
         self.reranked: list[dict] | None = None
+        # With the selection: the passages of the generation list with their positions.
+        self.selected: list[dict] | None = None
         self.abandoned = False
         # The config and the clock of the question, and the moment it was received.
         self.config = None
@@ -220,6 +228,9 @@ class Settings:
     retrieve: Callable[[str, Sequence[float], int, float], Retrieval] | None = None
     # The `reranking.Reranker` of the run, or None without a recipe (specs/007-exp-reranker).
     reranker: object = None
+    # Article id -> `article_type` of the corpus file, for a run with the selection
+    # (specs/014-exp-article-selection, FR-003); None without it.
+    article_types: Mapping[str, str] | None = None
 
 
 def _tokens(calls: Sequence[Call], models: Sequence[str]) -> list[dict]:
@@ -299,6 +310,10 @@ def _entry(
     # (specs/007-exp-reranker, FR-007).
     if getattr(partial.config, "reranking", None) is not None:
         entry["reranked"] = partial.reranked
+    # An entry of a run with the selection has `selected`, last; one without has no such key
+    # (specs/014-exp-article-selection, FR-005).
+    if getattr(partial.config, "selection", None) is not None:
+        entry["selected"] = partial.selected
     return entry
 
 
@@ -450,7 +465,13 @@ def _answer(question, settings, partial, attempts, ended, timed_out, left) -> Ou
     if time_left <= 0:
         return timed_out()
     candidates = None
-    wanted = config.top_k if settings.reranker is None else settings.reranker.candidates
+    chosen = getattr(config, "selection", None)
+    if settings.reranker is not None:
+        wanted = settings.reranker.candidates
+    elif chosen is not None:
+        wanted = selection.CANDIDATES
+    else:
+        wanted = config.top_k
     try:
         if settings.retrieve is None:
             passages = list(settings.search(embedded.vector, wanted, time_left))
@@ -471,8 +492,10 @@ def _answer(question, settings, partial, attempts, ended, timed_out, left) -> Ou
 
     # Rerank the candidates (specs/007-exp-reranker): pair by pair, in the order of the search,
     # each with the time that is left; the first k of the order of the recipe's rule go to
-    # generation: the reranked order, or the fused order (specs/015-exp-fused-rerank).
+    # generation: the reranked order, or the fused order (specs/015-exp-fused-rerank); with the
+    # selection, the first k that the selection keeps of that full order.
     placing = {}
+    positions = {id(passage): position for position, passage in enumerate(passages)}
     if settings.reranker is not None:
         partial._set(step="the reranking of the candidates")
         scores = []
@@ -498,15 +521,30 @@ def _answer(question, settings, partial, attempts, ended, timed_out, left) -> Ou
         partial._go_on()
         if left() <= 0:
             return timed_out()
-        positions = {id(passage): position for position, passage in enumerate(passages)}
-        rule = settings.reranker.recipe.to_generation
-        _, passages = reranking.reranked(passages, scores, config.top_k, rule)
+        # The rule of the recipe (specs/015-exp-fused-rerank); a reranker without a recipe has
+        # the rule of spec 7.
+        recipe = getattr(settings.reranker, "recipe", None)
+        rule = getattr(recipe, "to_generation", reranking.FIRST_TOP_K)
+        order, passages = reranking.reranked(passages, scores, config.top_k, rule)
+        if chosen is not None:
+            passages = selection.select(order, settings.article_types, config.top_k)
         partial._set(scores=scores)
         placing["reranked"] = [
             {
                 "article_id": passage.article_id,
                 "passage_no": passage.passage_no,
                 "score": scores[positions[id(passage)]],
+                "retrieved_position": positions[id(passage)] + 1,
+            }
+            for passage in passages
+        ]
+    elif chosen is not None:
+        passages = selection.select(passages, settings.article_types, config.top_k)
+    if chosen is not None:
+        placing["selected"] = [
+            {
+                "article_id": passage.article_id,
+                "passage_no": passage.passage_no,
                 "retrieved_position": positions[id(passage)] + 1,
             }
             for passage in passages
