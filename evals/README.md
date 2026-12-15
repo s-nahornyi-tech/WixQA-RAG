@@ -22,7 +22,7 @@ The baseline was replaced on 2026-12-03 (spec 010, [`specs/010-baseline-k10-judg
 
 ### Second replacement (2026-12-15)
 
-The baseline was replaced again on 2026-12-15 (spec 013, [`specs/013-baseline-k20`](../specs/013-baseline-k20/spec.md)): the owner adopted k = 20, measured by the ARGO run `20261215T113636Z-argo-retrieval-top-k-20` against `20261203T154719Z-baseline-k10` (17 questions gained, 0 lost on `all_found` of the generation list), and accepted `20261215T142345Z-baseline-k20`, the run of `baseline-003` (`baseline-002` with 20 passages), as the baseline. Its record states 0.12611392 US dollar spent of a budget of 1.00 (workflow run 49562121344). The former baselines are `20261203T154719Z-baseline-k10` and, before it, `20261129T223523Z-baseline`; every experiment stays compared with the baseline it names. The new baseline is not judged.
+The baseline was replaced again on 2026-12-15 (spec 013, [`specs/013-baseline-k20`](../specs/013-baseline-k20/spec.md)): the owner adopted k = 20, measured by the ARGO run `20261215T113636Z-argo-retrieval-top-k-20` against `20261203T154719Z-baseline-k10` (17 questions gained, 0 lost on `all_found` of the generation list), and accepted `20261215T142345Z-baseline-k20`, the run of `baseline-003` (`baseline-002` with 20 passages), as the baseline. Its record states 0.12611392 US dollar spent of a budget of 1.00 (workflow run 49562121344); `run report` prints 0.12085782 for answering, and the difference is one model call charged at its bound (`calls_at_bound: 1` in `run.json`). The former baselines are `20261203T154719Z-baseline-k10` and, before it, `20261129T223523Z-baseline`; every experiment stays compared with the baseline it names. The new baseline is not judged.
 
 `python -m wixqa_rag run report --run 20261215T142345Z-baseline-k20`:
 
@@ -47,6 +47,8 @@ latency_seconds, multi-article: 41 questions, median 1.985, p95 6.001
 gained: 0
 lost: 0
 ```
+
+The two runs of one config did not give the same lists: read from their `results.jsonl`, the generation list differs on 17 questions. On 16 only the order differs (`wixqa_expertwritten-033`, `-039`, `-066`, `-081`, `-104`, `-112`, `-118`, `-122`, `-127`, `-187`, `wixqa_simulated-031`, `-059`, `-093`, `-159`, `-171`, `-183`); on `wixqa_expertwritten-103` one article differs. The status differs on 11 questions (183 answered and 17 `no_answer` against 184 and 16): `wixqa_expertwritten-044`, `-125`, `wixqa_simulated-105`, `-144`, `-171` answered only in the new run, and `wixqa_expertwritten-070`, `-104`, `-150`, `wixqa_simulated-014`, `-084`, `-183` only in the ARGO run. Spec 004 showed the same kind of difference between two runs of one config. No decision rests on it.
 
 `python -m wixqa_rag run compare --first 20261203T154719Z-baseline-k10 --second 20261215T142345Z-baseline-k20`:
 

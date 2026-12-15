@@ -80,7 +80,7 @@
       "id": "20261215T142345Z-baseline-k20",
       "role": "baseline",
       "label": "Baseline (20 passages)",
-      "change": "the baseline's config with 20 passages, adopted on 2026-12-15",
+      "change": "the config of the baseline of 2026-12-03 (baseline-002) with 20 passages, adopted on 2026-12-15",
       "decision": null,
       "spec": "specs/013-baseline-k20/spec.md",
       "compared_with": "20261203T154719Z-baseline-k10"
