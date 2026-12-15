@@ -16,6 +16,10 @@ imports nothing of the project but the recipe's constants of `wixqa_rag.hybrid` 
 A second optional field is `retrieval.selection` (specs/014-exp-article-selection: spec.md,
 FR-001). Absent, every retrieved passage goes to generation as before; its one written value
 is `articles-v1`.
+
+A third optional field is `retrieval.queries` (specs/017-exp-query-decomposition: spec.md,
+FR-001). Absent, the question is embedded and searched as before; its one written value is
+`decompose-luna-v1`.
 """
 
 import json
@@ -24,7 +28,7 @@ import re
 from dataclasses import dataclass
 from pathlib import Path
 
-from wixqa_rag import hybrid, selection
+from wixqa_rag import hybrid, queries, selection
 
 # The method of a config without the setting `retrieval.method`.
 DENSE = "dense"
@@ -33,7 +37,7 @@ _NAME = re.compile(r"[a-z0-9]+(-[a-z0-9]+)*")
 # An index identifier of spec 1: the same form, at most 40 characters.
 _LONGEST_INDEX = 40
 # The fields of an object that a config may leave out.
-_OPTIONAL = (("retrieval", "method"), ("retrieval", "selection"))
+_OPTIONAL = (("retrieval", "method"), ("retrieval", "selection"), ("retrieval", "queries"))
 _PRICE_FIELDS = ("model", "usd_per_million_input_tokens", "usd_per_million_output_tokens")
 
 
@@ -79,6 +83,9 @@ class PipelineConfig:
     # The selection of `retrieval.selection`, or None without the setting
     # (specs/014-exp-article-selection, FR-001).
     selection: str | None = None
+    # The setting of `retrieval.queries`, or None without it
+    # (specs/017-exp-query-decomposition, FR-001).
+    queries: str | None = None
 
 
 def _is_text(value: object) -> bool:
@@ -249,6 +256,11 @@ def read(file: Path) -> PipelineConfig:
     if "selection" in document["retrieval"]:
         chosen = _selection(document["retrieval"]["selection"], values["retrieval.top_k"])
 
+    # The setting `retrieval.queries` (spec 017, FR-001).
+    decomposed = None
+    if "queries" in document["retrieval"]:
+        decomposed = _queries(document["retrieval"]["queries"], method, values["limits.max_calls"])
+
     # The prices: one for each of the two models, none twice.
     if "prices" not in document:
         raise not_sound("lacks prices")
@@ -286,6 +298,8 @@ def read(file: Path) -> PipelineConfig:
         ordered["retrieval"]["method"] = method
     if chosen is not None:
         ordered["retrieval"]["selection"] = chosen
+    if decomposed is not None:
+        ordered["retrieval"]["queries"] = decomposed
     ordered["prices"] = [{key: price[key] for key in _PRICE_FIELDS} for price in prices]
     return PipelineConfig(
         name=name,
@@ -306,6 +320,7 @@ def read(file: Path) -> PipelineConfig:
         method=method,
         reranking=None if values["reranking.enabled"] is False else values["reranking.enabled"],
         selection=chosen,
+        queries=decomposed,
     )
 
 
@@ -342,5 +357,31 @@ def _selection(value: object, top_k: int) -> str:
         raise NotSound(
             f"retrieval.selection: the selection {selection.SELECTION} has "
             f"{selection.CANDIDATES} candidates, fewer than k = {top_k}"
+        )
+    return value
+
+
+# The model calls of a question with the setting: the decomposition, the embedding and the
+# generation.
+_CALLS_WITH_QUERIES = 3
+
+
+def _queries(value: object, method: str, max_calls: int) -> str:
+    """The setting a config writes in `retrieval.queries`, or `NotSound` with the reason of
+    spec 017, FR-001."""
+    if not (isinstance(value, str) and value == queries.QUERIES):
+        raise NotSound(
+            f"retrieval.queries: {json.dumps(value)} is not a setting of the queries; "
+            f"the one setting that is written is {queries.QUERIES}"
+        )
+    if method != DENSE:
+        raise NotSound(
+            f"retrieval.queries: the setting {queries.QUERIES} merges dense lists and is not "
+            f"written with the method {method}"
+        )
+    if max_calls < _CALLS_WITH_QUERIES:
+        raise NotSound(
+            f"retrieval.queries: the setting {queries.QUERIES} needs at least "
+            f"{_CALLS_WITH_QUERIES} model calls of a question, and limits.max_calls is {max_calls}"
         )
     return value

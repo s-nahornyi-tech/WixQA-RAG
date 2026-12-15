@@ -22,7 +22,7 @@ from dataclasses import dataclass
 from datetime import UTC, datetime
 from pathlib import Path
 
-from wixqa_rag import cli, metrics, questionsets, reranking, settings
+from wixqa_rag import cli, metrics, queries, questionsets, reranking, settings
 
 RUN_FILE = "run.json"
 RESULTS_FILE = "results.jsonl"
@@ -1393,6 +1393,154 @@ def _differences_of_selection(run_document: dict, config: dict, entries: list[di
     return found
 
 
+def _has_queries(config: dict) -> bool:
+    retrieval = config.get("retrieval")
+    return isinstance(retrieval, dict) and isinstance(retrieval.get("queries"), str)
+
+
+_QUERIES_TOTALS = ("decomposed", "fallbacks", "input_tokens", "output_tokens")
+
+
+def _queries_record_is_sound(found: object) -> bool:
+    """Whether `queries` of an entry has its form: 1 to 3 queries that are texts, whether
+    they were decomposed, the reason of a fallback exactly when not, and the tokens and the
+    cost of the call, both counts or neither."""
+    if not isinstance(found, dict) or list(found) != [
+        "queries",
+        "decomposed",
+        "fallback",
+        "input_tokens",
+        "output_tokens",
+        "cost_usd",
+    ]:
+        return False
+    listed = found["queries"]
+    if not (
+        isinstance(listed, list)
+        and 1 <= len(listed) <= queries.MAX_QUERIES
+        and all(isinstance(query, str) and query for query in listed)
+    ):
+        return False
+    if not isinstance(found["decomposed"], bool):
+        return False
+    if found["decomposed"] == (found["fallback"] is not None) or not (
+        found["fallback"] is None or isinstance(found["fallback"], str)
+    ):
+        return False
+    counts = (found["input_tokens"], found["output_tokens"])
+    if counts == (None, None):
+        return found["cost_usd"] is None
+    return all(_is_whole(count) and count >= 0 for count in counts) and _is_number(
+        found["cost_usd"]
+    )
+
+
+def _differences_of_queries(run_document: dict, config: dict, entries: list[dict]) -> list[str]:
+    """Difference 24 of a run whose `config.retrieval.queries` is a text
+    (specs/017-exp-query-decomposition: spec.md, FR-010; plan.md, "The check of a run record:
+    difference 24"): `run.json` records the recipe under that name, with totals that are the
+    sums of the entries; every entry with a retrieved list has `queries` of its form; the cost
+    of the decomposition is what its tokens and the prices give; no retrieved list holds more
+    than the candidates; every item of `retrieved` has its place in each query's list, no
+    place of a query twice, and the retrieved list is in the merged order that the places
+    give."""
+    name = config["retrieval"]["queries"]
+    found = []
+    recorded = run_document.get("queries")
+    candidates, model = None, None
+    if not isinstance(recorded, dict):
+        found.append(f"{RUN_FILE} lacks the field queries of the setting {name}")
+    elif recorded.get("name") != name:
+        found.append(
+            f"{RUN_FILE}: the name of queries {_show(recorded.get('name'))} is not "
+            f"config.retrieval.queries {name}"
+        )
+    else:
+        if _is_whole(recorded.get("candidates")):
+            candidates = recorded["candidates"]
+        if isinstance(recorded.get("model"), str):
+            model = recorded["model"]
+    prices = _prices_of(config)
+    sound = []
+    for entry in entries:
+        question = entry.get("question_id")
+        if not isinstance(question, str):
+            continue
+        of_entry = entry.get("queries")
+        if of_entry is None:
+            if entry.get("retrieved_list") is not None:
+                found.append(f"{question}: the entry has a retrieved list and no queries")
+            continue
+        if not _queries_record_is_sound(of_entry):
+            found.append(f"{question}: queries of the entry does not have its form")
+            continue
+        sound.append(of_entry)
+        if of_entry["input_tokens"] is not None and model is not None and prices is not None:
+            tokens = [
+                {
+                    "model": model,
+                    "input_tokens": of_entry["input_tokens"],
+                    "output_tokens": of_entry["output_tokens"],
+                }
+            ]
+            if model in {price["model"] for price in prices}:
+                computed = metrics.entry_cost(tokens, prices)
+                if of_entry["cost_usd"] != computed:
+                    found.append(
+                        f"{question}: queries.cost_usd {_show(of_entry['cost_usd'])}, its "
+                        f"tokens and the prices give {_show(computed)}"
+                    )
+        listed = entry.get("retrieved_list")
+        if candidates is not None and isinstance(listed, list) and len(listed) > candidates:
+            found.append(
+                f"{question}: the retrieved list has {len(listed)} items, more than the "
+                f"{candidates} candidates of the setting {name}"
+            )
+        retrieved = entry.get("retrieved")
+        if not isinstance(retrieved, list):
+            continue
+        width = len(of_entry["queries"])
+        places = []
+        for item in retrieved:
+            item_places = item.get("query_places") if isinstance(item, dict) else None
+            if not (
+                isinstance(item_places, list)
+                and len(item_places) == width
+                and all(place is None or (_is_whole(place) and place >= 1) for place in item_places)
+                and any(place is not None for place in item_places)
+            ):
+                found.append(
+                    f"{question}: an item of retrieved has no query_places of its {width} queries"
+                )
+                break
+            places.append(item_places)
+        else:
+            for query in range(width):
+                column = [row[query] for row in places if row[query] is not None]
+                if len(column) != len(set(column)):
+                    found.append(
+                        f"{question}: query_places name a place of query {query + 1} twice"
+                    )
+            if queries.order_of_places(places) != list(range(len(places))):
+                found.append(
+                    f"{question}: the retrieved list is not in the merged order of its queries"
+                )
+    if isinstance(recorded, dict) and recorded.get("name") == name:
+        totals = {
+            "decomposed": sum(1 for of_entry in sound if of_entry["decomposed"]),
+            "fallbacks": sum(1 for of_entry in sound if not of_entry["decomposed"]),
+            "input_tokens": sum(of_entry["input_tokens"] or 0 for of_entry in sound),
+            "output_tokens": sum(of_entry["output_tokens"] or 0 for of_entry in sound),
+        }
+        for key in _QUERIES_TOTALS:
+            if not _same(recorded.get(key), totals[key]):
+                found.append(
+                    f"{RUN_FILE}: queries.{key} {_show(recorded.get(key))} is not the sum of "
+                    f"the entries, {totals[key]}"
+                )
+    return found
+
+
 def _examine(
     name: str,
     runs: Path,
@@ -1550,6 +1698,11 @@ def _examine(
     # Difference 23: a run with the selection (specs/014-exp-article-selection).
     if run_document is not None and config is not None and _has_selection(config):
         differences.extend(_differences_of_selection(run_document, config, entries))
+
+    # Difference 24: a run with the setting `retrieval.queries`
+    # (specs/017-exp-query-decomposition).
+    if run_document is not None and config is not None and _has_queries(config):
+        differences.extend(_differences_of_queries(run_document, config, entries))
 
     # Differences 13 to 16 and 20: an experiment run.
     if with_experiment and config is not None and isinstance(config.get("experiment"), dict):

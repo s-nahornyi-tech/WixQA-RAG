@@ -1,0 +1,9 @@
+{
+  "runs": [
+    {
+      "name": "exp-decompose-k20",
+      "config": "exp-decompose-k20",
+      "baseline": true
+    }
+  ]
+}
