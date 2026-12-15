@@ -118,11 +118,26 @@ Every attempt, also one that failed or stopped at its budget, is listed here wit
 
 ## 7. Result
 
-Not yet: no run is made.
+All runs are compared with `20261215T142345Z-baseline-k20` and pass 20 passages to generation. Share of questions with every gold article in the list passed to generation:
+
+| | Baseline k20 | exp-select-k20 (C) | exp-rrf-int8-k20 | exp-fused-k20 (E) |
+|---|---|---|---|---|
+| multi-article (41) | 0.634 | 0.683 | 0.634 | 0.707 |
+| single-article (159) | 0.830 | 0.893 | 0.862 | 0.925 |
+| all (200) | 0.790 | 0.850 | 0.815 | 0.880 |
+| median latency | 1.86 s | 2.39 s | 3.29 s | 2.28 s |
+| p95 latency | 4.18 s | 10.09 s | 9.87 s | 4.99 s |
+| cost | $0.1209 | $0.1275 | $0.1265 | $0.1325 |
+| "I don't know" answers | 17 | 25 | 27 | 24 |
+
+Runs: `20261215T171658Z-exp-rrf-int8-k20` (workflow run 49600139688) and `20261215T174007Z-exp-fused-k20` (workflow run 49605093798). `exp-fused-k20` equals the prediction from recorded data with int8 scores (0.707 / 0.925). `exp-select-k20` and `exp-rrf-int8-k20` were made at the same time, which likely raised their latency; `exp-fused-k20` ran alone. Against C, the fused reranker adds +0.024 multi-article and +0.032 single-article. Fourteen questions answered by the baseline got "I don't know" in `exp-fused-k20` and seven went the other way. Answer quality is not judged.
 
 ## 8. Decision
 
-Not yet.
+- `exp-fused-k20`: adopted by the owner on 2026-12-15 as the best result. The rule of section 5 holds: multi-article +0.073, single-article +0.095, median latency 2.28 s.
+- `exp-rrf-int8-k20`: not adopted on its own: no multi-article gain, median latency 3.29 s.
+
+The baseline is not replaced by this decision.
 
 ## Amendments
 

@@ -23,6 +23,6 @@
 
 ## Phase 3: The run and the decision
 
-- [ ] T014 💲 [US2] The owner's go-ahead, then the label `run:exp-select-k20` on the pull request (at most 1.00 US dollar); the workflow adds the record
+- [x] T014 💲 [US2] The owner's go-ahead, then the label `run:exp-select-k20` on the pull request (at most 1.00 US dollar); the workflow adds the record
 - [ ] T015 [US2] Acceptance test of AC-005 (marked `experiment`) and experiment.md, section 7, with the numbers of `run report` and `run compare`; the pull request's line `Run:`
-- [ ] T016 [US2] The owner's decision in experiment.md, section 8
+- [x] T016 [US2] The owner's decision in experiment.md, section 8

@@ -100,11 +100,23 @@ The decision is the owner's. The rule gives a verdict; the owner records the dec
 
 ## 7. Result
 
-Not made yet.
+Run `20261215T171657Z-exp-select-k20` (workflow run 49600137431), compared with `20261215T142345Z-baseline-k20`. Share of questions with every gold article in the list passed to generation:
+
+| | Baseline k20 | exp-select-k20 |
+|---|---|---|
+| multi-article (41) | 0.634 | 0.683 |
+| single-article (159) | 0.830 | 0.893 |
+| all (200) | 0.790 | 0.850 |
+| median latency | 1.86 s | 2.39 s |
+| p95 latency | 4.18 s | 10.09 s |
+| cost | $0.1209 | $0.1275 |
+| "I don't know" answers | 17 | 25 |
+
+The retrieval numbers equal the prediction from recorded data (0.683 / 0.893). The run was made at the same time as `exp-rrf-int8-k20`, which likely raised its latency. Thirteen questions answered by the baseline got "I don't know" and five went the other way; in six of the thirteen the baseline had passed a later passage of a gold article that the rule "first passage of each article" leaves out. Answer quality is not judged.
 
 ## 8. Decision
 
-Not made yet.
+Adopted by the owner on 2026-12-15, as part of the combination `exp-fused-k20` (specs/015-exp-fused-rerank), which the owner chose as the best result. The rule of section 5 holds: multi-article +0.049, single-article +0.063, median latency 2.39 s. The baseline is not replaced by this decision.
 
 ## Amendments
 

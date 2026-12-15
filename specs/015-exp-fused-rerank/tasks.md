@@ -16,7 +16,7 @@
 
 ## Phase 3: The runs
 
-- [ ] T007 💲 [US3] The owner's go-ahead, then the label `run:exp-rrf-int8-k20` (at most 1.00 US dollar)
-- [ ] T008 [US3] C's run `exp-select-k20` recorded on `014-exp-article-selection`, merged again into this branch
-- [ ] T009 💲 [US3] The owner's go-ahead, then the label `run:exp-fused-k20` (at most 1.00 US dollar)
-- [ ] T010 [US3] Sections 7 and 8 of `experiment.md`, with the comparisons of section 4; the pull request's closing lines
+- [x] T007 💲 [US3] The owner's go-ahead, then the label `run:exp-rrf-int8-k20` (at most 1.00 US dollar)
+- [x] T008 [US3] C's run `exp-select-k20` recorded on `014-exp-article-selection`, merged again into this branch
+- [x] T009 💲 [US3] The owner's go-ahead, then the label `run:exp-fused-k20` (at most 1.00 US dollar)
+- [x] T010 [US3] Sections 7 and 8 of `experiment.md`, with the comparisons of section 4; the pull request's closing lines
