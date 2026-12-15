@@ -36,8 +36,8 @@ AC_003 = (
 AC_004 = "LABEL=run:baseline-k20 BRANCH=013-baseline-k20 bash .github/scripts/read-run-request.sh"
 AC_006 = (
     f'{N}; test "$N" != {K10_BASELINE} && jq -e \'[.baselines[].run] == ["{FIRST_BASELINE}", '
-    f'"{K10_BASELINE}", "\'"$N"\'"]\' evals/baseline.json && jq -e \'.config | (.experiment == '
-    'null) and (.combination == null) and .pipeline_config == "baseline-003"\' '
+    f'"{K10_BASELINE}", "\'"$N"\'"]\' evals/baseline.json && jq -e \'.pipeline_config == '
+    '"baseline-003" and .config.experiment == null and .config.combination == null\' '
     '"evals/runs/$N/run.json" && python -m wixqa_rag run check --run "$N" '
     "&& python -m wixqa_rag baseline check"
 )

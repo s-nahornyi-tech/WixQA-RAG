@@ -8,6 +8,11 @@
     {
       "run": "20261203T154719Z-baseline-k10",
       "accepted": "2026-12-03",
+      "replaced": "2026-12-15"
+    },
+    {
+      "run": "20261215T142345Z-baseline-k20",
+      "accepted": "2026-12-15",
       "replaced": null
     }
   ]

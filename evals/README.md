@@ -20,6 +20,43 @@ File formats are fixed by the specs, not here: the records of indexes in `specs/
 
 The baseline was replaced on 2026-12-03 (spec 010, [`specs/010-baseline-k10-judged`](../specs/010-baseline-k10-judged/spec.md)): the new baseline is `20261203T154719Z-baseline-k10`, the run of `baseline-002` (the former baseline's config with 10 passages); the former baseline is `20261129T223523Z-baseline`. The experiments of 2026-11-30 stay compared with the former baseline. The comparison of the two baselines and the judging of the new one are added here when they are made.
 
+### Second replacement (2026-12-15)
+
+The baseline was replaced again on 2026-12-15 (spec 013, [`specs/013-baseline-k20`](../specs/013-baseline-k20/spec.md)): the owner adopted k = 20, measured by the ARGO run `20261215T113636Z-argo-retrieval-top-k-20` against `20261203T154719Z-baseline-k10` (17 questions gained, 0 lost on `all_found` of the generation list), and accepted `20261215T142345Z-baseline-k20`, the run of `baseline-003` (`baseline-002` with 20 passages), as the baseline. Its record states 0.12611392 US dollar spent of a budget of 1.00 (workflow run 49562121344). The former baselines are `20261203T154719Z-baseline-k10` and, before it, `20261129T223523Z-baseline`; every experiment stays compared with the baseline it names. The new baseline is not judged.
+
+`python -m wixqa_rag run report --run 20261215T142345Z-baseline-k20`:
+
+```text
+status, all questions: 200 questions, answered 183, no_answer 17, error 0, timeout 0, call_limit 0
+status, single-article: 159 questions, answered 149, no_answer 10, error 0, timeout 0, call_limit 0
+status, multi-article: 41 questions, answered 34, no_answer 7, error 0, timeout 0, call_limit 0
+generation list, all questions: 200 questions, mean share_found 0.8158, all_found 158 of 200 (0.7900)
+generation list, single-article: 159 questions, mean share_found 0.8302, all_found 132 of 159 (0.8302)
+generation list, multi-article: 41 questions, mean share_found 0.7602, all_found 26 of 41 (0.6341)
+cost_usd answering, all questions: 200 questions, total 0.12085782, per question 0.00060429
+cost_usd answering, single-article: 159 questions, total 0.09544222, per question 0.00060027
+cost_usd answering, multi-article: 41 questions, total 0.02541560, per question 0.00061989
+latency_seconds, all questions: 200 questions, median 1.858, p95 4.180
+latency_seconds, single-article: 159 questions, median 1.845, p95 4.180
+latency_seconds, multi-article: 41 questions, median 1.985, p95 6.001
+```
+
+`python -m wixqa_rag run compare --first 20261215T113636Z-argo-retrieval-top-k-20 --second 20261215T142345Z-baseline-k20` (the same config as the ARGO run, run a second time; `all_found` of the generation list):
+
+```text
+gained: 0
+lost: 0
+```
+
+`python -m wixqa_rag run compare --first 20261203T154719Z-baseline-k10 --second 20261215T142345Z-baseline-k20`:
+
+```text
+gained: 17
+lost: 0
+```
+
+Against `20261203T154719Z-baseline-k10` the median latency rose from 1.61 to 1.86 seconds and the 95th percentile from 2.38 to 4.18 seconds; the ARGO run with the same config had 1.53 and 2.55. The cost of answering rose from 0.0650 to 0.1209 US dollar per run.
+
 ### A second judging of the former baseline (2026-12-03)
 
 Spec 010 says that the former baseline is not judged again. On 2026-12-03 the label `run:judge-001` was added to pull request #30 before `PROJECT.md` named the new baseline, so workflow run 47155227600 judged the run that the line `- Baseline run:` still named, the former baseline. The judging `20261203T165018Z-judge-001` is complete (400 of 400 items, 167 of 200 questions judged, 33 without an answer), spent 0.475163 US dollar on the answers and 0.524218 on the calibration set, 0.999381 in all, and is recorded by commit `690e719`. The owner decided to keep it as a check of the judge's repeatability. Nothing was tuned, and no decision rests on it. Both judgings use `judge-001` and `calibration-001`.
