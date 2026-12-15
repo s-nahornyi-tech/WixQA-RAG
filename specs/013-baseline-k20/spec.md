@@ -23,7 +23,7 @@ Each is the answer this spec recommends. The owner confirms or changes each with
 
 ### Amendments
 
-- Amendment of 2026-12-15 (A), found when the test of AC-006 first ran on the accepted run: the command read `pipeline_config` inside `config` of `run.json`, where it is not; it stands at the top level of `run.json`. AC-006 now reads it there. It was: `jq -e '.config | (.experiment == null) and (.combination == null) and .pipeline_config == "baseline-003"' "evals/runs/$N/run.json"`. Nothing that is built or measured changes. Waits for the owner's approval with the pull request.
+- Amendment of 2026-12-15 (A), found when the test of AC-006 first ran on the accepted run: the command read `pipeline_config` inside `config` of `run.json`, where it is not; it stands at the top level of `run.json`. AC-006 now reads it there. It was: `jq -e '.config | (.experiment == null) and (.combination == null) and .pipeline_config == "baseline-003"' "evals/runs/$N/run.json"`. Nothing that is built or measured changes. Approved by the owner on 2026-12-15.
 
 ## User Scenarios & Testing *(mandatory)*
 
