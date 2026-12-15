@@ -24,6 +24,12 @@ selection is made on the candidates in their order, or on the full reranked orde
 first k that remain are placed in the request (specs/014-exp-article-selection, FR-002 to
 FR-005). The article types come in through `Settings`.
 
+With `retrieval.keyword_candidates` in the config, the keyword search (`Settings.keyword`)
+is asked for the first 10 passages of the question after the search; those not among the
+search's candidates are added after them, and every candidate is reranked; an entry records
+every keyword passage in `keyword_candidates` (specs/019-exp-keyword-candidates, FR-003 and
+FR-004).
+
 The module reads no file and prints nothing. The search, the retrieval, the wait, the clock
 and the reranker come in through `Settings`.
 """
@@ -34,7 +40,7 @@ from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
 from fractions import Fraction
 
-from wixqa_rag import providers, reranking, selection, store
+from wixqa_rag import keywordcandidates, providers, reranking, selection, store
 
 LAYOUT = "passages-question-v1"
 
@@ -154,6 +160,8 @@ class Partial:
         self.reranked: list[dict] | None = None
         # With the selection: the passages of the generation list with their positions.
         self.selected: list[dict] | None = None
+        # With the keyword candidates: every passage of the keyword search, as recorded.
+        self.keyword_candidates: list[dict] | None = None
         self.abandoned = False
         # The config and the clock of the question, and the moment it was received.
         self.config = None
@@ -231,6 +239,10 @@ class Settings:
     # Article id -> `article_type` of the corpus file, for a run with the selection
     # (specs/014-exp-article-selection, FR-003); None without it.
     article_types: Mapping[str, str] | None = None
+    # `keyword(question, vector, n, time_left)` returns the first `n` passages of the keyword
+    # search, as `Passage` values, for a run with `retrieval.keyword_candidates`
+    # (specs/019-exp-keyword-candidates, FR-003); None without it.
+    keyword: Callable[[str, Sequence[float], int, float], Sequence[Passage]] | None = None
 
 
 def _tokens(calls: Sequence[Call], models: Sequence[str]) -> list[dict]:
@@ -314,6 +326,10 @@ def _entry(
     # (specs/014-exp-article-selection, FR-005).
     if getattr(partial.config, "selection", None) is not None:
         entry["selected"] = partial.selected
+    # An entry of a run with the keyword candidates has `keyword_candidates`, last, `null`
+    # exactly when `retrieved` is (specs/019-exp-keyword-candidates, FR-004).
+    if getattr(partial.config, "keyword_candidates", None) is not None:
+        entry["keyword_candidates"] = None if retrieved is None else partial.keyword_candidates
     return entry
 
 
@@ -488,7 +504,31 @@ def _answer(question, settings, partial, attempts, ended, timed_out, left) -> Ou
         return ended("error", f"the search of the index failed ({type(error).__name__})")
     if left() <= 0:
         return timed_out()
-    partial._set(retrieved=passages, candidates=candidates)
+
+    # The keyword candidates (specs/019-exp-keyword-candidates): the first 10 passages of the
+    # keyword search, those not among the candidates added after them. Not a model call.
+    from_keyword = None
+    if getattr(config, "keyword_candidates", None) is not None:
+        partial._go_on()
+        partial._set(step="the keyword search of the index")
+        try:
+            found = list(
+                settings.keyword(question, embedded.vector, keywordcandidates.COUNT, left())
+            )
+        except providers.RunFailure:
+            raise
+        except Exception as error:
+            if left() <= 0:
+                return timed_out()
+            if isinstance(error, store.Unreachable):
+                return ended("error", f"the keyword search of the index failed: {error}")
+            return ended(
+                "error", f"the keyword search of the index failed ({type(error).__name__})"
+            )
+        if left() <= 0:
+            return timed_out()
+        passages, from_keyword = keywordcandidates.add(passages, found)
+    partial._set(retrieved=passages, candidates=candidates, keyword_candidates=from_keyword)
 
     # Rerank the candidates (specs/007-exp-reranker): pair by pair, in the order of the search,
     # each with the time that is left; the first k of the order of the recipe's rule go to

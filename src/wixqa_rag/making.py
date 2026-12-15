@@ -44,6 +44,7 @@ from wixqa_rag import (
     dataset,
     hybrid,
     index,
+    keywordcandidates,
     metrics,
     pipeline,
     pipelineconfig,
@@ -182,19 +183,20 @@ def keyword_side_step(connection, index_name: str, articles_in_index: int):
     return side, None
 
 
-def keyword_side_line(side) -> str:
-    """The value of the result line `keyword side:`."""
-    return (
-        f"{hybrid.METHOD}, {side.passages} passages, "
-        f"configuration {hybrid.TEXT_SEARCH_CONFIGURATION}"
-    )
+def keyword_side_line(side, method: str = hybrid.METHOD) -> str:
+    """The value of the result line `keyword side:`; `method` is what the side is made for:
+    the method `hybrid-rrf-v1`, or the keyword candidates of spec 019."""
+    return f"{method}, {side.passages} passages, configuration {hybrid.TEXT_SEARCH_CONFIGURATION}"
 
 
-def keyword_side_document(index_name: str, side, candidates_per_list=None) -> dict:
+def keyword_side_document(
+    index_name: str, side, candidates_per_list=None, method: str = hybrid.METHOD
+) -> dict:
     """The facts of the keyword side (spec 006, FR-007; data-model.md, "`run.json`"), in the
-    order of the contract; without `candidates_per_list` when it is None."""
+    order of the contract; without `candidates_per_list` when it is None. `method` as in
+    `keyword_side_line`."""
     document = {
-        "method": hybrid.METHOD,
+        "method": method,
         "index": index_name,
         "text_search_configuration": hybrid.TEXT_SEARCH_CONFIGURATION,
         "passages": side.passages,
@@ -215,6 +217,8 @@ def _not_asked_with(question: str, config) -> dict:
         entry["reranked"] = None
     if config.selection is not None:
         entry["selected"] = None
+    if config.keyword_candidates is not None:
+        entry["keyword_candidates"] = None
     return entry
 
 
@@ -501,10 +505,12 @@ def command(
             )
 
         # Step 10h: the keyword side of the method `hybrid-rrf-v1`, made from the passages
-        # of the audited index and checked against them (spec 006, FR-005).
+        # of the audited index and checked against them (spec 006, FR-005); the same for the
+        # keyword candidates of specs/019-exp-keyword-candidates.
         is_hybrid = config.method == hybrid.METHOD
+        side_for = hybrid.METHOD if is_hybrid else config.keyword_candidates
         keyword_side = None
-        if is_hybrid:
+        if side_for is not None:
             try:
                 keyword_side, refusal = keyword_side_step(
                     connection, config.index, audited.articles_in_index
@@ -513,7 +519,7 @@ def command(
                 return _stop(str(error), "not carried out")
             if keyword_side is None:
                 return _stop(refusal, "not carried out")
-            cli.result("keyword side", keyword_side_line(keyword_side))
+            cli.result("keyword side", keyword_side_line(keyword_side, side_for))
 
         # The `config` of the record (spec 3, contracts/records.md).
         recorded_config = {
@@ -573,6 +579,17 @@ def command(
                 "reranking",
                 f"{recipe.name}, {recipe.candidates} candidates, first {config.top_k}{fused} to "
                 "generation",
+            )
+
+        # The keyword candidates (specs/019-exp-keyword-candidates, FR-004).
+        keyword_document = None
+        if config.keyword_candidates is not None:
+            keyword_document = keywordcandidates.document()
+            cli.result(
+                "keyword candidates",
+                f"{config.keyword_candidates}, the first {keywordcandidates.COUNT} passages of "
+                f"the keyword search, those not among the {recipe.candidates} dense candidates "
+                "added after them",
             )
 
         # The bounds, from the config, the index, the corpus file and the question set.
@@ -654,6 +671,20 @@ def command(
             )
             return retrieval_of(dense, keyword, top_k, urls)
 
+        def keyword(question: str, vector, n: int, time_left: float) -> list[pipeline.Passage]:
+            """The first `n` passages of the keyword search of spec 006 (spec 019, FR-003)."""
+            found = store.keyword_search(connection, config.index, question, vector, n, time_left)
+            return [
+                pipeline.Passage(
+                    article_id=article_id,
+                    passage_no=passage_no,
+                    text=text,
+                    similarity=similarity,
+                    url=urls[article_id],
+                )
+                for article_id, passage_no, text, _, similarity in found
+            ]
+
         of_the_run = pipeline.Settings(
             config=config,
             embedder=embedder,
@@ -664,6 +695,7 @@ def command(
             retrieve=retrieve if is_hybrid else None,
             reranker=reranker,
             article_types=article_types,
+            keyword=keyword if config.keyword_candidates is not None else None,
         )
         budget_of_the_run = Budget(budget, question_bound, config.prices)
         entries: list[dict] = []
@@ -686,7 +718,7 @@ def command(
                     return _stop(failure.reason, "not carried out")
                 entries.append(_with_cost(entry, config.prices))
             cli.progress(f"{number} of {len(asked)}: {question} {entries[-1]['status']}")
-        if is_hybrid:
+        if keyword_side is not None:
             try:
                 store.drop_keyword_side(connection)
             except store.Unreachable:
@@ -720,6 +752,8 @@ def command(
         ),
         # Only for a config with the selection (specs/014-exp-article-selection, FR-005).
         **({} if selection_document is None else {"selection": selection_document}),
+        # Only for a config with the keyword candidates (specs/019-exp-keyword-candidates).
+        **({} if keyword_document is None else {"keyword_candidates": keyword_document}),
         "budget_usd": float(budget),
         "spent_usd": float(budget_of_the_run.spent),
         "bound_of_a_question_usd": float(question_bound),
@@ -729,8 +763,10 @@ def command(
         "config": recorded_config,
     }
     if keyword_side is not None:
-        run_document["keyword_side"] = keyword_side_document(
-            config.index, keyword_side, candidates_per_list
+        run_document["keyword_side"] = (
+            keyword_side_document(config.index, keyword_side, candidates_per_list)
+            if is_hybrid
+            else keyword_side_document(config.index, keyword_side, method=side_for)
         )
     summary = runs.summary_document(run_document, the_set, entries, audited.to_document())
 
