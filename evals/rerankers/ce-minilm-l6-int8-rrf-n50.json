@@ -1,0 +1,26 @@
+{
+  "name": "ce-minilm-l6-int8-rrf-n50",
+  "reranker": {
+    "kind": "cross-encoder",
+    "repository": "cross-encoder/ms-marco-MiniLM-L6-v2",
+    "revision": "233902d25c440f23af6f7d6e94d2946bac0bee0a",
+    "files": [
+      {"path": "onnx/model_qint8_avx512_vnni.onnx", "role": "model", "bytes": 23200716, "sha256": "3573b6b9593cb2f75987a31815d409ca3dd8808629118fd20451bb1a5d90cec7"},
+      {"path": "tokenizer.json", "role": "tokenizer", "bytes": 711396, "sha256": "d241a60d5e8f04cc1b2b3e9ef7a4921b27bf526d9f6050ab90f9267a1f9e5c66"}
+    ]
+  },
+  "runtime": {
+    "name": "onnxruntime",
+    "execution_provider": "CPUExecutionProvider",
+    "intra_op_threads": 4,
+    "inter_op_threads": 1,
+    "execution_mode": "sequential",
+    "graph_optimization": "all",
+    "pairs_per_pass": 1
+  },
+  "candidates": 50,
+  "input": {"order": "question, passage", "passage_text": "as-indexed", "max_tokens": 512, "truncation": "only_second"},
+  "score": "logits[0]",
+  "ties": "earlier-retrieved-first",
+  "to_generation": "rrf-c60-first-top_k"
+}

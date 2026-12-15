@@ -84,6 +84,30 @@
       "decision": null,
       "spec": "specs/013-baseline-k20/spec.md",
       "compared_with": "20261203T154719Z-baseline-k10"
+    },
+    {
+      "id": "20261215T171657Z-exp-select-k20",
+      "role": "change",
+      "label": "Article selection",
+      "change": "50 candidates; feature-request articles left out, one passage per article, first 20 to generation",
+      "decision": "adopted",
+      "spec": "specs/014-exp-article-selection/experiment.md"
+    },
+    {
+      "id": "20261215T171658Z-exp-rrf-int8-k20",
+      "role": "change",
+      "label": "Fused int8 reranker",
+      "change": "int8 cross-encoder over 50 candidates, its order fused with the search order by RRF, first 20 to generation",
+      "decision": "not adopted",
+      "spec": "specs/015-exp-fused-rerank/experiment.md"
+    },
+    {
+      "id": "20261215T174007Z-exp-fused-k20",
+      "role": "combination",
+      "label": "Article selection + fused int8 reranker",
+      "change": "the two changes together: the fused order of search and reranker, then the article selection",
+      "decision": "adopted",
+      "spec": "specs/015-exp-fused-rerank/experiment.md"
     }
   ]
 }
