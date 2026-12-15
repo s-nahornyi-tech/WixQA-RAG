@@ -18,8 +18,7 @@ SPEC = "specs/013-baseline-k20/spec.md"
 # The assignment of "Acceptance Checks", first paragraph. Changed by spec 016
 # (specs/016-baseline-fused/spec.md, FR-009, approved by the owner on 2026-12-15): `N` names the
 # third baseline of `evals/baseline.json`, the new run of this spec, and no longer the current
-# baseline, which spec 016 replaces. The day of acceptance cannot find it, since the baseline of
-# spec 016 may be accepted on the same day, 2026-12-15. It was:
+# baseline, which spec 016 replaces; it is found by its place in the order of acceptance. It was:
 #     N=$(jq -r '.baselines[] | select(.replaced == null) | .run' evals/baseline.json)
 N = "N=$(jq -r '.baselines[2].run // empty' evals/baseline.json)"
 
