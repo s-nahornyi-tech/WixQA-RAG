@@ -1,0 +1,9 @@
+{
+  "runs": [
+    {
+      "name": "argo-retrieval-top-k-20",
+      "config": "argo-retrieval-top-k-20",
+      "baseline": true
+    }
+  ]
+}
