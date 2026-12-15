@@ -35,7 +35,11 @@ The script needs `bash` and `jq`, as the runner has them; no network, no key. No
 import shutil
 
 import pytest
-from _s10_checks import REQUEST, failure_text
+from _s10_checks import REQUEST, baseline_run_of_project, failure_text
+
+# The run that the entry `judge-001` of specs/010-baseline-k10-judged/runs.json judges.
+NEW_BASELINE = "20261203T154719Z-baseline-k10"
+current_baseline = baseline_run_of_project
 
 pytestmark = pytest.mark.skipif(
     shutil.which("bash") is None or shutil.which("jq") is None,
@@ -69,7 +73,18 @@ def test_ac_008_run_baseline_k10_gives_baseline_002_named_baseline_k10_with_no_b
 
 
 def test_ac_008_run_judge_001_gives_a_judging_with_judge_001_and_no_config(run_command):
+    """Changed by spec 013 (FR-009, approved by the owner on 2026-12-15): the entry judges
+    `20261203T154719Z-baseline-k10`, so once spec 013 has replaced that baseline the request is
+    refused before anything is installed, as this spec's FR-010 (change of 2026-12-06) requires
+    for a run that is not the current baseline. While it is the current baseline, the request is
+    the one it was."""
     result, outputs = request(run_command, "run:judge-001")
+    if current_baseline() != NEW_BASELINE:
+        assert result.exit_code == 1, (
+            f"FR-010: a judging of {NEW_BASELINE}, no longer the current baseline, is refused; "
+            f"{failure_text(result)}"
+        )
+        return
     assert result.exit_code == 0, f"AC-008: exit code 0 expected; {failure_text(result)}"
     assert outputs == {
         "kind": "judging",

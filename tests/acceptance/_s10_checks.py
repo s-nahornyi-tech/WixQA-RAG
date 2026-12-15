@@ -12,6 +12,15 @@ since then the checks read the file (issue #37), and `python -m wixqa_rag baseli
 confirms that the file and the lines of `PROJECT.md` agree. Each test types the whole line
 once, at the repository root, with the fixture `run_command` of tests/conftest.py.
 
+Since spec 013 (specs/013-baseline-k20/spec.md, FR-009, approved by the owner on 2026-12-15)
+`N` names the baseline accepted on 2026-12-03, the new run of this spec, and no longer the
+current baseline, which spec 013 replaces:
+
+    N=$(jq -r '.baselines[] | select(.accepted == "2026-12-03") | .run' evals/baseline.json)
+
+so that every check of this spec keeps checking the run it checked. Until spec 013 it was the
+assignment above.
+
 Until the owner accepts the new run (tasks.md, T026 and T029), `N` names the former baseline
 `20261129T223523Z-baseline`; the tests of AC-003, AC-004, AC-005, AC-010, AC-012 and the record
 test of AC-009 are red for that reason (contracts/commands.md: "Before the owner's acceptance,
@@ -35,7 +44,8 @@ SECOND_FORMER_JUDGING = "20261203T165018Z-judge-001"
 EXP_K10 = "20261130T004700Z-exp-k10"
 
 # The assignment of "Acceptance Checks", first paragraph, exactly as the spec writes it.
-N = "N=$(jq -r '.baselines[] | select(.replaced == null) | .run' evals/baseline.json)"
+# Spec 013, FR-009: the baseline accepted on 2026-12-03 (it was: `select(.replaced == null)`).
+N = "N=$(jq -r '.baselines[] | select(.accepted == \"2026-12-03\") | .run' evals/baseline.json)"
 
 # AC-001.
 AC_001 = (
@@ -121,15 +131,17 @@ def baseline_run_of_project() -> str | None:
 
 
 def new_baseline_run() -> str:
-    """The new baseline run: the run that `N` names, which is not the former baseline. Fails
-    the test, and says why, while `evals/baseline.json` still names the former baseline."""
-    run = baseline_run_of_project()
-    assert run is not None, "evals/baseline.json names exactly one current baseline"
-    assert run != FORMER_BASELINE, (
-        f"evals/baseline.json still names the former baseline {run} as current: the "
-        "owner has not accepted the new run yet (FR-007, FR-010; tasks.md, T026 and T029)"
+    """The new baseline run of this spec: the run that `N` names, the baseline accepted on
+    2026-12-03 (spec 013, FR-009; it was: the current baseline, which is not the former
+    baseline). Fails the test, and says why, while `evals/baseline.json` names no such run."""
+    document = json.loads((REPOSITORY / "evals" / "baseline.json").read_text(encoding="utf-8"))
+    found = [entry["run"] for entry in document["baselines"] if entry["accepted"] == "2026-12-03"]
+    assert len(found) == 1, (
+        "evals/baseline.json names no baseline accepted on 2026-12-03: the owner has not "
+        "accepted the new run yet (FR-007, FR-010; tasks.md, T026 and T029)"
     )
-    return run
+    assert found[0] != FORMER_BASELINE, f"the new run is not the former baseline {FORMER_BASELINE}"
+    return found[0]
 
 
 def read_json(path: Path) -> dict:

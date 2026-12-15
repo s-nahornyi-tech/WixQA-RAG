@@ -175,15 +175,18 @@ def test_ac_014_the_new_run_is_shown_as_waiting_or_as_the_baseline():
             f"AC-014: while the current baseline is {FORMER_BASELINE}, the new run is labelled "
             f"as waiting for the owner's acceptance; got {cells['label']!r}"
         )
-    else:
-        assert baseline == run, f"the current baseline is the new run {run}; got {baseline}"
-        assert roles[run] == "baseline" and WAITING not in cells["label"], (
-            f"AC-014: the new run is shown as the baseline; got {roles[run]}, {cells['label']!r}"
-        )
-        assert "former baseline" in rows[FORMER_BASELINE]["label"].lower(), (
-            f"AC-014: the row of {FORMER_BASELINE} is labelled as the former baseline; got "
-            f"{rows[FORMER_BASELINE]['label']!r}"
-        )
+        return
+    # Changed by spec 013 (FR-009, FR-010, approved by the owner on 2026-12-15): once spec 013
+    # replaces this run as the baseline, it is shown as a former baseline. It was: the current
+    # baseline is the new run, shown with the role `baseline`.
+    expected = "baseline" if baseline == run else "former-baseline"
+    assert roles[run] == expected and WAITING not in cells["label"], (
+        f"AC-014: the new run is shown as the {expected}; got {roles[run]}, {cells['label']!r}"
+    )
+    assert "former baseline" in rows[FORMER_BASELINE]["label"].lower(), (
+        f"AC-014: the row of {FORMER_BASELINE} is labelled as the former baseline; got "
+        f"{rows[FORMER_BASELINE]['label']!r}"
+    )
 
 
 # --- T021c: what each state prints (contracts/results.md, after the re-review of a218d10) -------
@@ -197,14 +200,23 @@ SENTENCE_2 = (
     "The row of the run that waits for the owner's acceptance as the baseline compares it with "
     "the baseline and carries no decision."
 )
+# Changed by spec 013 (FR-010; plan.md, Decision 3, approved with the spec by the owner on
+# 2026-12-15): the changes are compared with the baseline that they name, which is no longer
+# always a former baseline. It was: "The row of the baseline compares it with the former
+# baseline and carries no decision; the changes stay compared with the former baseline, which
+# they name."
 SENTENCE_3 = (
-    "The row of the baseline compares it with the former baseline and carries no decision; the "
-    "changes stay compared with the former baseline, which they name."
+    "The row of the baseline compares it with the former baseline that it replaced and carries "
+    "no decision; each change and the combination stay compared with the baseline that they "
+    "name."
 )
+# Spec 013: a candidate can stand next to a former baseline; the state "2+3" prints both
+# sentences, the heading of state 3.
 PRINTS = {
     "1": ("### Retrieval: baseline vs changes", [SENTENCE_1]),
     "2": ("### Retrieval: baseline vs changes", [SENTENCE_1, SENTENCE_2]),
     "3": ("### Retrieval: baselines and changes", [SENTENCE_1, SENTENCE_3]),
+    "2+3": ("### Retrieval: baselines and changes", [SENTENCE_1, SENTENCE_2, SENTENCE_3]),
 }
 HEADINGS = ("### Retrieval: baseline vs changes", "### Retrieval: baselines and changes")
 
@@ -215,9 +227,10 @@ def flat(text: str) -> str:
 
 def manifest_state() -> str:
     """contracts/results.md, "What each state prints": 2 with a `candidate`, 3 with a
-    `former-baseline`, 1 with neither."""
+    `former-baseline`, 1 with neither; "2+3" with both (spec 013)."""
     roles = [item["role"] for item in json.loads(MANIFEST.read_text(encoding="utf-8"))["runs"]]
-    return "3" if "former-baseline" in roles else "2" if "candidate" in roles else "1"
+    candidate, former = "candidate" in roles, "former-baseline" in roles
+    return "2+3" if candidate and former else "3" if former else "2" if candidate else "1"
 
 
 def results_section() -> str:
@@ -255,7 +268,7 @@ def test_ac_014_in_state_3_the_repeat_row_is_the_former_baselines_repeat():
     """contracts/results.md, state 3 (T021c, point 2): the repeat run's label is
     `Former baseline, repeated` and its change `none: the former baseline's config run again`,
     in the manifest and in its row. Nothing to check in states 1 and 2."""
-    if manifest_state() != "3":
+    if manifest_state() not in ("3", "2+3"):
         return
     entries = {
         item["id"]: item for item in json.loads(MANIFEST.read_text(encoding="utf-8"))["runs"]

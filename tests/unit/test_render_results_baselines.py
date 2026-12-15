@@ -430,18 +430,61 @@ def test_two_candidates_are_refused(world):
     assert_refused(world, state_2(), change)
 
 
-def test_two_former_baselines_are_refused(world):
-    def change(manifest):
-        runs_of(manifest)[REPEAT].update(role="former-baseline", compared_with=None)
+# Spec 013 (FR-010; plan.md, Decision 2, approved with the spec by the owner on 2026-12-15): a
+# second replacement makes two former baselines, and a candidate waits next to a former
+# baseline. The two tests that refused these manifests are replaced by the three below. They
+# were `test_two_former_baselines_are_refused` and
+# `test_a_candidate_and_a_former_baseline_together_are_refused`.
 
-    assert_refused(world, state_3(), change)
+
+def state_4() -> dict:
+    """Spec 013: state 3 with a second new run `base-c` as a candidate, compared with `base-b`."""
+    manifest = state_3()
+    manifest["runs"].append(entry(BASE_C, "candidate", compared_with=BASE_B))
+    return manifest
 
 
-def test_a_candidate_and_a_former_baseline_together_are_refused(world):
-    def change(manifest):
-        runs_of(manifest)[REPEAT].update(role="candidate")
+def state_5() -> dict:
+    """Spec 013: `base-c` the baseline, `base-b` and `base-a` former baselines."""
+    manifest = state_4()
+    manifest["baseline"] = BASE_C
+    runs_of(manifest)[BASE_B].update(role="former-baseline")
+    runs_of(manifest)[BASE_C].update(role="baseline")
+    return manifest
 
-    assert_refused(world, state_3(), change)
+
+def test_a_candidate_next_to_a_former_baseline_is_shown(world):
+    rows = retrieval_table(world.render(state_4()))
+    assert compared_with(rows[BASE_C]) == BASE_B, rows[BASE_C]
+    assert rows[BASE_C]["Decision"] == NOTHING, rows[BASE_C]
+    for run in (EXP_ONE, EXP_TWO, EXP_BOTH, REPEAT):
+        expect_row(rows, run, BASE_A)
+
+
+def test_two_former_baselines_are_shown(world):
+    text = world.render(state_5())
+    rows = retrieval_table(text)
+    assert compared_with(rows[BASE_C]) == BASE_B, rows[BASE_C]
+    assert compared_with(rows[BASE_B]) == BASE_A, rows[BASE_B]
+    assert compared_with(rows[BASE_A]) is None, rows[BASE_A]
+    for run in (EXP_ONE, EXP_TWO, EXP_BOTH, REPEAT):
+        expect_row(rows, run, BASE_A)
+
+
+@pytest.mark.parametrize(
+    ("state", "sentences"),
+    [("4", ["SENTENCE_1", "SENTENCE_2", "SENTENCE_3"]), ("5", ["SENTENCE_1", "SENTENCE_3"])],
+)
+def test_the_states_of_spec_013_print_the_heading_and_sentences_of_their_rows(
+    world, state, sentences
+):
+    text = world.render({"4": state_4, "5": state_5}[state]())
+    lines = text.split("\n")
+    assert [line for line in lines if line in HEADINGS] == ["### Retrieval: baselines and changes"]
+    wanted = [globals()[name] for name in sentences]
+    assert flat(" ".join(wanted)) in flat(text), f"state {state}: {sentences}"
+    if "SENTENCE_2" not in sentences:
+        assert flat(SENTENCE_2) not in flat(text), f"state {state}: no candidate sentence"
 
 
 def new_role_on(manifest: dict, run: str, role: str) -> None:
@@ -559,9 +602,13 @@ SENTENCE_2 = (
     "The row of the run that waits for the owner's acceptance as the baseline compares it with "
     "the baseline and carries no decision."
 )
+# Changed by spec 013 (FR-010; plan.md, Decision 3): it was "The row of the baseline compares
+# it with the former baseline and carries no decision; the changes stay compared with the
+# former baseline, which they name."
 SENTENCE_3 = (
-    "The row of the baseline compares it with the former baseline and carries no decision; the "
-    "changes stay compared with the former baseline, which they name."
+    "The row of the baseline compares it with the former baseline that it replaced and carries "
+    "no decision; each change and the combination stay compared with the baseline that they "
+    "name."
 )
 PRINTS = {
     # state: (heading, sentences in their order, words of no other state)
