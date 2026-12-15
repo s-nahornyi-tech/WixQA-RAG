@@ -11,10 +11,10 @@
 
 ## Phase 2: Implementation (coding role)
 
-- [ ] T005 [US1] `MODELS`, `MODEL` and `Embedder(client, model)` with the check of the size in `src/wixqa_rag/embedding.py` (plan.md, Decisions 1 to 3)
-- [ ] T006 [US1] `--embedding-model MODEL` of `index build` in `src/wixqa_rag/cli.py`, and its wrong argument with `--stand-in` (Decision 4)
-- [ ] T007 [US3] `evals/configs/exp-large-k20.json` and `specs/018-exp-embedding-large/runs.json`
-- [ ] T008 The green run: `ruff check`, `ruff format --check` and the non-paid suite
+- [x] T005 [US1] `MODELS`, `MODEL` and `Embedder(client, model)` with the check of the size in `src/wixqa_rag/embedding.py` (plan.md, Decisions 1 to 3)
+- [x] T006 [US1] `--embedding-model MODEL` of `index build` in `src/wixqa_rag/cli.py`, and its wrong argument with `--stand-in` (Decision 4)
+- [x] T007 [US3] `evals/configs/exp-large-k20.json` and `specs/018-exp-embedding-large/runs.json`
+- [x] T008 The green run: `ruff check`, `ruff format --check` and the non-paid suite
 
 ## Phase 3: The index, the decision and the run
 
