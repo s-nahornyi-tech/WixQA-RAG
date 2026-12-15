@@ -28,9 +28,9 @@ For the full record (every run, judge calibration, statistical tests), see the [
 <!-- results:start -->
 ## Results
 
-![every gold article found, best change](https://img.shields.io/badge/best_change-70.5%25-blue) ![cost of the best change](https://img.shields.io/badge/cost%2C_best_change-%240.065-green) ![golden set](https://img.shields.io/badge/golden_set-200_questions-lightgrey)
+![every gold article found, best change](https://img.shields.io/badge/best_change-79.0%25-blue) ![cost of the best change](https://img.shields.io/badge/cost%2C_best_change-%240.121-green) ![golden set](https://img.shields.io/badge/golden_set-200_questions-lightgrey)
 
-**Best single change:** 10 passages moved the share of questions with every gold article found from 59.0% to 70.5%: 23 questions gained, 0 lost, for $0.028 more per run.
+**Best single change:** 20 passages (ARGO) moved the share of questions with every gold article found from 70.5% to 79.0%: 17 questions gained, 0 lost, for $0.056 more per run.
 
 ### Retrieval: baselines and changes
 
@@ -42,12 +42,12 @@ config:
 ---
 xychart-beta horizontal
     title "Questions with every gold article found, % (golden-001, 200 questions)"
-    x-axis ["Former baseline (5 passages)", "10 passages", "Title in passage", "Hybrid search", "Reranker", "All four combined", "Baseline (10 passages)"]
+    x-axis ["Former baseline (5 passages)", "10 passages", "Title in passage", "Hybrid search", "Reranker", "All four combined", "Baseline (10 passages)", "20 passages (ARGO)"]
     y-axis "%" 0 --> 100
-    bar [59.0, 70.5, 57.5, 53.0, 55.0, 68.5, 70.5]
+    bar [59.0, 70.5, 57.5, 53.0, 55.0, 68.5, 70.5, 79.0]
 ```
 
-Each change alters **one** setting of the baseline it names and is compared with it; the combination row alters all four changes together. The row of the baseline compares it with the former baseline and carries no decision; the changes stay compared with the former baseline, which they name.
+Each change alters **one** setting of the baseline it names and is compared with it; the combination row alters all four changes together. The row of the baseline compares it with the former baseline that it replaced and carries no decision; each change and the combination stay compared with the baseline that they name.
 
 | Run | What changed | Compared with | Every gold article found | Δ vs compared run | Share of gold articles found | Questions gained / lost | Decision |
 | --- | --- | --- | ---: | ---: | ---: | ---: | --- |
@@ -59,6 +59,7 @@ Each change alters **one** setting of the baseline it names and is compared with
 | [Reranker](evals/runs/20261130T080441Z-exp-rerank-n50/) | cross-encoder reranker over 50 candidates | [Former baseline (5 passages)](evals/runs/20261129T223523Z-baseline/) | 55.0% | -4.0 pp | 60.3% | 18 / 26 | [❌ not adopted](specs/007-exp-reranker/experiment.md) |
 | [All four combined](evals/runs/20261130T162118Z-exp-combination/) | the four changes together | [Former baseline (5 passages)](evals/runs/20261129T223523Z-baseline/) | 68.5% | +9.5 pp | 74.3% | 30 / 11 | [❌ not adopted](specs/008-exp-combination/experiment.md) |
 | [Baseline (10 passages)](evals/runs/20261203T154719Z-baseline-k10/) | the former baseline's config with 10 passages, adopted on 2026-11-30 | [Former baseline (5 passages)](evals/runs/20261129T223523Z-baseline/) | 70.5% | +11.5 pp | 75.2% | 23 / 0 | — |
+| [20 passages (ARGO)](evals/runs/20261215T113636Z-argo-retrieval-top-k-20/) | 20 passages instead of 10, run by an ARGO session | [Baseline (10 passages)](evals/runs/20261203T154719Z-baseline-k10/) | 79.0% | +8.5 pp | 81.6% | 17 / 0 | [✅ adopted](specs/013-baseline-k20/spec.md) |
 
 ### Single-article vs multi-article questions
 
@@ -72,6 +73,7 @@ Each change alters **one** setting of the baseline it names and is compared with
 | [Reranker](evals/runs/20261130T080441Z-exp-rerank-n50/) | 62.3% | 52.8% | 26.8% |
 | [All four combined](evals/runs/20261130T162118Z-exp-combination/) | 76.7% | 65.0% | 36.6% |
 | [Baseline (10 passages)](evals/runs/20261203T154719Z-baseline-k10/) | 78.6% | 62.2% | 39.0% |
+| [20 passages (ARGO)](evals/runs/20261215T113636Z-argo-retrieval-top-k-20/) | 83.0% | 76.0% | 63.4% |
 
 ### Cost and latency
 
@@ -85,6 +87,7 @@ Each change alters **one** setting of the baseline it names and is compared with
 | [Reranker](evals/runs/20261130T080441Z-exp-rerank-n50/) | $0.0408 | $0.00020 | 2.95 s | 3.96 s |
 | [All four combined](evals/runs/20261130T162118Z-exp-combination/) | $0.0752 | $0.00038 | 4.07 s | 9.51 s |
 | [Baseline (10 passages)](evals/runs/20261203T154719Z-baseline-k10/) | $0.0650 | $0.00032 | 1.61 s | 2.38 s |
+| [20 passages (ARGO)](evals/runs/20261215T113636Z-argo-retrieval-top-k-20/) | $0.1208 | $0.00060 | 1.53 s | 2.55 s |
 
 Budget of one run: $1.00.
 
@@ -102,6 +105,7 @@ Counted apart from retrieval misses. "No answer" means the model declined to ans
 | [Reranker](evals/runs/20261130T080441Z-exp-rerank-n50/) | 162 | 38 | 0 | 0 | 0 |
 | [All four combined](evals/runs/20261130T162118Z-exp-combination/) | 173 | 27 | 0 | 0 | 0 |
 | [Baseline (10 passages)](evals/runs/20261203T154719Z-baseline-k10/) | 178 | 22 | 0 | 0 | 0 |
+| [20 passages (ARGO)](evals/runs/20261215T113636Z-argo-retrieval-top-k-20/) | 184 | 16 | 0 | 0 | 0 |
 
 ### How the numbers are measured
 

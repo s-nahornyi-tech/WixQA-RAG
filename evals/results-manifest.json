@@ -67,6 +67,14 @@
       "decision": null,
       "spec": "specs/010-baseline-k10-judged/spec.md",
       "compared_with": "20261129T223523Z-baseline"
+    },
+    {
+      "id": "20261215T113636Z-argo-retrieval-top-k-20",
+      "role": "change",
+      "label": "20 passages (ARGO)",
+      "change": "20 passages instead of 10, run by an ARGO session",
+      "decision": "adopted",
+      "spec": "specs/013-baseline-k20/spec.md"
     }
   ]
 }

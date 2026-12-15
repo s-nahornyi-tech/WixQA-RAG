@@ -12,9 +12,9 @@
 
 ## Phase 2: Implementation (coding role)
 
-- [ ] T006 [US1] The manifest entry of the ARGO run in `evals/results-manifest.json`; `README.md` rendered
-- [ ] T007 [US2] `evals/configs/baseline-003.json` and `specs/013-baseline-k20/runs.json`
-- [ ] T008 [US3] Decisions 2 and 3 in `scripts/render_results.py`
+- [x] T006 [US1] The manifest entry of the ARGO run in `evals/results-manifest.json`; `README.md` rendered
+- [x] T007 [US2] `evals/configs/baseline-003.json` and `specs/013-baseline-k20/runs.json`
+- [x] T008 [US3] Decisions 2 and 3 in `scripts/render_results.py`
 
 ## Phase 3: The run and the replacement
 

@@ -155,10 +155,9 @@ def load_runs() -> list[Run]:
     roles = [entry["role"] for entry in entries]
     if roles.count("baseline") != 1 or entries[roles.index("baseline")]["id"] != baseline_id:
         raise SystemExit("the manifest must name exactly one baseline, the one in 'baseline'")
-    if roles.count("former-baseline") > 1 or roles.count("candidate") > 1:
-        raise SystemExit("the manifest names at most one former baseline and one candidate")
-    if "former-baseline" in roles and "candidate" in roles:
-        raise SystemExit("the manifest names a candidate or a former baseline, never both")
+    # Spec 013 (plan.md, Decision 2): several former baselines, and a candidate next to them.
+    if roles.count("candidate") > 1:
+        raise SystemExit("the manifest names at most one candidate")
     runs = [load_run(entry) for entry in entries]
     by_id = {run.id: run for run in runs}
     for run in runs:
@@ -256,8 +255,9 @@ def render(runs: list[Run]) -> str:
         )
     if "former-baseline" in roles:
         under_chart += (
-            " The row of the baseline compares it with the former baseline and carries no "
-            "decision; the changes stay compared with the former baseline, which they name."
+            " The row of the baseline compares it with the former baseline that it replaced and "
+            "carries no decision; each change and the combination stay compared with the "
+            "baseline that they name."
         )
 
     retrieval_rows = []
