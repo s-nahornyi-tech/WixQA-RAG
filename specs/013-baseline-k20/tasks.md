@@ -18,7 +18,7 @@
 
 ## Phase 3: The run and the replacement
 
-- [ ] T009 💲 [US2] The owner's go-ahead, then the label `run:baseline-k20` on the pull request (at most 1.00 US dollar); the workflow adds the record
-- [ ] T010 [US2] The new run as `candidate` in the manifest, compared with `20261203T154719Z-baseline-k10`; `README.md` rendered; the report to the owner (FR-011)
+- [x] T009 💲 [US2] The owner's go-ahead, then the label `run:baseline-k20` on the pull request (at most 1.00 US dollar); the workflow adds the record
+- [x] T010 [US2] The new run as `candidate` in the manifest, compared with `20261203T154719Z-baseline-k10`; `README.md` rendered; the report to the owner (FR-011)
 - [ ] T011 [US3] After the owner's acceptance: `evals/baseline.json`, the lines and P1 to P3 of `PROJECT.md`, the manifest roles, `README.md`
 - [ ] T012 [US4] `evals/README.md` with the lines of AC-009; the pull request's closing lines
