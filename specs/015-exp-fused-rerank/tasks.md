@@ -12,7 +12,7 @@
 - [x] T003 [US2] The int8 file fetched at the pinned revision; its bytes and SHA-256 checked against the Hugging Face API; `evals/rerankers/ce-minilm-l6-int8-rrf-n50.json`
 - [x] T004 [US2] The local timing of fp32 and int8 (experiment.md, section 2)
 - [x] T005 [US3] `evals/configs/exp-rrf-int8-k20.json`; its entry in `runs.json`
-- [ ] T006 [US3] Merge `014-exp-article-selection`; the selection on the full fused order; `evals/configs/exp-fused-k20.json`; its entry in `runs.json`
+- [x] T006 [US3] Merge `014-exp-article-selection` (at 8bb8059); the selection on the full fused order in `pipeline.py` and in difference 23 of `runs.py`, tests first (2 failed before the change of difference 23); `evals/configs/exp-fused-k20.json`; its entry in `runs.json`
 
 ## Phase 3: The runs
 

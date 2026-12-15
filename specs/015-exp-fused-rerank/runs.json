@@ -4,6 +4,11 @@
       "name": "exp-rrf-int8-k20",
       "config": "exp-rrf-int8-k20",
       "baseline": true
+    },
+    {
+      "name": "exp-fused-k20",
+      "config": "exp-fused-k20",
+      "baseline": true
     }
   ]
 }

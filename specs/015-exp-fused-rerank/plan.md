@@ -24,6 +24,10 @@ Python 3.14 with uv; pytest; ruff. Nothing new is installed: the extra `rerank` 
 4. **The int8 file.** The signed int8 file (spec.md, Clarification 2), from a local timing; the label `rerank:check` cannot time it as it stands (below).
 5. **With the selection (after the merge of spec 014).** The selection is made on the full order of the rule, fused or reranked; spec 014's check of the selection reads that order through `order_positions`.
 
+## What `run make` does with the two configs today
+
+Checked on 2026-12-15 with `runs.against_baseline` on the recorded config of the baseline run: `exp-rrf-int8-k20` is an experiment run (`reranking.enabled`, `false` -> `"ce-minilm-l6-int8-rrf-n50"`); `exp-fused-k20` is refused with `the config differs from the baseline 20261215T142345Z-baseline-k20 in 2 parameters: reranking.enabled, retrieval.selection; an experiment run differs in exactly one`, before any spend, until C's run and `exp-rrf-int8-k20` are recorded on this branch, complete and passing their checks; it is then a combination run.
+
 ## The timing check on the runner
 
 The job of the label `rerank:check` fixes `RECIPE: ce-minilm-l6-n50` and `CONFIG: evals/configs/exp-rerank-n50.json` in `acceptance.yml`, and refuses before any install when the config does not name that recipe. So the label on this branch would time only the fp32 recipe of spec 007, not `ce-minilm-l6-int8-rrf-n50`, and it is not used here. To time the new recipe on the runner, the job would read the recipe and the config from the branch, for example from an entry of `specs/<branch>/runs.json` with `"kind": "rerank-check"`, or a `workflow_dispatch` input, in a change of the workflow outside this spec (type `ci`). Until then, the latency of the run `exp-rrf-int8-k20` is the measurement on the runner.
