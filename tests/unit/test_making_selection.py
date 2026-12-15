@@ -3,16 +3,18 @@ spec.md, FR-005, FR-007 and FR-008; plan.md, "The record" and "The check of a ru
 difference 23"): `making.command` and `runs.examine`, on the example with stand-ins, without
 the store, as tests/unit/test_runs_difference_21.py makes its runs.
 
-Three runs are made once for this module: `base` of `harness.json`; `select` of
-`harness-select.json` with `base` as its baseline, so an experiment run whose one change is
-`retrieval.selection`; and `both` of `harness-rerank-select.json` (the stand-in reranker of
-spec 7 and the selection), with no baseline. Each test copies the records into a registry of
+Three runs are made once for this module: `base` of `harness.json`; `select`, of
+`harness.json` with `retrieval.selection` `articles-v1`, with `base` as its baseline, so an
+experiment run whose one change is `retrieval.selection`; and `both`, of `harness-rerank.json`
+(the stand-in reranker of spec 7) with the selection, with no baseline. All three have the
+short limits of `World.quick_config`. Each test copies the records into a registry of
 its own and may change the copy by hand.
 
 Covers:
 
 - FR-005: `run.json` of a run with the selection has `selection`, the recipe as the run
-  carried it out; the result line `selection:` is printed; every entry has `selected`;
+  carried it out, with the candidates the search was asked for (the reranker's with one);
+  the result line `selection:` is printed; every entry has `selected`;
 - FR-007: the experiment run names `retrieval.selection`, `null` -> `"articles-v1"`, as its
   one change;
 - FR-003 on real records: no generation list holds a `feature_request` article (`hx-005`) or
@@ -24,8 +26,8 @@ Covers:
   passages out of the order of the candidates, and, with a reranker, `reranked` that does not
   name the selected passages with their scores.
 
-What fails before the feature is implemented: the config `harness-select.json` is refused,
-so no run is made.
+What fails before the feature is implemented: a config with `retrieval.selection` is
+refused, so no run is made.
 """
 
 import contextlib
@@ -67,21 +69,28 @@ def made(tmp_path_factory):
             yield Made(None, {}, {}, f"a module of the pipeline does not exist: {error}")
             return
         making = importlib.import_module("wixqa_rag.making")
-        for name, source, baseline in (
-            ("base", "harness", None),
-            ("select", "harness-select", "base"),
-            ("both", "harness-rerank-select", None),
+        for name, source, selected, baseline in (
+            ("base", "harness", False, None),
+            ("select", "harness", True, "base"),
+            ("both", "harness-rerank", True, None),
         ):
+            config_file = world.quick_config(source)
+            if selected:
+                document = json.loads((world.root / config_file).read_text(encoding="utf-8"))
+                document["name"] = f"{source}-select-quick"
+                document["retrieval"]["selection"] = "articles-v1"
+                config_file = world.write_config(document)
             output = io.StringIO()
             options = {} if baseline is None else {"baseline": runs[baseline]}
             with contextlib.redirect_stdout(output):
                 exit_code = making.command(
-                    **world.arguments(config_file=world.quick_config(source), name=name),
-                    **options,
+                    **world.arguments(config_file=config_file, name=name), **options
                 )
             outputs[name] = output.getvalue()
             if exit_code != 0:
-                yield Made(None, runs, outputs, f"the run {name} was not made:\n{output.getvalue()}")
+                yield Made(
+                    None, runs, outputs, f"the run {name} was not made:\n{output.getvalue()}"
+                )
                 return
             (runs[name],) = [
                 path.name for path in world.runs_dir.iterdir() if path.name not in runs.values()
@@ -117,9 +126,7 @@ class Copy:
         """Change the first entry with a generation list of two passages or more; return its
         question."""
         entries = self.entries(name)
-        (entry,) = [
-            found for found in entries if len(found.get("generation_list") or []) >= 2
-        ][:1]
+        (entry,) = [found for found in entries if len(found.get("generation_list") or []) >= 2][:1]
         change(entry)
         file = self.runs / self.made.runs[name] / "results.jsonl"
         text = "".join(json.dumps(found, ensure_ascii=False) + "\n" for found in entries)
@@ -158,7 +165,8 @@ def test_the_records_pass_their_check(copy):
 
 def test_run_json_records_the_selection(copy):
     assert copy.run_document("select")["selection"] == SELECTION_DOCUMENT
-    assert copy.run_document("both")["selection"] == SELECTION_DOCUMENT
+    # With a reranker the candidates are those of its recipe, six for the stand-in.
+    assert copy.run_document("both")["selection"] == SELECTION_DOCUMENT | {"candidates": 6}
     assert "selection" not in copy.run_document("base")
 
 
@@ -236,9 +244,8 @@ def test_a_generation_list_that_is_not_the_articles_of_selected_is_reported(copy
         entry["generation_list"] = list(reversed(entry["generation_list"]))
 
     question = copy.change_entry("select", change)
-    assert (
-        f"{question}: the generation list is not the articles of selected"
-        in copy.differences("select")
+    assert f"{question}: the generation list is not the articles of selected" in copy.differences(
+        "select"
     )
 
 
@@ -328,9 +335,7 @@ def test_with_a_reranker_selected_out_of_the_reranked_order_is_reported(copy):
     def change(entry):
         entry["selected"] = list(reversed(entry["selected"]))
         entry["generation_list"] = [item["article_id"] for item in entry["selected"]]
-        scores = {
-            item["retrieved_position"]: item["score"] for item in entry["reranked"]
-        }
+        scores = {item["retrieved_position"]: item["score"] for item in entry["reranked"]}
         entry["reranked"] = [
             {
                 "article_id": item["article_id"],
@@ -342,6 +347,4 @@ def test_with_a_reranker_selected_out_of_the_reranked_order_is_reported(copy):
         ]
 
     question = copy.change_entry("both", change)
-    assert f"{question}: selected is not in the order of its candidates" in copy.differences(
-        "both"
-    )
+    assert f"{question}: selected is not in the order of its candidates" in copy.differences("both")

@@ -1205,6 +1205,28 @@ def _differences_of_reranking(run_document: dict, config: dict, entries: list[di
         if top_k is None:
             continue
         scores = [item["score"] for item in retrieved]
+        if _has_selection(config):
+            # With the selection, the passages that went to generation are those of
+            # `selected`, which difference 23 checks against the reranked order
+            # (specs/014-exp-article-selection, FR-008).
+            selected = entry.get("selected")
+            if not _selected_is_sound(selected, retrieved):
+                continue
+            expected = [
+                {
+                    "article_id": item["article_id"],
+                    "passage_no": item["passage_no"],
+                    "score": scores[item["retrieved_position"] - 1],
+                    "retrieved_position": item["retrieved_position"],
+                }
+                for item in selected
+            ]
+            if entry["reranked"] != expected:
+                found.append(
+                    f"{question}: reranked does not name the selected candidates with their "
+                    "scores and positions"
+                )
+            continue
         first = sorted(range(len(scores)), key=lambda position: (-scores[position], position))
         first = first[:top_k]
         if entry["generation_list"] != [
@@ -1227,6 +1249,129 @@ def _differences_of_reranking(run_document: dict, config: dict, entries: list[di
                 f"{question}: reranked does not name the first {top_k} candidates of its "
                 "reranked order with their scores and positions"
             )
+    return found
+
+
+def _has_selection(config: dict) -> bool:
+    retrieval = config.get("retrieval")
+    return isinstance(retrieval, dict) and isinstance(retrieval.get("selection"), str)
+
+
+def _selected_is_sound(selected: object, retrieved: object) -> bool:
+    """Whether `selected` is a list of passages of the retrieved items, each at its position
+    (from 1) with its article and number."""
+    if not isinstance(selected, list) or not isinstance(retrieved, list):
+        return False
+    for item in selected:
+        if not isinstance(item, dict) or set(item) != {
+            "article_id",
+            "passage_no",
+            "retrieved_position",
+        }:
+            return False
+        position = item["retrieved_position"]
+        if not _is_whole(position) or not 1 <= position <= len(retrieved):
+            return False
+        candidate = retrieved[position - 1]
+        if not isinstance(candidate, dict) or (
+            candidate.get("article_id"),
+            candidate.get("passage_no"),
+        ) != (item["article_id"], item["passage_no"]):
+            return False
+    return True
+
+
+def _differences_of_selection(run_document: dict, config: dict, entries: list[dict]) -> list[str]:
+    """Difference 23 of a run whose `config.retrieval.selection` is a text
+    (specs/014-exp-article-selection: spec.md, FR-008; plan.md, "The check of a run record:
+    difference 23"): `run.json` records the selection under that name; no retrieved list holds
+    more than its candidates; and every entry with a generation list has `selected`, which
+    names passages of the retrieved list at their positions, no article twice, at most k
+    passages, each the first passage of its article in the order of the candidates (the
+    order restored from the recorded scores with a reranker, the retrieved order without),
+    in that order; the generation list is the articles of `selected`. Whether a passage was
+    dropped for the type of its article is not checked here: the record holds no article
+    type, and the corpus file gives it."""
+    name = config["retrieval"]["selection"]
+    found = []
+    recorded = run_document.get("selection")
+    candidates = None
+    if not isinstance(recorded, dict):
+        found.append(f"{RUN_FILE} lacks the field selection of the selection {name}")
+    elif recorded.get("name") != name:
+        found.append(
+            f"{RUN_FILE}: the name of selection {_show(recorded.get('name'))} is not "
+            f"config.retrieval.selection {name}"
+        )
+    elif _is_whole(recorded.get("candidates")):
+        candidates = recorded["candidates"]
+    top_k = config["retrieval"].get("top_k")
+    if not _is_whole(top_k):
+        top_k = None
+    reranking = config.get("reranking")
+    with_reranker = isinstance(reranking, dict) and isinstance(reranking.get("enabled"), str)
+
+    for entry in entries:
+        question = entry.get("question_id")
+        if not isinstance(question, str):
+            continue
+        listed = entry.get("retrieved_list")
+        if candidates is not None and isinstance(listed, list) and len(listed) > candidates:
+            found.append(
+                f"{question}: the retrieved list has {len(listed)} items, more than the "
+                f"{candidates} candidates of the selection {name}"
+            )
+        if entry.get("generation_list") is None:
+            continue
+        selected = entry.get("selected")
+        retrieved = entry.get("retrieved")
+        if not isinstance(selected, list):
+            found.append(f"{question}: the entry has a generation list and no selected")
+            continue
+        if not _selected_is_sound(selected, retrieved):
+            found.append(
+                f"{question}: selected does not name passages of the retrieved list at their "
+                "positions"
+            )
+            continue
+        if entry["generation_list"] != [item["article_id"] for item in selected]:
+            found.append(f"{question}: the generation list is not the articles of selected")
+        if top_k is not None and len(selected) > top_k:
+            found.append(
+                f"{question}: selected has {len(selected)} passages, more than k = {top_k}"
+            )
+        articles = [item["article_id"] for item in selected]
+        for article in dict.fromkeys(articles):
+            if articles.count(article) > 1:
+                found.append(f"{question}: selected names the article {article} twice")
+        # The order of the candidates: by score with a reranker, as retrieved without.
+        if with_reranker:
+            if not all(
+                isinstance(item, dict) and _is_number(item.get("score")) for item in retrieved
+            ):
+                continue
+            order = sorted(
+                range(len(retrieved)),
+                key=lambda position: (-retrieved[position]["score"], position),
+            )
+        else:
+            order = list(range(len(retrieved)))
+        rank = {position: place for place, position in enumerate(order)}
+        places = [rank[item["retrieved_position"] - 1] for item in selected]
+        if places != sorted(places):
+            found.append(f"{question}: selected is not in the order of its candidates")
+        for item, place in zip(selected, places, strict=True):
+            earlier = [
+                position
+                for position in order[:place]
+                if isinstance(retrieved[position], dict)
+                and retrieved[position].get("article_id") == item["article_id"]
+            ]
+            if earlier:
+                found.append(
+                    f"{question}: selected does not name the first passage of the article "
+                    f"{item['article_id']} in the order of its candidates"
+                )
     return found
 
 
@@ -1383,6 +1528,10 @@ def _examine(
         and isinstance(config["reranking"].get("enabled"), str)
     ):
         differences.extend(_differences_of_reranking(run_document, config, entries))
+
+    # Difference 23: a run with the selection (specs/014-exp-article-selection).
+    if run_document is not None and config is not None and _has_selection(config):
+        differences.extend(_differences_of_selection(run_document, config, entries))
 
     # Differences 13 to 16 and 20: an experiment run.
     if with_experiment and config is not None and isinstance(config.get("experiment"), dict):

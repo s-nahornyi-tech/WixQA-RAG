@@ -6,7 +6,7 @@ AC_001 = (
     " a, b = L('baseline-003'), L('exp-select-k20'); assert b['name'] == 'exp-select-k20' and"
     " b['retrieval']['selection'] == 'articles-v1'; [d.pop('name') for d in (a, b)];"
     " b['retrieval'].pop('selection'); sys.exit(0 if a == b else 1)\""
-    " && python -c \"from pathlib import Path; from wixqa_rag import pipelineconfig;"
+    ' && python -c "from pathlib import Path; from wixqa_rag import pipelineconfig;'
     " c = pipelineconfig.read(Path('evals/configs/exp-select-k20.json'));"
     " assert c.selection == 'articles-v1' and c.top_k == 20 and c.reranking is None\""
 )

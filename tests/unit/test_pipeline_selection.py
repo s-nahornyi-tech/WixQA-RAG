@@ -21,10 +21,14 @@ Covers:
 - FR-006: without the selection a question is handled exactly as before: the search asked
   for k, no key `selected`.
 
-What fails before the feature is implemented: `pipelineconfig.read` refuses
-`harness-select.json`, and `pipeline.Settings` has no field `article_types`.
+The configs `harness-select` and `harness-rerank-select` of this file are `harness.json` and
+`harness-rerank.json` (k = 3) with `selection` set to `articles-v1`.
+
+What fails before the feature is implemented: `pipeline.Settings` has no field
+`article_types`, and the module `wixqa_rag.selection` does not exist.
 """
 
+import dataclasses
 import importlib
 
 from _rerank_helpers import STAND_IN
@@ -81,7 +85,15 @@ def pipeline():
 
 
 def config(name: str):
-    return importlib.import_module("wixqa_rag.pipelineconfig").read(CONFIGS / f"{name}.json")
+    """The config of an example; `<name>-select` is that of `<name>` with the selection, as
+    `pipelineconfig.read` gives it for a file with `retrieval.selection` `articles-v1`
+    (tests/unit/test_pipelineconfig_selection.py tests the reading itself)."""
+    read = importlib.import_module("wixqa_rag.pipelineconfig").read
+    if name.endswith("-select"):
+        return dataclasses.replace(
+            read(CONFIGS / f"{name.removesuffix('-select')}.json"), selection="articles-v1"
+        )
+    return read(CONFIGS / f"{name}.json")
 
 
 def stand_ins():
@@ -285,4 +297,3 @@ def test_with_a_reranker_and_no_selection_the_first_k_of_the_order_go_as_before(
     entry = World("harness-rerank", reranker=Reranker(), types=False).answer().entry
     assert entry["generation_list"] == ["hx-005", "hx-002", "hx-002"]
     assert list(entry) == [*ENTRY_FIELDS, "reranked"]
-

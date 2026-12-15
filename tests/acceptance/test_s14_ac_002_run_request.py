@@ -1,7 +1,8 @@
 """Acceptance test of check AC-002 (specs/014-exp-article-selection/spec.md, "Acceptance
 Checks").
 
-    LABEL=run:exp-select-k20 BRANCH=014-exp-article-selection bash .github/scripts/read-run-request.sh
+    LABEL=run:exp-select-k20 BRANCH=014-exp-article-selection \
+        bash .github/scripts/read-run-request.sh
 
 → exit code 0; the request is the config `evals/configs/exp-select-k20.json`, the name
 `exp-select-k20` and the baseline of `evals/baseline.json`. Typed without `GITHUB_OUTPUT`, so

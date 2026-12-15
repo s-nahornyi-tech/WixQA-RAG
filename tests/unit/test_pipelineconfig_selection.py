@@ -2,12 +2,14 @@
 spec.md, FR-001; plan.md, "The setting `retrieval.selection`"): `pipelineconfig.read` of
 `src/wixqa_rag/pipelineconfig.py`.
 
-| Value in the config file | Sound | What is recorded in `config` of `run.json` |
-|---|---|---|
-| The key is absent | Yes | No key `selection`: byte for byte as before |
-| `"articles-v1"` | Yes | `"selection": "articles-v1"`, after `top_k` (after `method` when both) |
-| Any other value, `null` included | No | `retrieval.selection: <value as JSON> is not a selection; the one selection that is written is articles-v1` |
-| `"articles-v1"` with k above 50 | No | `retrieval.selection: the selection articles-v1 has 50 candidates, fewer than k = <k>` |
+- the key absent: sound; no key `selection` in `config` of `run.json`, byte for byte as
+  before;
+- `"articles-v1"`: sound; `"selection": "articles-v1"` after `top_k` (after `method` when
+  both);
+- any other value, `null` included: not sound, with the reason `retrieval.selection: <value
+  as JSON> is not a selection; the one selection that is written is articles-v1`;
+- `"articles-v1"` with k above 50: not sound, with the reason `retrieval.selection: the
+  selection articles-v1 has 50 candidates, fewer than k = <k>`.
 
 What fails before the feature is implemented: `pipelineconfig.read` refuses the field
 `retrieval.selection` as a further field, with another reason, and `PipelineConfig` has no
@@ -71,9 +73,13 @@ def test_articles_v1_is_read_and_recorded_after_top_k(tmp_path):
     assert config.document["retrieval"]["selection"] == "articles-v1"
 
 
-def test_the_example_configs_of_the_feature_are_sound():
-    assert pipelineconfig().read(CONFIGS / "harness-select.json").selection == "articles-v1"
-    both = pipelineconfig().read(CONFIGS / "harness-rerank-select.json")
+def test_the_selection_with_a_reranking_recipe_is_sound(tmp_path):
+    document = json.loads((CONFIGS / "harness-rerank.json").read_text(encoding="utf-8"))
+    document["name"] = "rerank-select"
+    document["retrieval"]["selection"] = "articles-v1"
+    file = tmp_path / "rerank-select.json"
+    file.write_text(json.dumps(document, indent=2) + "\n", encoding="utf-8")
+    both = pipelineconfig().read(file)
     assert both.selection == "articles-v1"
     assert both.reranking == "stand-in-rerank-n6"
 
