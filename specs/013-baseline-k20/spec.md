@@ -4,7 +4,7 @@
 
 **Created**: 2026-12-15
 
-**Status**: Draft, waiting for the owner's approval. Nothing of FR-003 to FR-012 is made before it. No paid run is made before the owner's go-ahead for that run, asked after the approval.
+**Status**: Approved by the owner on 2026-12-15, with the six choices under "Clarifications" as written. With the approval the owner recorded the decision of FR-001: k = 20 is adopted on 2026-12-15 on the ARGO run `20261215T113636Z-argo-retrieval-top-k-20`, compared with `20261203T154719Z-baseline-k10` ("Evidence"). No paid run is made before the owner's go-ahead for that run.
 
 **Input**: The owner's decision of 2026-12-15: adopt k = 20 (the number of passages retrieved and passed to generation), which ARGO session `20261215T113350Z-multi-article` measured in the run `20261215T113636Z-argo-retrieval-top-k-20` against the baseline `20261203T154719Z-baseline-k10`, and make it the new baseline. A new baseline run is made on `golden-001` with the config of the current baseline and k = 20; the owner accepts it as the baseline; the next experiments, ARGO's among them, are compared with it.
 
