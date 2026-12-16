@@ -233,7 +233,11 @@ def mermaid_chart(runs: list[Run]) -> list[str]:
 
 def render(runs: list[Run]) -> str:
     by_id = {run.id: run for run in runs}
-    best = max((run for run in runs if run.role == "change"), key=lambda run: run.found)
+    # The best change is the adopted change with the highest share; a change that was not
+    # adopted is named only when no change was adopted.
+    changes = [run for run in runs if run.role == "change"]
+    adopted = [run for run in changes if run.decision == "adopted"]
+    best = max(adopted or changes, key=lambda run: run.found)
     base = by_id[best.compared_with]
     best_gained, best_lost = moves(best, base)
     extra_cost = best.cost - base.cost

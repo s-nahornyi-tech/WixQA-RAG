@@ -18,6 +18,11 @@
     {
       "run": "20261215T223438Z-baseline-fused",
       "accepted": "2026-12-16",
+      "replaced": "2026-12-17"
+    },
+    {
+      "run": "20261216T125736Z-baseline-large",
+      "accepted": "2026-12-17",
       "replaced": null
     }
   ]
