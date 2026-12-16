@@ -106,13 +106,16 @@ else
   # (size an even whole number from 2, seed a whole number from 0), and "judging", with the
   # fields kind, name and judge_config, and since issue #38 run and, optionally,
   # other_than_baseline: each is checked below, so that a missing run has a reason of its own.
+  # Spec 021 (specs/021-baseline-held-out/spec.md, FR-001) adds to an entry of kind "run" the
+  # optional field question_set, a string, checked below.
   jq --exit-status '
     type == "object" and (keys == ["runs"]) and (.runs | type == "array")
     and all(.runs[]; type == "object" and (.name | type == "string")
       and (
-        (((keys == ["baseline", "config", "name"])
-            or (keys == ["baseline", "config", "kind", "name"] and .kind == "run"))
-          and (.config | type == "string") and (.baseline | type == "boolean"))
+        ((((keys - ["question_set"]) == ["baseline", "config", "name"])
+            or ((keys - ["question_set"]) == ["baseline", "config", "kind", "name"] and .kind == "run"))
+          and (.config | type == "string") and (.baseline | type == "boolean")
+          and ((has("question_set") | not) or (.question_set | type == "string")))
         or (keys == ["kind", "name"] and .kind == "depth")
         or (keys == ["kind", "name", "question_set", "seed", "size"] and .kind == "calibration"
           and (.question_set | type == "string")
@@ -212,8 +215,23 @@ else
   config="evals/configs/${config_name}.json"
   [ -f "${config}" ] || refuse "${config}, the config of the entry ${name}, does not exist."
 
+  # The question set of the run (spec 021, FR-001): absent, the run is on golden-001 and no
+  # output question_set is written, so that every earlier request gives what it gave. Present,
+  # it is a name with a record evals/golden/<question_set>.json, and only golden-001 may go with
+  # a baseline: an experiment run and its baseline are on the golden set (Principle III).
+  wants_baseline="$(jq --raw-output --arg name "${name}" '.runs[] | select(.name == $name) | .baseline' "${requests}")"
+  question_set="$(jq --raw-output --arg name "${name}" '.runs[] | select(.name == $name) | .question_set // ""' "${requests}")"
+  if [ -n "${question_set}" ]; then
+    is_a_name "${question_set}" \
+      || refuse "the question set \"${question_set}\" of the entry ${name} is not a name of a question set."
+    [ -f "evals/golden/${question_set}.json" ] \
+      || refuse "the question set ${question_set} of the entry ${name} has no record evals/golden/${question_set}.json."
+    [ "${question_set}" = "golden-001" ] || [ "${wants_baseline}" != "true" ] \
+      || refuse "the entry ${name} names a baseline on the question set ${question_set}; an experiment run and its baseline are on golden-001 (Principle III)."
+  fi
+
   baseline=""
-  if [ "$(jq --raw-output --arg name "${name}" '.runs[] | select(.name == $name) | .baseline' "${requests}")" = "true" ]; then
+  if [ "${wants_baseline}" = "true" ]; then
     read_baseline_file
   fi
   artifact="run-${name}"
@@ -223,6 +241,9 @@ fi
   echo "config=${config}"
   echo "name=${name}"
   echo "baseline=${baseline}"
+  if [ -n "${question_set:-}" ]; then
+    echo "question_set=${question_set}"
+  fi
   echo "artifact=${artifact}"
 } >> "${output}"
-echo "::notice title=paid run::label ${LABEL}: config ${config}, name ${name}, baseline ${baseline:-none}, artifact ${artifact}"
+echo "::notice title=paid run::label ${LABEL}: config ${config}, name ${name}, baseline ${baseline:-none}, question set ${question_set:-golden-001}, artifact ${artifact}"

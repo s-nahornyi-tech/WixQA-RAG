@@ -68,6 +68,7 @@ import json
 
 import pytest
 from _combination import check_retrieved_against_fusion, fused
+from _held_out_runs import HELD_OUT_LINE
 
 pytestmark = pytest.mark.experiment
 
@@ -173,7 +174,7 @@ def test_ac_010_the_combination_run_is_recorded_checked_and_compared(run_command
         f"AC-010: the check of the registry, the check of the run and two comparisons; got {blocks}"
     )
     registry, check, with_baseline, with_k10 = blocks
-    for line in ("failed runs: 0", "runs on held-out sets: 0", "run check: passed"):
+    for line in ("failed runs: 0", HELD_OUT_LINE, "run check: passed"):
         assert line in registry, f"AC-010: the check of the registry prints `{line}`; {registry}"
     assert registry[-1] == "run check: passed"
     for line in (

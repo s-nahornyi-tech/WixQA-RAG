@@ -71,6 +71,7 @@ import json
 import re
 
 import pytest
+from _held_out_runs import HELD_OUT_LINE, HELD_OUT_RUNS
 
 from wixqa_rag import baselines
 
@@ -83,7 +84,7 @@ COMMAND = (
     ' && python -m wixqa_rag run report --run "$r"'
 )
 
-LINES_OF_THE_REGISTRY_CHECK = ("failed runs: 0", "runs on held-out sets: 0", "run check: passed")
+LINES_OF_THE_REGISTRY_CHECK = ("failed runs: 0", HELD_OUT_LINE, "run check: passed")
 STARTS_OF_THE_REPORT = (
     "status, all questions: 200 questions,",
     "generation list, all questions:",
@@ -400,6 +401,10 @@ def test_ac_034_the_registry_holds_no_run_on_a_held_out_set(find_baseline, repos
 
     for directory in sorted(path for path in registry.iterdir() if path.is_dir()):
         question_set = read_json(directory / "run.json")["config"]["question_set"]
+        # Spec 021: the held-out runs that the owner asked for on 2026-12-16, and no other.
+        if directory.name in HELD_OUT_RUNS:
+            assert question_set["role"] == "held-out", f"{directory.name} is not held-out"
+            continue
         assert question_set["role"] == "golden", (
             f"FR-027, SC-010: {directory.name} is a run on the question set "
             f"{question_set['version']}, whose role is {question_set['role']}"

@@ -37,6 +37,8 @@ ROLES = {
     "repeat": (False, False),
     "change": (True, False),
     "combination": (False, True),
+    # Spec 021: a run on a held-out set, reported in a table of its own and compared with none.
+    "held-out": (False, False),
 }
 # Roles whose run.json names the run they are compared with; they carry a decision.
 DECIDED = ("change", "combination")
@@ -69,6 +71,8 @@ class Run:
     cost_per_question: float
     median_s: float
     p95_s: float
+    question_set: str  # the version of the question set of the run
+    questions: int
 
 
 def load_manifest() -> tuple[str, list[dict[str, Any]]]:
@@ -101,14 +105,20 @@ def load_run(entry: dict[str, Any]) -> Run:
         if "compared_with" not in entry:
             raise SystemExit(f"{run_id}: compared_with must be a run identifier or null")
         compared_with = entry["compared_with"]
-        if compared_with is None and role not in COMPARABLE:
+        if role == "held-out" and compared_with is not None:
+            raise SystemExit(f"{run_id}: a run on a held-out set is compared with no run")
+        if compared_with is None and role not in COMPARABLE and role != "held-out":
             raise SystemExit(f"{run_id}: a {role} must name the run it is compared with")
     if entry["decision"] not in DECISION_TEXT:
         raise SystemExit(f"{run_id}: decision must be 'adopted', 'not adopted' or null")
 
     breakdowns = summary["breakdowns"]
     everything = breakdowns["all"]
-    if everything["questions"] != GOLDEN_QUESTIONS:
+    # Stand-in summaries of the unit tests may lack the question set: golden-001 is assumed.
+    question_set = summary.get("question_set", {"version": "golden-001", "role": "golden"})
+    if (role == "held-out") != (question_set["role"] == "held-out"):
+        raise SystemExit(f"{run_id}: the manifest role and the role of its question set disagree")
+    if role != "held-out" and everything["questions"] != GOLDEN_QUESTIONS:
         raise SystemExit(f"{run_id}: expected {GOLDEN_QUESTIONS} questions")
     gen = everything["generation_list"]
     status = everything["status"]
@@ -137,6 +147,8 @@ def load_run(entry: dict[str, Any]) -> Run:
         cost_per_question=cost["per_question"],
         median_s=latency["median"],
         p95_s=latency["p95"],
+        question_set=question_set["version"],
+        questions=everything["questions"],
     )
 
 
@@ -231,7 +243,52 @@ def mermaid_chart(runs: list[Run]) -> list[str]:
     ]
 
 
-def render(runs: list[Run]) -> str:
+def held_out_lines(runs: list[Run]) -> list[str]:
+    """The table of the runs on held-out sets (spec 021); nothing when there are none."""
+    if not runs:
+        return []
+    rows = [
+        [
+            run_link(run),
+            f"`{run.question_set}`",
+            str(run.questions),
+            pct(run.found),
+            pct(run.mean_found),
+            str(run.answered),
+            str(run.no_answer),
+            f"${run.cost:.4f}",
+            f"{run.median_s:.2f} s",
+        ]
+        for run in runs
+    ]
+    return [
+        "### Held-out sets",
+        "",
+        "Runs on question sets that took part in no decision. Each is reported on its own and "
+        "compared with no run, and no setting is chosen on it.",
+        "",
+        *md_table(
+            [
+                "Run",
+                "Question set",
+                "Questions",
+                "Every gold article found",
+                "Share of gold articles found",
+                "Answered",
+                "No answer",
+                "Cost per run",
+                "Median latency",
+            ],
+            rows,
+            right=frozenset({2, 3, 4, 5, 6, 7, 8}),
+        ),
+        "",
+    ]
+
+
+def render(all_runs: list[Run]) -> str:
+    held_out = [run for run in all_runs if run.role == "held-out"]
+    runs = [run for run in all_runs if run.role != "held-out"]
     by_id = {run.id: run for run in runs}
     # The best change is the adopted change with the highest share; a change that was not
     # adopted is named only when no change was adopted.
@@ -388,11 +445,13 @@ def render(runs: list[Run]) -> str:
             right=frozenset({1, 2, 3, 4, 5}),
         ),
         "",
+        *held_out_lines(held_out),
         "### How the numbers are measured",
         "",
         "- **Questions:** golden set `golden-001`: 100 expert-written and 100 simulated questions "
         "from [WixQA](https://huggingface.co/datasets/Wix/WixQA), drawn with the recorded seed "
-        "20261127. Settings are chosen on this set only; no held-out set has been run yet.",
+        "20261127. Settings are chosen on this set only"
+        + ("." if held_out else "; no held-out set has been run yet."),
         "- **Every gold article found:** for a question, all of its gold articles (`article_ids`) "
         "are in the list of passages passed to the answer model. The share of questions is shown "
         "in the first column; the share of gold articles is averaged over all questions.",

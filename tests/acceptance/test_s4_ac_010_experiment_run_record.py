@@ -36,6 +36,7 @@ Since 2026-12-04 (issue #37) the check reads the former baseline, the baseline a
 import json
 
 import pytest
+from _held_out_runs import HELD_OUT_LINE
 
 pytestmark = pytest.mark.experiment
 
@@ -83,7 +84,7 @@ def test_ac_010_the_experiment_run_is_recorded_checked_and_compared(run_command,
     )
     registry, check, comparison = blocks
 
-    for line in ("failed runs: 0", "runs on held-out sets: 0", "run check: passed"):
+    for line in ("failed runs: 0", HELD_OUT_LINE, "run check: passed"):
         assert line in registry, f"AC-010: the check of the registry prints `{line}`; {registry}"
     assert registry[-1] == "run check: passed"
     for line in (
