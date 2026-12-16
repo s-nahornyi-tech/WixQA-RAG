@@ -134,6 +134,24 @@
       "decision": null,
       "spec": "specs/020-baseline-large/spec.md",
       "compared_with": "20261215T223438Z-baseline-fused"
+    },
+    {
+      "id": "20261216T175230Z-baseline-large-held-out",
+      "role": "held-out",
+      "label": "Baseline on held-out-001",
+      "change": "the config of the baseline (baseline-005) on the held-out set held-out-001",
+      "decision": null,
+      "spec": "specs/021-baseline-held-out/spec.md",
+      "compared_with": null
+    },
+    {
+      "id": "20261216T180657Z-baseline-large-synthetic",
+      "role": "held-out",
+      "label": "Baseline on synthetic-001",
+      "change": "the config of the baseline (baseline-005) on the held-out set synthetic-001",
+      "decision": null,
+      "spec": "specs/021-baseline-held-out/spec.md",
+      "compared_with": null
     }
   ]
 }

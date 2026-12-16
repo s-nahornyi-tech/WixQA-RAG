@@ -135,9 +135,18 @@ Counted apart from retrieval misses. "No answer" means the model declined to ans
 | [Large embedding model](evals/runs/20261216T093041Z-exp-large-k20/) | 182 | 18 | 0 | 0 | 0 |
 | [Baseline (large embedding model)](evals/runs/20261216T125736Z-baseline-large/) | 180 | 20 | 0 | 0 | 0 |
 
+### Held-out sets
+
+Runs on question sets that took part in no decision. Each is reported on its own and compared with no run, and no setting is chosen on it.
+
+| Run | Question set | Questions | Every gold article found | Share of gold articles found | Answered | No answer | Cost per run | Median latency |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| [Baseline on held-out-001](evals/runs/20261216T175230Z-baseline-large-held-out/) | `held-out-001` | 200 | 88.0% | 90.6% | 173 | 27 | $0.1334 | 2.94 s |
+| [Baseline on synthetic-001](evals/runs/20261216T180657Z-baseline-large-synthetic/) | `synthetic-001` | 300 | 67.7% | 67.7% | 251 | 49 | $0.2106 | 2.38 s |
+
 ### How the numbers are measured
 
-- **Questions:** golden set `golden-001`: 100 expert-written and 100 simulated questions from [WixQA](https://huggingface.co/datasets/Wix/WixQA), drawn with the recorded seed 20261127. Settings are chosen on this set only; no held-out set has been run yet.
+- **Questions:** golden set `golden-001`: 100 expert-written and 100 simulated questions from [WixQA](https://huggingface.co/datasets/Wix/WixQA), drawn with the recorded seed 20261127. Settings are chosen on this set only.
 - **Every gold article found:** for a question, all of its gold articles (`article_ids`) are in the list of passages passed to the answer model. The share of questions is shown in the first column; the share of gold articles is averaged over all questions.
 - **Questions gained / lost:** questions that start, or stop, having every gold article found, compared with the run named in the column `Compared with`. With 200 questions, a gain of one or two points can be noise.
 - **Models:** embeddings `text-embedding-3-small`, answers `gpt-6-luna`.

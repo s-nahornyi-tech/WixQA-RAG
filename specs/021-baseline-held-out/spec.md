@@ -24,7 +24,7 @@
 - **FR-002**: The step "Make the run" passes `--set` from that output, and `golden-001` when it is empty. For `run:baseline` and for every entry without the field the command typed is the same as before.
 - **FR-003**: `specs/021-baseline-held-out/runs.json` asks for exactly two runs: `baseline-large-held-out` (config `baseline-005`, `question_set` `held-out-001`, `baseline` false) and `baseline-large-synthetic` (config `baseline-005`, `question_set` `synthetic-001`, `baseline` false).
 - **FR-004**: Each run is made once, by its label, with the owner's go-ahead for that label, at most 1.00 US dollar.
-- **FR-005**: After the runs, each record is added to `evals/runs/` by the existing job "record the run", and `evals/README.md` and the results manifest name the two runs as runs on held-out sets. `evals/baseline.json`, `golden-001`, the dataset and the recorded runs are not changed.
+- **FR-005**: After the runs, each record is added to `evals/runs/` by the existing job "record the run", and `evals/README.md` reports the two runs as runs on held-out sets. The results manifest lists each with a new role `held-out` (no decision, `compared_with` null), and `scripts/render_results.py` shows those runs in a table "Held-out sets" of their own in the Results section of `README.md`, apart from the tables of `golden-001`, compared with no run. `evals/baseline.json`, `golden-001`, the dataset and the recorded runs are not changed.
 
 ## Acceptance Checks
 
@@ -34,6 +34,15 @@
 - **AC-004**: an entry with `question_set` `held-out-001` and `"baseline": true`, or with a set that has no record → refused with exit code 1 and no output.
 - **AC-005**: the step "Make the run" of `acceptance.yml` has no fixed `--set golden-001`, and takes `--set` from the output `question_set` of the request, with `golden-001` when it is empty.
 - **AC-006** (after the runs): each record has as many entries as its set (200 and 300), passes `run check`, names no experiment and no combination, records its question set, and spent at most 1.00 US dollar.
+
+## Results
+
+Both runs were made on 2026-12-16 with the owner's go-ahead of that day, and both pass `run check`.
+
+- `20261216T175230Z-baseline-large-held-out` (workflow run 49864407886), `held-out-001`, 200 questions: answered 173, no_answer 27; on the generation list all_found 176 of 200 (0.880), single-article 150 of 162 (0.926), multi-article 26 of 38 (0.684); on the retrieved list 190 of 200; 0.13339925 US dollar; median latency 2.944 s, p95 9.625 s.
+- `20261216T180657Z-baseline-large-synthetic` (workflow run 49867428554), `synthetic-001`, 300 questions, all single-article: answered 251, no_answer 49; on the generation list all_found 203 of 300 (0.677); on the retrieved list 300 of 300; 0.21064401 US dollar; median latency 2.380 s, p95 4.749 s.
+
+These numbers are reported on their own and are not compared with a run on another set (Principle III), and no setting is chosen on them.
 
 ## Assumptions
 
