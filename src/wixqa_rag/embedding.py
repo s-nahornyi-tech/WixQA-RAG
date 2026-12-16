@@ -52,16 +52,35 @@ def _requests(texts: Sequence[str]) -> Iterator[list[str]]:
         yield request
 
 
+# The embedding models a build may name, each with its full vector size and its price in US
+# dollars per million tokens (specs/018-exp-embedding-large, FR-001). The small model's price was
+# read from the provider's model page on 2026-11-24, the large model's from the provider's pricing
+# page, https://developers.openai.com/api/docs/pricing, on 2026-12-15.
+MODELS = {
+    "text-embedding-3-small": {"dimensions": 1536, "price_usd_per_million_tokens": 0.02},
+    "text-embedding-3-large": {"dimensions": 3072, "price_usd_per_million_tokens": 0.13},
+}
+# The model of a build that names none: that of spec 1.
+MODEL = "text-embedding-3-small"
+
+
 class Embedder:
-    """Embeds texts with OpenAI `text-embedding-3-small`, one request after another."""
+    """Embeds texts with an OpenAI model of `MODELS`, one request after another; without a
+    model, `text-embedding-3-small`. The vectors have the model's full size."""
 
     provider = "openai"
-    model = "text-embedding-3-small"
-    dimensions = 1536
-    # US dollars per million tokens, read from the provider's model page on 2026-11-24.
-    price_usd_per_million_tokens = 0.02
+    # The values of the model of a build that names none, also read from the class (the depth
+    # check of spec 006 embeds its questions with the model of `wixqa-001`).
+    model = MODEL
+    dimensions = MODELS[MODEL]["dimensions"]
+    price_usd_per_million_tokens = MODELS[MODEL]["price_usd_per_million_tokens"]
 
-    def __init__(self, client=None) -> None:
+    def __init__(self, client=None, model: str = MODEL) -> None:
+        if model not in MODELS:
+            raise ValueError(f"{model} is not one of the embedding models {', '.join(MODELS)}")
+        self.model = model
+        self.dimensions = MODELS[model]["dimensions"]
+        self.price_usd_per_million_tokens = MODELS[model]["price_usd_per_million_tokens"]
         self._client = client
 
     def _the_client(self):
@@ -85,7 +104,13 @@ class Embedder:
                 raise RuntimeError(
                     f"the provider returned {len(data)} vectors for {len(request)} texts"
                 )
-            vectors.extend(list(item.embedding) for item in data)
+            for item in data:
+                if len(item.embedding) != self.dimensions:
+                    raise RuntimeError(
+                        f"the provider returned a vector of {len(item.embedding)} numbers for "
+                        f"{self.model}, whose vectors have {self.dimensions}"
+                    )
+                vectors.append(list(item.embedding))
             tokens += response.usage.total_tokens
             reported = response.model
         return Embedded(vectors=vectors, tokens=tokens, model=reported)

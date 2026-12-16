@@ -144,9 +144,23 @@ def _index_build(arguments: argparse.Namespace) -> int:
         )
 
     # The embedder makes its client, and reads the provider key, at its first request.
+    model = arguments.embedding_model or embedding.MODEL
     return index.build(
-        arguments.index, arguments.data_dir, embedding.Embedder(), rule=arguments.splitting
+        arguments.index,
+        arguments.data_dir,
+        embedding.Embedder(model=model),
+        rule=arguments.splitting,
     )
+
+
+def _wrong_index_build(arguments: argparse.Namespace) -> str | None:
+    """specs/018-exp-embedding-large, FR-003: a stand-in directory names its own model."""
+    if arguments.stand_in is not None and arguments.embedding_model is not None:
+        return (
+            "--embedding-model is given with --stand-in, whose directory names its own "
+            "embedding model"
+        )
+    return None
 
 
 def _index_audit(arguments: argparse.Namespace) -> int:
@@ -427,6 +441,10 @@ def _add_directories(command) -> None:
 
 def build_parser() -> argparse.ArgumentParser:
     """The arguments of the command line. Wrong arguments end the program with exit code 2."""
+    # The table of the embedding models; `embedding` reaches no provider when it is imported, and
+    # is imported here so that `runs` and `metrics`, which import this module, do not import it.
+    from wixqa_rag import embedding
+
     parser = argparse.ArgumentParser(
         prog="python -m wixqa_rag",
         description="The dataset, the index and the audit of the WixQA study.",
@@ -484,6 +502,14 @@ def build_parser() -> argparse.ArgumentParser:
         help=f"the splitting rule, one of {', '.join(splitting.RULES)}; without it, "
         f"{splitting.RULE}",
     )
+    build.add_argument(
+        "--embedding-model",
+        choices=tuple(embedding.MODELS),
+        metavar="MODEL",
+        help=f"the embedding model, one of {', '.join(embedding.MODELS)}, at its full size; "
+        f"without it, {embedding.MODEL}",
+    )
+    build.set_defaults(wrong=_wrong_index_build)
     audit = _add_command(
         index,
         "audit",

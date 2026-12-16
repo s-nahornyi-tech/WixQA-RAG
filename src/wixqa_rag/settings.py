@@ -21,6 +21,11 @@ SETS_DIR = Path("evals", "golden")
 # The default runs directory (data-model.md, "Run record"): the run registry.
 RUNS_DIR = Path("evals", "runs")
 
+# The default indexes directory: the build records of the indexes built from the pinned dataset
+# (`build_record_path`), which the rule of a change of the embedding model reads
+# (specs/018-exp-embedding-large, plan.md, "The owner's decision").
+INDEXES_DIR = Path("evals", "indexes")
+
 # The places of the judge and its calibration (specs/009-judge-and-calibration, research.md,
 # section 10): the judge configs, the calibration sets and the owner's threshold in version
 # control; the judgings that did not pass their check and the requests that a stand-in judge

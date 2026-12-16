@@ -9,7 +9,10 @@ Writing a run record is the task of spec 3. This module fixes the summary that s
 `wixqa_rag.metrics`, the one computation (FR-017).
 
 The module reads run records and question-set records and nothing else: no data directory,
-no store, no provider and no setting (FR-031). No function changes a file.
+no store, no provider and no setting (FR-031). The one exception is the rule of a change of the
+embedding model (specs/018-exp-embedding-large, plan.md, "The owner's decision", option A),
+which also reads the build records of two indexes (`evals/indexes/<index>/build.json`). No
+function changes a file.
 """
 
 import hashlib
@@ -136,6 +139,10 @@ def _runs_directory(runs_dir: Path | None) -> Path:
 
 def _sets_directory(sets_dir: Path | None) -> Path:
     return settings.SETS_DIR if sets_dir is None else Path(sets_dir)
+
+
+def _indexes_directory(indexes_dir: Path | None) -> Path:
+    return settings.INDEXES_DIR if indexes_dir is None else Path(indexes_dir)
 
 
 def run_ids(runs_dir: Path | None = None) -> list[str]:
@@ -891,12 +898,121 @@ def _parameters_that_differ(of_baseline: dict, config: dict, on_another_set: boo
     ]
 
 
+# A change of the embedding model (specs/018-exp-embedding-large, plan.md, "The owner's
+# decision", option A, chosen by the owner on 2026-12-16): the three leaves that it changes, and
+# the one parameter that they count as.
+EMBEDDING_MODEL = "models.embedding"
+_OF_AN_EMBEDDING_MODEL = ["index", EMBEDDING_MODEL, "prices"]
+BUILD_FILE = "build.json"
+
+
+def _build_record(index: object, indexes: Path) -> tuple[dict | None, str | None]:
+    """The build record of an index in the indexes directory, or the line that says why it
+    cannot be used."""
+    file = indexes / index / BUILD_FILE if isinstance(index, str) and index else None
+    if file is None or "/" in index or index in (".", "..") or not file.is_file():
+        return None, f"the index {index} has no build record in {indexes.as_posix()}"
+    try:
+        document = json.loads(file.read_text(encoding="utf-8"))
+    except OSError, UnicodeDecodeError, ValueError:
+        document = None
+    if not isinstance(document, dict):
+        return None, (
+            f"the build record of the index {index} in {indexes.as_posix()} cannot be read"
+        )
+    return document, None
+
+
+def _built_with(record: dict) -> object:
+    embedding = record.get("embedding")
+    return embedding.get("model_requested") if isinstance(embedding, dict) else None
+
+
+def _only_the_price_of_the_model(
+    of_baseline: object, of_config: object, old_model: object, new_model: object
+) -> bool:
+    """Whether the prices of the config are those of the baseline with the entry of the old
+    embedding model replaced, at its place, by an entry of the new one."""
+    if not (isinstance(of_baseline, list) and isinstance(of_config, list)):
+        return False
+    if len(of_baseline) != len(of_config):
+        return False
+    replaced = [
+        (first, second)
+        for first, second in zip(of_baseline, of_config, strict=True)
+        if not _same(first, second)
+    ]
+    return (
+        len(replaced) == 1
+        and isinstance(replaced[0][0], dict)
+        and isinstance(replaced[0][1], dict)
+        and replaced[0][0].get("model") == old_model
+        and replaced[0][1].get("model") == new_model
+    )
+
+
+def _embedding_model_change(
+    baseline: str, of_baseline: dict, config: dict, differing: list[str], indexes: Path
+) -> list[str] | None:
+    """The rule of a change of the embedding model. None when the config does not differ from
+    the config of its baseline in exactly `index`, `models.embedding` and `prices`: the rule
+    does not concern it, and it is counted leaf by leaf. Otherwise one line for each condition
+    that does not hold, empty when the three leaves count as the one parameter
+    `models.embedding`: the build record of each index names the embedding model of its config,
+    the two indexes were built from the same corpus (`dataset`) by the same rule (`splitting`),
+    and the prices differ only in the entry of the embedding model."""
+    if differing != _OF_AN_EMBEDDING_MODEL:
+        return None
+    of_the_baseline, of_config = _leaves(of_baseline), _leaves(config)
+    old_index, new_index = of_the_baseline.get("index"), of_config.get("index")
+    old_model, new_model = of_the_baseline.get(EMBEDDING_MODEL), of_config.get(EMBEDDING_MODEL)
+    found = []
+    old_record, missing = _build_record(old_index, indexes)
+    if missing:
+        found.append(missing)
+    new_record, missing = _build_record(new_index, indexes)
+    if missing:
+        found.append(missing)
+    if old_record is not None and _built_with(old_record) != old_model:
+        found.append(
+            f"the index {old_index} was built with the embedding model "
+            f"{_built_with(old_record)}, the config of the baseline {baseline} names {old_model}"
+        )
+    if new_record is not None and _built_with(new_record) != new_model:
+        found.append(
+            f"the index {new_index} was built with the embedding model "
+            f"{_built_with(new_record)}, the config names {new_model}"
+        )
+    if old_record is not None and new_record is not None:
+        if "dataset" not in new_record or not _same(
+            old_record.get("dataset"), new_record.get("dataset")
+        ):
+            found.append(
+                f"the index {new_index} was built from another corpus than the index {old_index}"
+            )
+        if "splitting" not in new_record or not _same(
+            old_record.get("splitting"), new_record.get("splitting")
+        ):
+            found.append(
+                f"the index {new_index} was split by another rule than the index {old_index}"
+            )
+    if not _only_the_price_of_the_model(
+        of_baseline.get("prices"), config.get("prices"), old_model, new_model
+    ):
+        found.append(
+            f"the prices differ from those of the baseline {baseline} in more than the entry "
+            f"of the embedding model {old_model}, replaced by an entry of {new_model}"
+        )
+    return found
+
+
 def _differences_of_an_experiment(
     name: str,
     config: dict,
     question_set: questionsets.QuestionSet | None,
     runs: Path,
     sets: Path,
+    indexes: Path,
 ) -> list[str]:
     """Differences 13 to 16 and 20 of an experiment run."""
     experiment = config["experiment"]
@@ -934,15 +1050,22 @@ def _differences_of_an_experiment(
     found.extend(of_the_set)
     on_another_set = bool(of_the_set)
 
-    # Difference 16: exactly the one parameter differs, with the two recorded values.
+    # Difference 16: exactly the one parameter differs, with the two recorded values. A change
+    # of the embedding model, by its rule, is the one parameter `models.embedding`.
     if not isinstance(parameter, str):
         return found
+    differing = _parameters_that_differ(of_baseline, config, on_another_set)
+    rule = None
+    if parameter == EMBEDDING_MODEL:
+        rule = _embedding_model_change(baseline, of_baseline, config, differing, indexes)
+    counted = _OF_AN_EMBEDDING_MODEL if rule == [] else [parameter]
     found.extend(
         f"the config differs from the baseline {baseline} in {path}, "
         "which is not the parameter the experiment names"
-        for path in _parameters_that_differ(of_baseline, config, on_another_set)
-        if path != parameter
+        for path in differing
+        if path not in counted
     )
+    found.extend(rule or [])
     if parameter not in config_differences(of_baseline, config):
         found.append(f"the config does not differ from the baseline {baseline} in {parameter}")
     if "baseline_value" in experiment:
@@ -959,6 +1082,19 @@ def _differences_of_an_experiment(
                 f"the experiment records the value {_show(experiment['value'])} for {parameter}, "
                 f"the config has {_show(in_config)}"
             )
+    # The indexes recorded next to a change of the embedding model.
+    if "baseline_index" in experiment and not _same(
+        experiment["baseline_index"], of_baseline.get("index")
+    ):
+        found.append(
+            f"the experiment records the baseline_index {_show(experiment['baseline_index'])}, "
+            f"the config of the baseline {baseline} has {_show(of_baseline.get('index'))}"
+        )
+    if "index" in experiment and not _same(experiment["index"], config.get("index")):
+        found.append(
+            f"the experiment records the index {_show(experiment['index'])}, "
+            f"the config has {_show(config.get('index'))}"
+        )
     return found
 
 
@@ -1524,6 +1660,7 @@ def _examine(
     any_name: bool = False,
     baselines: Path | None = None,
     examining: frozenset[str] = frozenset(),
+    indexes: Path | None = None,
 ) -> RunExamination:
     """The check of the record in the directory `name` of the registry. A file that cannot
     be read stops the examination of what depends on it; every difference that can still be
@@ -1535,7 +1672,8 @@ def _examine(
     runs whose check is under way around this one: a measuring run passes its whole check,
     difference 22 included, but no run is examined again inside its own check, so records
     that name each other cannot make the check loop (data-model.md, "The measuring run",
-    step 3)."""
+    step 3). `indexes` is the directory of the build records that the rule of a change of the
+    embedding model reads; without it, `evals/indexes`."""
     directory = runs / name
     differences: list[str] = []
 
@@ -1681,7 +1819,12 @@ def _examine(
     if with_experiment and config is not None and isinstance(config.get("experiment"), dict):
         differences.extend(
             _differences_of_an_experiment(
-                name, config, question_set, runs if baselines is None else baselines, sets
+                name,
+                config,
+                question_set,
+                runs if baselines is None else baselines,
+                sets,
+                _indexes_directory(indexes),
             )
         )
 
@@ -1720,18 +1863,19 @@ def examine(
     sets_dir: Path | None = None,
     *,
     baselines_dir: Path | None = None,
+    indexes_dir: Path | None = None,
 ) -> RunExamination:
     """The check of `run check` for one record, without printing. Without `runs_dir`, in
-    `evals/runs`; without `sets_dir`, with the sets of `evals/golden`. The baseline of an
-    experiment run is looked for in `baselines_dir`, or without it in the runs directory:
-    `run make` checks a new record next to the registry, against a baseline in the registry.
-    Raises `RunNotFound` when the text is not a run identifier or the registry has no
-    directory of that name."""
+    `evals/runs`; without `sets_dir`, with the sets of `evals/golden`; without `indexes_dir`,
+    with the build records of `evals/indexes`. The baseline of an experiment run is looked for
+    in `baselines_dir`, or without it in the runs directory: `run make` checks a new record
+    next to the registry, against a baseline in the registry. Raises `RunNotFound` when the
+    text is not a run identifier or the registry has no directory of that name."""
     runs = _runs_directory(runs_dir)
     if not is_valid_run_id(run) or not (runs / run).is_dir():
         raise RunNotFound(run, runs)
     baselines = None if baselines_dir is None else Path(baselines_dir)
-    return _examine(run, runs, _sets_directory(sets_dir), baselines=baselines)
+    return _examine(run, runs, _sets_directory(sets_dir), baselines=baselines, indexes=indexes_dir)
 
 
 def experiment_against(
@@ -1752,18 +1896,33 @@ def experiment_against(
 
 
 def against_baseline(
-    config: dict, baseline: str, runs_dir: Path | None = None, sets_dir: Path | None = None
+    config: dict,
+    baseline: str,
+    runs_dir: Path | None = None,
+    sets_dir: Path | None = None,
+    indexes_dir: Path | None = None,
 ) -> tuple[dict | None, dict | None, list[str]]:
     """Step 10a of `run make` with row g of specs/008-exp-combination (data-model.md, "Step
     10a, row g, for two or more parameters"). Returns `(experiment, combination, reasons)`,
     exactly one of which is not None or not empty: spec 004's experiment block for one
     changed parameter; the combination entry for two or more, each with exactly one
     measuring run; or every reason line of the step that can be examined, in the order of
-    contracts/cli.md, "The refusals of AC-005". Reads files only."""
+    contracts/cli.md, "The refusals of AC-005". A change of the embedding model is one
+    parameter, `models.embedding`, when its rule holds on the build records of
+    `indexes_dir` (without it, `evals/indexes`); when it does not, the lines of the rule follow
+    those of row g (specs/018-exp-embedding-large, plan.md, "The owner's decision"). Reads
+    files only."""
     runs, sets = _runs_directory(runs_dir), _sets_directory(sets_dir)
     reasons, of_baseline, differing = _rows_a_to_f(config, baseline, runs, sets)
+    rule = None
+    if differing is not None:
+        rule = _embedding_model_change(
+            baseline, of_baseline, config, differing, _indexes_directory(indexes_dir)
+        )
     combination = None
-    if differing is not None and len(differing) > 1:
+    if rule == []:
+        differing = [EMBEDDING_MODEL]
+    elif differing is not None and len(differing) > 1:
         found = measuring_runs(baseline, of_baseline, config, differing, runs, sets)
         if all(len(found[path]) == 1 for path in differing):
             of_the_baseline, of_config = _leaves(of_baseline), _leaves(config)
@@ -1787,6 +1946,7 @@ def against_baseline(
                     for path in differing
                     if len(found[path]) != 1
                 )
+            reasons.extend(rule or [])
     if reasons:
         return None, None, reasons
     if combination is not None:
@@ -1863,13 +2023,18 @@ def _of_a_parameter(
 
 
 def _experiment_block(baseline: str, of_baseline: dict, config: dict, parameter: str) -> dict:
-    """Spec 004's experiment block of a run that differs from its baseline in one parameter."""
-    return {
+    """Spec 004's experiment block of a run that differs from its baseline in one parameter.
+    A change of the embedding model records the two indexes next to the two models."""
+    block = {
         "baseline": baseline,
         "parameter": parameter,
         "baseline_value": _leaves(of_baseline).get(parameter),
         "value": _leaves(config).get(parameter),
     }
+    if parameter == EMBEDDING_MODEL and of_baseline.get("index") != config.get("index"):
+        block["baseline_index"] = of_baseline.get("index")
+        block["index"] = config.get("index")
+    return block
 
 
 def _rows_a_to_f(
