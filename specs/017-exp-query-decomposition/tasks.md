@@ -16,6 +16,6 @@
 
 ## Phase 3: The run
 
-- [ ] T007 [US3] The baseline replaced by the run of `baseline-004` (spec 016)
-- [ ] T008 💲 [US3] The owner's go-ahead, then the label `run:exp-decompose-k20` (at most 1.00 US dollar)
-- [ ] T009 [US3] Sections 7 and 8 of `experiment.md`; the pull request's closing lines
+- [x] T007 [US3] The baseline replaced by the run of `baseline-004` (spec 016)
+- [x] T008 💲 [US3] The owner's go-ahead, then the label `run:exp-decompose-k20` (at most 1.00 US dollar)
+- [x] T009 [US3] Sections 7 and 8 of `experiment.md`; the pull request's closing lines

@@ -70,18 +70,29 @@ The decision is the owner's; the rule gives a verdict.
 
 | Run | Identifier | Config | Status |
 |---|---|---|---|
-| Baseline | the run of `run:baseline-fused` | `baseline-004` | In progress (spec 016) |
-| H | not made yet | `exp-decompose-k20` | Label `run:exp-decompose-k20`, after the baseline is replaced, with the owner's go-ahead |
+| Baseline | `20261215T223438Z-baseline-fused` | `baseline-004` | Complete, passes its check; accepted 2026-12-16 (spec 016) |
+| H | `20261216T025842Z-exp-decompose-k20` | `exp-decompose-k20` | Complete, passes its check (workflow run 49705965966) |
 
 Every attempt, also one that failed or stopped at its budget, is listed here with its outcome.
 
 ## 7. Result
 
-Not made yet.
+From `run report` and `run compare --first 20261215T223438Z-baseline-fused --second 20261216T025842Z-exp-decompose-k20` (`share_all_found` of the generation list):
+
+| | Baseline | H | Change |
+|---|---|---|---|
+| Multi-article | 0.707 (29 of 41) | 0.707 (29 of 41) | 0.000 |
+| Single-article | 0.925 (147 of 159) | 0.925 (147 of 159) | 0.000 |
+| Median latency, all | 2.45 s | 3.00 s | +0.55 s |
+| 95th percentile latency | 4.64 s | 4.36 s | |
+| Cost | 0.133 USD | 0.138 USD | +0.005 |
+| "I don't know" | 24 | 20 | -4 |
+
+Gained 0, lost 0. The model split only 2 of the 200 questions into more than one query (`wixqa_expertwritten-033`, `-194`), and fell back on none; the other 198 were kept whole. The generation list differs from the baseline's on 16 questions, but none of them changes `all_found`. Verdict of the rule: **not adopted** (condition 1 fails: multi-article does not rise).
 
 ## 8. Decision
 
-Not made yet.
+Not adopted, by the owner on 2026-12-16. The run is kept in the results table as a change that was not adopted; the baseline stays `20261215T223438Z-baseline-fused`.
 
 ## Amendments
 

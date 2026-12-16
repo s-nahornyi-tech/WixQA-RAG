@@ -117,6 +117,14 @@
       "decision": null,
       "spec": "specs/016-baseline-fused/spec.md",
       "compared_with": "20261215T142345Z-baseline-k20"
+    },
+    {
+      "id": "20261216T025842Z-exp-decompose-k20",
+      "role": "change",
+      "label": "Query decomposition",
+      "change": "the question split into 1 to 3 queries by gpt-6-luna, their candidates merged by RRF before the reranker",
+      "decision": "not adopted",
+      "spec": "specs/017-exp-query-decomposition/experiment.md"
     }
   ]
 }
