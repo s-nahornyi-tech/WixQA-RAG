@@ -20,6 +20,43 @@ File formats are fixed by the specs, not here: the records of indexes in `specs/
 
 The baseline was replaced on 2026-12-03 (spec 010, [`specs/010-baseline-k10-judged`](../specs/010-baseline-k10-judged/spec.md)): the new baseline is `20261203T154719Z-baseline-k10`, the run of `baseline-002` (the former baseline's config with 10 passages); the former baseline is `20261129T223523Z-baseline`. The experiments of 2026-11-30 stay compared with the former baseline. The comparison of the two baselines and the judging of the new one are added here when they are made.
 
+### Third replacement (2026-12-16)
+
+The baseline was replaced a third time on 2026-12-16 (spec 016, [`specs/016-baseline-fused`](../specs/016-baseline-fused/spec.md)): the owner adopted the article selection and the fused int8 reranker, measured together by the combination run `20261215T174007Z-exp-fused-k20` against `20261215T142345Z-baseline-k20` (spec 015), and accepted `20261215T223438Z-baseline-fused`, the run of `baseline-004` (`exp-fused-k20` with its name), as the baseline. Its record states 0.13271192 US dollar spent of a budget of 1.00 (workflow run 49664466539), with no call charged at its bound. The former baselines are `20261215T142345Z-baseline-k20`, `20261203T154719Z-baseline-k10` and `20261129T223523Z-baseline`; every experiment stays compared with the baseline it names. The new baseline is not judged.
+
+`python -m wixqa_rag run report --run 20261215T223438Z-baseline-fused`:
+
+```text
+status, all questions: 200 questions, answered 176, no_answer 24, error 0, timeout 0, call_limit 0
+status, single-article: 159 questions, answered 142, no_answer 17, error 0, timeout 0, call_limit 0
+status, multi-article: 41 questions, answered 34, no_answer 7, error 0, timeout 0, call_limit 0
+generation list, all questions: 200 questions, mean share_found 0.9008, all_found 176 of 200 (0.8800)
+generation list, single-article: 159 questions, mean share_found 0.9245, all_found 147 of 159 (0.9245)
+generation list, multi-article: 41 questions, mean share_found 0.8089, all_found 29 of 41 (0.7073)
+cost_usd answering, all questions: 200 questions, total 0.13271192, per question 0.00066356
+cost_usd answering, single-article: 159 questions, total 0.10503552, per question 0.00066060
+cost_usd answering, multi-article: 41 questions, total 0.02767640, per question 0.00067503
+latency_seconds, all questions: 200 questions, median 2.454, p95 4.644
+latency_seconds, single-article: 159 questions, median 2.424, p95 4.644
+latency_seconds, multi-article: 41 questions, median 2.559, p95 8.120
+```
+
+`python -m wixqa_rag run compare --first 20261215T174007Z-exp-fused-k20 --second 20261215T223438Z-baseline-fused` (the same config as the combination run, run a second time; `all_found` of the generation list):
+
+```text
+gained: 0
+lost: 0
+```
+
+`python -m wixqa_rag run compare --first 20261215T142345Z-baseline-k20 --second 20261215T223438Z-baseline-fused`:
+
+```text
+gained: 18
+lost: 0
+```
+
+Against `20261215T142345Z-baseline-k20` the median latency rose from 1.86 to 2.45 seconds and the 95th percentile from 4.18 to 4.64 seconds; the combination run with the same config had 2.28 and 4.99. The cost of answering rose from 0.1209 to 0.1327 US dollar per run.
+
 ### Second replacement (2026-12-15)
 
 The baseline was replaced again on 2026-12-15 (spec 013, [`specs/013-baseline-k20`](../specs/013-baseline-k20/spec.md)): the owner adopted k = 20, measured by the ARGO run `20261215T113636Z-argo-retrieval-top-k-20` against `20261203T154719Z-baseline-k10` (17 questions gained, 0 lost on `all_found` of the generation list), and accepted `20261215T142345Z-baseline-k20`, the run of `baseline-003` (`baseline-002` with 20 passages), as the baseline. Its record states 0.12611392 US dollar spent of a budget of 1.00 (workflow run 49562121344); `run report` prints 0.12085782 for answering, and the difference is one model call charged at its bound (`calls_at_bound: 1` in `run.json`). The former baselines are `20261203T154719Z-baseline-k10` and, before it, `20261129T223523Z-baseline`; every experiment stays compared with the baseline it names. The new baseline is not judged.

@@ -17,7 +17,7 @@
 
 ## Phase 3: The run and the replacement
 
-- [ ] T008 💲 [US2] The owner's go-ahead, then the label `run:baseline-fused` on the pull request (at most 1.00 US dollar); the workflow adds the record
-- [ ] T009 [US2] The new run as `candidate` in the manifest (plan.md, Decision 3), compared with `20261215T142345Z-baseline-k20`; `README.md` rendered; the report to the owner (FR-011)
-- [ ] T010 [US3] After the owner's acceptance: `evals/baseline.json`, the lines and P1 to P3 of `PROJECT.md`, the manifest roles, `README.md`
-- [ ] T011 [US4] `evals/README.md` with the lines of AC-009; the pull request's closing lines
+- [x] T008 💲 [US2] The owner's go-ahead, then the label `run:baseline-fused` on the pull request (at most 1.00 US dollar); the workflow adds the record
+- [x] T009 [US2] The new run as `candidate` in the manifest (plan.md, Decision 3), compared with `20261215T142345Z-baseline-k20`; `README.md` rendered; the report to the owner (FR-011)
+- [x] T010 [US3] After the owner's acceptance: `evals/baseline.json`, the lines and P1 to P3 of `PROJECT.md`, the manifest roles, `README.md`
+- [x] T011 [US4] `evals/README.md` with the lines of AC-009; the pull request's closing lines
