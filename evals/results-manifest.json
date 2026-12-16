@@ -125,6 +125,15 @@
       "change": "text-embedding-3-large at 3072 dimensions in place of text-embedding-3-small, with its index wixqa-003",
       "decision": "adopted",
       "spec": "specs/018-exp-embedding-large/experiment.md"
+    },
+    {
+      "id": "20261216T125736Z-baseline-large",
+      "role": "candidate",
+      "label": "Baseline candidate (large embedding model)",
+      "change": "the config of the adopted change exp-large-k20 (baseline-005)",
+      "decision": null,
+      "spec": "specs/020-baseline-large/spec.md",
+      "compared_with": "20261215T223438Z-baseline-fused"
     }
   ]
 }
