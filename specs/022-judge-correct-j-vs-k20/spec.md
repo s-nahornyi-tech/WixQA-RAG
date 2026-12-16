@@ -257,7 +257,23 @@ Made in the pull request of this spec: P1 to P4 with the amendment, after the ow
 
 ## Results
 
-Not made yet. After the two judgings and the comparison, this section gives the numbers of FR-019, copied from the output of the commands of AC-013, with the calibration note.
+The two judgings are recorded on this branch: `20261216T231234Z-judge-002-large` of J (spent 0.339285 US dollar) and `20261216T232526Z-judge-002-k20` of k20 (spent 0.342071), 0.681356 together, both complete. The numbers below are computed from their records (`questions.jsonl`, `items.jsonl`) and from `evals/golden/golden-001.json` and each run's `results.jsonl`, until the command `judge compare` of FR-013 exists; that command must print the same values.
+
+Calibration on the 200 items of *correct* of `calibration-001`: J TPR 1.0000 (100 of 100), TNR 0.9500 (95 of 100); k20 TPR 1.0000 (100 of 100), TNR 0.9400 (94 of 100). Both reach the threshold of 0.90. Note: the errors in the calibration set are made on purpose and are easier to find than the errors of real answers, so TPR and TNR are likely higher than on real answers.
+
+| Breakdown | Questions | *correct*, k20 | *correct*, J | `no_answer`, k20 | `no_answer`, J | gained (J vs k20) | lost |
+|---|---|---|---|---|---|---|---|
+| all | 200 | 85 (0.425) | 75 (0.375) | 17 | 20 | 12 | 22 |
+| single-article | 159 | 74 (0.465) | 67 (0.421) | 10 | 14 | 11 | 18 |
+| multi-article | 41 | 11 (0.268) | 8 (0.195) | 7 | 6 | 1 | 4 |
+
+Pairs over all 200 questions (k20 outcome / J outcome): accept/accept 63, accept/reject 20, accept/no_answer 2, reject/accept 10, reject/reject 79, reject/no_answer 9, no_answer/accept 2, no_answer/reject 6, no_answer/no_answer 9.
+
+Answers "I don't know.": 9 questions in both runs; 11 only in J (k20 answered 2 of them correctly and 9 wrongly; `all_found` of J's generation list holds for 9 of the 11); 8 only in k20 (J answered 2 correctly, 6 wrongly).
+
+For context, `all_found` of the generation list: k20 158 of 200, J 180 of 200. Among the questions whose gold articles all reached the generator: k20 accepted 78 of 158 (8 `no_answer`), J 70 of 180 (15 `no_answer`). Of the 22 questions lost by J, 19 have all gold articles in both runs' generation lists.
+
+The comparison carries no decision. The two runs differ in several parameters (embedding model and index, article selection, fused reranker), so the difference is not attributed to one of them (Principle VI). An exact two-sided sign test on the 34 questions whose outcome differs (12 against 22) gives p = 0.12; the judge is not repeated, so the run-to-run variation of the verdicts is not measured.
 
 ## Assumptions
 
