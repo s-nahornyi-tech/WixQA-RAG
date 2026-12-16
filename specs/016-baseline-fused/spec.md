@@ -4,7 +4,7 @@
 
 **Created**: 2026-12-15
 
-**Status**: Approved by the owner on 2026-12-15 ("make E the new baseline, run the baseline run"), with the six choices under "Clarifications" as written. The decision that this spec applies is recorded in section 8 of `specs/015-exp-fused-rerank/experiment.md`: the owner adopted `exp-fused-k20` on 2026-12-15 on the combination run `20261215T174007Z-exp-fused-k20`, compared with `20261215T142345Z-baseline-k20` ("Evidence"). The owner gave the go-ahead for the run on 2026-12-15 (budget 1.00 US dollar, config `baseline-004`, run `baseline-fused`). No run of this spec is made yet.
+**Status**: Approved by the owner on 2026-12-15 ("make E the new baseline, run the baseline run"), with the six choices under "Clarifications" as written. The decision that this spec applies is recorded in section 8 of `specs/015-exp-fused-rerank/experiment.md`: the owner adopted `exp-fused-k20` on 2026-12-15 on the combination run `20261215T174007Z-exp-fused-k20`, compared with `20261215T142345Z-baseline-k20` ("Evidence"). The owner gave the go-ahead for the run on 2026-12-15 (budget 1.00 US dollar, config `baseline-004`, run `baseline-fused`). The run `20261215T223438Z-baseline-fused` (workflow run 49664466539) was made on 2026-12-15 and the owner accepted it as the baseline, dated 2026-12-16 (FR-007).
 
 **Input**: The owner's request of 2026-12-15: make the adopted experiment E (`specs/015-exp-fused-rerank`, merged in pull request #55) the next baseline, and make the baseline run. A new baseline run is made on `golden-001` with the config of the run of E under a new name; the owner accepts it as the baseline; the next experiments are compared with it.
 
