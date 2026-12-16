@@ -117,6 +117,14 @@
       "decision": null,
       "spec": "specs/016-baseline-fused/spec.md",
       "compared_with": "20261215T142345Z-baseline-k20"
+    },
+    {
+      "id": "20261216T093041Z-exp-large-k20",
+      "role": "change",
+      "label": "Large embedding model",
+      "change": "text-embedding-3-large at 3072 dimensions in place of text-embedding-3-small, with its index wixqa-003",
+      "decision": "adopted",
+      "spec": "specs/018-exp-embedding-large/experiment.md"
     }
   ]
 }

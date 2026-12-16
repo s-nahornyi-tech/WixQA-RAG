@@ -87,19 +87,33 @@ The decision is the owner's; the rule gives a verdict.
 
 | Run | Identifier | Config | Status |
 |---|---|---|---|
-| Baseline | the run of `baseline-004` (spec 016) | `baseline-004` | Not recorded yet; becomes the baseline on 2026-12-16 |
-| The index `wixqa-003` | workflow run not made yet | `index build --index wixqa-003 --embedding-model text-embedding-3-large` | Label `acceptance:full`, after the owner's go-ahead |
-| J | not made yet | `exp-large-k20` | Label `run:exp-large-k20`, after the index is recorded and the go-ahead; the owner's decision of section 2 is made (option A, 2026-12-16) |
+| Baseline | `20261215T223438Z-baseline-fused` | `baseline-004` | Complete, passes its check; accepted 2026-12-16 (spec 016) |
+| The index `wixqa-003`, first attempt | workflow run 49733306267 | `index build --index wixqa-003 --embedding-model text-embedding-3-large` | Built and audited, not published: one real-data test failed because the new records left the checkout uncommitted (fixed in `tests/unit/test_depth_limits.py`) |
+| The index `wixqa-003`, second attempt | workflow run 49735520275 | the same | Stopped: the provider account had no credits left |
+| The index `wixqa-003` | workflow run 49743998268 | the same | Recorded and published as `index-wixqa-003`; 2,946,269 tokens, 0.383 US dollar against the estimate of about 0.38 |
+| J | `20261216T093041Z-exp-large-k20` | `exp-large-k20` | Complete, passes its check (workflow run 49764462977) |
 
 Every attempt, also one that failed or stopped at its budget, is listed here with its outcome.
 
 ## 7. Result
 
-Not made yet.
+From `run report` and `run compare --first 20261215T223438Z-baseline-fused --second 20261216T093041Z-exp-large-k20` (`share_all_found` of the generation list):
+
+| | Baseline | J | Change |
+|---|---|---|---|
+| Multi-article | 0.707 (29 of 41) | 0.707 (29 of 41) | 0.000 |
+| Single-article | 0.925 (147 of 159) | 0.950 (151 of 159) | +0.025 |
+| All questions | 0.880 | 0.900 | +0.020 |
+| Median latency, all | 2.45 s | 2.34 s | -0.11 s |
+| 95th percentile latency | 4.64 s | 3.46 s | |
+| Cost of the run | 0.133 USD | 0.135 USD | +0.002 |
+| "I don't know" | 24 | 18 | -6 |
+
+Gained 6 (`wixqa_expertwritten-079`, `-103`, `-114`, `-127`, `wixqa_simulated-115`, `-136`), lost 2 (`wixqa_expertwritten-072`, `wixqa_simulated-066`). The index cost 0.383 US dollar once. Verdict of the rule: **not adopted** (condition 1 fails: multi-article does not rise; conditions 2 and 3 hold).
 
 ## 8. Decision
 
-Not made yet.
+**Adopted**, by the owner on 2026-12-16, against the verdict of the rule: single-article rises by 0.025 and all questions by 0.020, multi-article does not fall, and latency and cost per run stay within the limits. The baseline stays `20261215T223438Z-baseline-fused` until a run of a config with the large model is accepted as the baseline.
 
 ## Amendments
 
