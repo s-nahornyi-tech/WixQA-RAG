@@ -1,5 +1,5 @@
 {
-  "baseline": "20261215T223438Z-baseline-fused",
+  "baseline": "20261216T125736Z-baseline-large",
   "runs": [
     {
       "id": "20261129T223523Z-baseline",
@@ -111,8 +111,8 @@
     },
     {
       "id": "20261215T223438Z-baseline-fused",
-      "role": "baseline",
-      "label": "Baseline (selection + fused reranker)",
+      "role": "former-baseline",
+      "label": "Former baseline (selection + fused reranker)",
       "change": "the config of the adopted combination exp-fused-k20 (baseline-004), adopted on 2026-12-16",
       "decision": null,
       "spec": "specs/016-baseline-fused/spec.md",
@@ -128,8 +128,8 @@
     },
     {
       "id": "20261216T125736Z-baseline-large",
-      "role": "candidate",
-      "label": "Baseline candidate (large embedding model)",
+      "role": "baseline",
+      "label": "Baseline (large embedding model)",
       "change": "the config of the adopted change exp-large-k20 (baseline-005)",
       "decision": null,
       "spec": "specs/020-baseline-large/spec.md",

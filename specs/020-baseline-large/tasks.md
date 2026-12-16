@@ -6,4 +6,4 @@
 - [x] T002 `evals/configs/baseline-005.json` and `specs/020-baseline-large/runs.json`
 - [x] T003 💲 The owner's go-ahead (2026-12-16), then the label `run:baseline-large` (at most 1.00 US dollar)
 - [x] T004 The new run as `candidate` in the manifest; `README.md` rendered; the report to the owner
-- [ ] T005 After the owner's acceptance: `evals/baseline.json`, `PROJECT.md`, the manifest roles, `README.md`, `evals/README.md`; tests of AC-004 and AC-005; the pull request's closing lines
+- [x] T005 After the owner's acceptance: `evals/baseline.json`, `PROJECT.md`, the manifest roles, `README.md`, `evals/README.md`; tests of AC-004 and AC-005; the pull request's closing lines

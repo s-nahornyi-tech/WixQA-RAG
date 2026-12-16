@@ -4,7 +4,7 @@
 
 **Created**: 2026-12-16
 
-**Status**: Approved by the owner on 2026-12-16 ("Запускай": make the adopted experiment J the next baseline and make the baseline run), with the choices under "Clarifications". The decision that this spec applies is recorded in section 8 of `specs/018-exp-embedding-large/experiment.md`: the owner adopted `exp-large-k20` on 2026-12-16 on the run `20261216T093041Z-exp-large-k20`, compared with `20261215T223438Z-baseline-fused`.
+**Status**: Approved by the owner on 2026-12-16 (make the adopted experiment J the next baseline and make the baseline run), with the choices under "Clarifications". The run `20261216T125736Z-baseline-large` (workflow run 49801814099) was made on 2026-12-16 and the owner accepted it as the baseline, dated 2026-12-17. The decision that this spec applies is recorded in section 8 of `specs/018-exp-embedding-large/experiment.md`: the owner adopted `exp-large-k20` on 2026-12-16 on the run `20261216T093041Z-exp-large-k20`, compared with `20261215T223438Z-baseline-fused`.
 
 **Input**: The owner's request of 2026-12-16: make the adopted experiment J (`specs/018-exp-embedding-large`, pull request #60) the next baseline. A new baseline run is made on `golden-001` with the config of the run of J under a new name; the owner accepts it as the baseline; the next experiments are compared with it.
 

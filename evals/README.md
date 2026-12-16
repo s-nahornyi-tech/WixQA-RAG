@@ -20,6 +20,43 @@ File formats are fixed by the specs, not here: the records of indexes in `specs/
 
 The baseline was replaced on 2026-12-03 (spec 010, [`specs/010-baseline-k10-judged`](../specs/010-baseline-k10-judged/spec.md)): the new baseline is `20261203T154719Z-baseline-k10`, the run of `baseline-002` (the former baseline's config with 10 passages); the former baseline is `20261129T223523Z-baseline`. The experiments of 2026-11-30 stay compared with the former baseline. The comparison of the two baselines and the judging of the new one are added here when they are made.
 
+### Fourth replacement (2026-12-17)
+
+The baseline was replaced a fourth time, accepted on 2026-12-17 (spec 020, [`specs/020-baseline-large`](../specs/020-baseline-large/spec.md)): the owner adopted the large embedding model `text-embedding-3-large` with its index `wixqa-003`, measured by the experiment run `20261216T093041Z-exp-large-k20` against `20261215T223438Z-baseline-fused` (spec 018), and accepted `20261216T125736Z-baseline-large`, the run of `baseline-005` (`exp-large-k20` with its name), as the baseline. Its record states 0.13535478 US dollar spent of a budget of 1.00 (workflow run 49801814099), with no call charged at its bound. The former baselines are `20261215T223438Z-baseline-fused`, `20261215T142345Z-baseline-k20`, `20261203T154719Z-baseline-k10` and `20261129T223523Z-baseline`; every experiment stays compared with the baseline it names. The new baseline is not judged.
+
+`python -m wixqa_rag run report --run 20261216T125736Z-baseline-large`:
+
+```text
+status, all questions: 200 questions, answered 180, no_answer 20, error 0, timeout 0, call_limit 0
+status, single-article: 159 questions, answered 145, no_answer 14, error 0, timeout 0, call_limit 0
+status, multi-article: 41 questions, answered 35, no_answer 6, error 0, timeout 0, call_limit 0
+generation list, all questions: 200 questions, mean share_found 0.9308, all_found 180 of 200 (0.9000)
+generation list, single-article: 159 questions, mean share_found 0.9497, all_found 151 of 159 (0.9497)
+generation list, multi-article: 41 questions, mean share_found 0.8577, all_found 29 of 41 (0.7073)
+cost_usd answering, all questions: 200 questions, total 0.13535478, per question 0.00067677
+cost_usd answering, single-article: 159 questions, total 0.10695033, per question 0.00067264
+cost_usd answering, multi-article: 41 questions, total 0.02840445, per question 0.00069279
+latency_seconds, all questions: 200 questions, median 2.680, p95 4.381
+latency_seconds, single-article: 159 questions, median 2.648, p95 4.470
+latency_seconds, multi-article: 41 questions, median 2.833, p95 3.927
+```
+
+`python -m wixqa_rag run compare --first 20261216T093041Z-exp-large-k20 --second 20261216T125736Z-baseline-large` (the same config as the experiment run, run a second time; `all_found` of the generation list):
+
+```text
+gained: 0
+lost: 0
+```
+
+`python -m wixqa_rag run compare --first 20261215T223438Z-baseline-fused --second 20261216T125736Z-baseline-large`:
+
+```text
+gained: 6
+lost: 2
+```
+
+Against `20261215T223438Z-baseline-fused` the median latency rose from 2.45 to 2.68 seconds and the 95th percentile fell from 4.64 to 4.38 seconds; the experiment run with the same config had 2.34 and 3.46. The cost of answering rose from 0.1327 to 0.1354 US dollar per run.
+
 ### Third replacement (2026-12-16)
 
 The baseline was replaced a third time on 2026-12-16 (spec 016, [`specs/016-baseline-fused`](../specs/016-baseline-fused/spec.md)): the owner adopted the article selection and the fused int8 reranker, measured together by the combination run `20261215T174007Z-exp-fused-k20` against `20261215T142345Z-baseline-k20` (spec 015), and accepted `20261215T223438Z-baseline-fused`, the run of `baseline-004` (`exp-fused-k20` with its name), as the baseline. Its record states 0.13271192 US dollar spent of a budget of 1.00 (workflow run 49664466539), with no call charged at its bound. The former baselines are `20261215T142345Z-baseline-k20`, `20261203T154719Z-baseline-k10` and `20261129T223523Z-baseline`; every experiment stays compared with the baseline it names. The new baseline is not judged.
