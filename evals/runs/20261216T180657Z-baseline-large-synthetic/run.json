@@ -1,0 +1,130 @@
+{
+  "run_id": "20261216T180657Z-baseline-large-synthetic",
+  "started_at": "2026-12-16T18:06:57Z",
+  "commit": "ce71336f797e01900455c41765d278ab5ab13019",
+  "uncommitted_changes": false,
+  "pipeline_config": "baseline-005",
+  "stand_ins": false,
+  "reranking_recipe": {
+    "name": "ce-minilm-l6-int8-rrf-n50",
+    "reranker": {
+      "kind": "cross-encoder",
+      "repository": "cross-encoder/ms-marco-MiniLM-L6-v2",
+      "revision": "233902d25c440f23af6f7d6e94d2946bac0bee0a",
+      "files": [
+        {
+          "path": "onnx/model_qint8_avx512_vnni.onnx",
+          "role": "model",
+          "bytes": 23200716,
+          "sha256": "3573b6b9593cb2f75987a31815d409ca3dd8808629118fd20451bb1a5d90cec7"
+        },
+        {
+          "path": "tokenizer.json",
+          "role": "tokenizer",
+          "bytes": 711396,
+          "sha256": "d241a60d5e8f04cc1b2b3e9ef7a4921b27bf526d9f6050ab90f9267a1f9e5c66"
+        }
+      ]
+    },
+    "runtime": {
+      "name": "onnxruntime",
+      "execution_provider": "CPUExecutionProvider",
+      "intra_op_threads": 4,
+      "inter_op_threads": 1,
+      "execution_mode": "sequential",
+      "graph_optimization": "all",
+      "pairs_per_pass": 1
+    },
+    "candidates": 50,
+    "input": {
+      "order": "question, passage",
+      "passage_text": "as-indexed",
+      "max_tokens": 512,
+      "truncation": "only_second"
+    },
+    "score": "logits[0]",
+    "ties": "earlier-retrieved-first",
+    "to_generation": "rrf-c60-first-top_k"
+  },
+  "reranking_runtime": {
+    "onnxruntime": "1.32.0",
+    "tokenizers": "0.23.3",
+    "numpy": "2.5.5"
+  },
+  "selection": {
+    "name": "articles-v1",
+    "candidates": 50,
+    "dropped_article_types": [
+      "feature_request"
+    ],
+    "per_article": "first-passage",
+    "to_generation": "first-top_k"
+  },
+  "budget_usd": 1.0,
+  "spent_usd": 0.21064401,
+  "bound_of_a_question_usd": 0.0157509,
+  "calls_at_bound": 0,
+  "calls_above_bound": 0,
+  "replies_off_price": 0,
+  "config": {
+    "dataset": {
+      "name": "Wix/WixQA",
+      "revision": "d662dc42479c14e202eccd832f8c4b66a035c4cc"
+    },
+    "question_set": {
+      "version": "synthetic-001",
+      "role": "held-out",
+      "fingerprint": "7d4ae1888ef279ec5b5b4e07630ca10ed6ac936244cbc17e8ebd31647bfc66cd"
+    },
+    "index": "wixqa-003",
+    "models": {
+      "embedding": "text-embedding-3-large",
+      "generation": "gpt-6-luna"
+    },
+    "prompts": {
+      "instructions": "You answer questions from users of Wix, a website builder. Use only the help-center passages given in the message. When the answer is a procedure, give the steps in order. Do not add anything that the passages do not say. If the passages do not contain what is needed to answer the question, reply with exactly this sentence and nothing else: I don't know.",
+      "layout": "passages-question-v1",
+      "no_answer": "I don't know."
+    },
+    "retrieval": {
+      "similarity": "cosine",
+      "search": "exact",
+      "top_k": 20,
+      "selection": "articles-v1"
+    },
+    "reranking": {
+      "enabled": "ce-minilm-l6-int8-rrf-n50"
+    },
+    "context": {
+      "passages": "all-retrieved",
+      "passage_text": "whole"
+    },
+    "generation": {
+      "reasoning_effort": "none",
+      "max_output_tokens": 1000,
+      "temperature": null,
+      "prompt_cache": "off",
+      "service_tier": "default"
+    },
+    "limits": {
+      "timeout_seconds": 60,
+      "max_calls": 4,
+      "retry_wait_seconds": 2
+    },
+    "seeds": {},
+    "concurrency": 1,
+    "prices": [
+      {
+        "model": "text-embedding-3-large",
+        "usd_per_million_input_tokens": 0.13,
+        "usd_per_million_output_tokens": 0.0
+      },
+      {
+        "model": "gpt-6-luna",
+        "usd_per_million_input_tokens": 0.1,
+        "usd_per_million_output_tokens": 0.5
+      }
+    ],
+    "experiment": null
+  }
+}
