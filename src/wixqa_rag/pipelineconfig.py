@@ -16,6 +16,10 @@ imports nothing of the project but the recipe's constants of `wixqa_rag.hybrid` 
 A second optional field is `retrieval.selection` (specs/014-exp-article-selection: spec.md,
 FR-001). Absent, every retrieved passage goes to generation as before; its one written value
 is `articles-v1`.
+
+A third optional field is `retrieval.keyword_candidates` (specs/019-exp-keyword-candidates:
+spec.md, FR-001). Absent, the candidates are those of the dense search as before; its one
+written value is `fts-top10-v1`, and it needs a reranking recipe.
 """
 
 import json
@@ -24,7 +28,7 @@ import re
 from dataclasses import dataclass
 from pathlib import Path
 
-from wixqa_rag import hybrid, selection
+from wixqa_rag import hybrid, keywordcandidates, selection
 
 # The method of a config without the setting `retrieval.method`.
 DENSE = "dense"
@@ -33,7 +37,11 @@ _NAME = re.compile(r"[a-z0-9]+(-[a-z0-9]+)*")
 # An index identifier of spec 1: the same form, at most 40 characters.
 _LONGEST_INDEX = 40
 # The fields of an object that a config may leave out.
-_OPTIONAL = (("retrieval", "method"), ("retrieval", "selection"))
+_OPTIONAL = (
+    ("retrieval", "method"),
+    ("retrieval", "selection"),
+    ("retrieval", "keyword_candidates"),
+)
 _PRICE_FIELDS = ("model", "usd_per_million_input_tokens", "usd_per_million_output_tokens")
 
 
@@ -79,6 +87,9 @@ class PipelineConfig:
     # The selection of `retrieval.selection`, or None without the setting
     # (specs/014-exp-article-selection, FR-001).
     selection: str | None = None
+    # The keyword candidates of `retrieval.keyword_candidates`, or None without the setting
+    # (specs/019-exp-keyword-candidates, FR-001).
+    keyword_candidates: str | None = None
 
 
 def _is_text(value: object) -> bool:
@@ -227,8 +238,8 @@ def read(file: Path) -> PipelineConfig:
             raise not_of_rule(path, rule)
         values[path] = value
 
-    # Rule 2: no further field; `retrieval.method` and `retrieval.selection` are the optional
-    # fields.
+    # Rule 2: no further field; `retrieval.method`, `retrieval.selection` and
+    # `retrieval.keyword_candidates` are the optional fields.
     for key in document:
         if key not in _TOP:
             raise not_sound(f"has the field {key}, which is not a field of a pipeline config")
@@ -248,6 +259,13 @@ def read(file: Path) -> PipelineConfig:
     chosen = None
     if "selection" in document["retrieval"]:
         chosen = _selection(document["retrieval"]["selection"], values["retrieval.top_k"])
+
+    # The setting `retrieval.keyword_candidates` (spec 019, FR-001).
+    keyword = None
+    if "keyword_candidates" in document["retrieval"]:
+        keyword = _keyword_candidates(
+            document["retrieval"]["keyword_candidates"], values["reranking.enabled"], method
+        )
 
     # The prices: one for each of the two models, none twice.
     if "prices" not in document:
@@ -286,6 +304,8 @@ def read(file: Path) -> PipelineConfig:
         ordered["retrieval"]["method"] = method
     if chosen is not None:
         ordered["retrieval"]["selection"] = chosen
+    if keyword is not None:
+        ordered["retrieval"]["keyword_candidates"] = keyword
     ordered["prices"] = [{key: price[key] for key in _PRICE_FIELDS} for price in prices]
     return PipelineConfig(
         name=name,
@@ -306,6 +326,7 @@ def read(file: Path) -> PipelineConfig:
         method=method,
         reranking=None if values["reranking.enabled"] is False else values["reranking.enabled"],
         selection=chosen,
+        keyword_candidates=keyword,
     )
 
 
@@ -342,5 +363,27 @@ def _selection(value: object, top_k: int) -> str:
         raise NotSound(
             f"retrieval.selection: the selection {selection.SELECTION} has "
             f"{selection.CANDIDATES} candidates, fewer than k = {top_k}"
+        )
+    return value
+
+
+def _keyword_candidates(value: object, reranking: object, method: str) -> str:
+    """The keyword candidates a config writes in `retrieval.keyword_candidates`, or `NotSound`
+    with the reason of spec 019, FR-001: the added candidates are scored by a reranker, and
+    the method `hybrid-rrf-v1` has a keyword list of its own."""
+    name = keywordcandidates.NAME
+    if not (isinstance(value, str) and value == name):
+        raise NotSound(
+            f"retrieval.keyword_candidates: {json.dumps(value)} is not a setting of keyword "
+            f"candidates; the one value that is written is {name}"
+        )
+    if reranking is False:
+        raise NotSound(
+            f"retrieval.keyword_candidates: {name} needs a reranking recipe in reranking.enabled"
+        )
+    if method == hybrid.METHOD:
+        raise NotSound(
+            f"retrieval.keyword_candidates: {name} is not written with retrieval.method "
+            f"{hybrid.METHOD}"
         )
     return value

@@ -134,6 +134,14 @@
       "decision": null,
       "spec": "specs/020-baseline-large/spec.md",
       "compared_with": "20261215T223438Z-baseline-fused"
+    },
+    {
+      "id": "20261216T060452Z-exp-keyword-k20",
+      "role": "change",
+      "label": "Keyword candidates",
+      "change": "keyword search top 10 passages added to the 50 candidates before the reranker",
+      "decision": "not adopted",
+      "spec": "specs/019-exp-keyword-candidates/experiment.md"
     }
   ]
 }

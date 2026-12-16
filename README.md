@@ -42,9 +42,9 @@ config:
 ---
 xychart-beta horizontal
     title "Questions with every gold article found, % (golden-001, 200 questions)"
-    x-axis ["Former baseline (5 passages)", "10 passages", "Title in passage", "Hybrid search", "Reranker", "All four combined", "Former baseline (10 passages)", "20 passages (ARGO)", "Former baseline (20 passages)", "Article selection", "Fused int8 reranker", "Article selection + fused int8 reranker", "Former baseline (selection + fused reranker)", "Large embedding model", "Baseline (large embedding model)"]
+    x-axis ["Former baseline (5 passages)", "10 passages", "Title in passage", "Hybrid search", "Reranker", "All four combined", "Former baseline (10 passages)", "20 passages (ARGO)", "Former baseline (20 passages)", "Article selection", "Fused int8 reranker", "Article selection + fused int8 reranker", "Former baseline (selection + fused reranker)", "Large embedding model", "Baseline (large embedding model)", "Keyword candidates"]
     y-axis "%" 0 --> 100
-    bar [59.0, 70.5, 57.5, 53.0, 55.0, 68.5, 70.5, 79.0, 79.0, 85.0, 81.5, 88.0, 88.0, 90.0, 90.0]
+    bar [59.0, 70.5, 57.5, 53.0, 55.0, 68.5, 70.5, 79.0, 79.0, 85.0, 81.5, 88.0, 88.0, 90.0, 90.0, 87.5]
 ```
 
 Each change alters **one** setting of the baseline it names and is compared with it; the combination row alters all four changes together. The row of the baseline compares it with the former baseline that it replaced and carries no decision; each change and the combination stay compared with the baseline that they name.
@@ -67,6 +67,7 @@ Each change alters **one** setting of the baseline it names and is compared with
 | [Former baseline (selection + fused reranker)](evals/runs/20261215T223438Z-baseline-fused/) | the config of the adopted combination exp-fused-k20 (baseline-004), adopted on 2026-12-16 | [Former baseline (20 passages)](evals/runs/20261215T142345Z-baseline-k20/) | 88.0% | +9.0 pp | 90.1% | 18 / 0 | — |
 | [Large embedding model](evals/runs/20261216T093041Z-exp-large-k20/) | text-embedding-3-large at 3072 dimensions in place of text-embedding-3-small, with its index wixqa-003 | [Former baseline (selection + fused reranker)](evals/runs/20261215T223438Z-baseline-fused/) | 90.0% | +2.0 pp | 93.1% | 6 / 2 | [✅ adopted](specs/018-exp-embedding-large/experiment.md) |
 | [Baseline (large embedding model)](evals/runs/20261216T125736Z-baseline-large/) | the config of the adopted change exp-large-k20 (baseline-005) | [Former baseline (selection + fused reranker)](evals/runs/20261215T223438Z-baseline-fused/) | 90.0% | +2.0 pp | 93.1% | 6 / 2 | — |
+| [Keyword candidates](evals/runs/20261216T060452Z-exp-keyword-k20/) | keyword search top 10 passages added to the 50 candidates before the reranker | [Former baseline (selection + fused reranker)](evals/runs/20261215T223438Z-baseline-fused/) | 87.5% | -0.5 pp | 89.8% | 1 / 2 | [❌ not adopted](specs/019-exp-keyword-candidates/experiment.md) |
 
 ### Single-article vs multi-article questions
 
@@ -88,6 +89,7 @@ Each change alters **one** setting of the baseline it names and is compared with
 | [Former baseline (selection + fused reranker)](evals/runs/20261215T223438Z-baseline-fused/) | 92.5% | 80.9% | 70.7% |
 | [Large embedding model](evals/runs/20261216T093041Z-exp-large-k20/) | 95.0% | 85.8% | 70.7% |
 | [Baseline (large embedding model)](evals/runs/20261216T125736Z-baseline-large/) | 95.0% | 85.8% | 70.7% |
+| [Keyword candidates](evals/runs/20261216T060452Z-exp-keyword-k20/) | 91.8% | 82.1% | 70.7% |
 
 ### Cost and latency
 
@@ -109,6 +111,7 @@ Each change alters **one** setting of the baseline it names and is compared with
 | [Former baseline (selection + fused reranker)](evals/runs/20261215T223438Z-baseline-fused/) | $0.1327 | $0.00066 | 2.45 s | 4.64 s |
 | [Large embedding model](evals/runs/20261216T093041Z-exp-large-k20/) | $0.1354 | $0.00068 | 2.34 s | 3.46 s |
 | [Baseline (large embedding model)](evals/runs/20261216T125736Z-baseline-large/) | $0.1354 | $0.00068 | 2.68 s | 4.38 s |
+| [Keyword candidates](evals/runs/20261216T060452Z-exp-keyword-k20/) | $0.1336 | $0.00067 | 2.54 s | 3.54 s |
 
 Budget of one run: $1.00.
 
@@ -134,6 +137,7 @@ Counted apart from retrieval misses. "No answer" means the model declined to ans
 | [Former baseline (selection + fused reranker)](evals/runs/20261215T223438Z-baseline-fused/) | 176 | 24 | 0 | 0 | 0 |
 | [Large embedding model](evals/runs/20261216T093041Z-exp-large-k20/) | 182 | 18 | 0 | 0 | 0 |
 | [Baseline (large embedding model)](evals/runs/20261216T125736Z-baseline-large/) | 180 | 20 | 0 | 0 | 0 |
+| [Keyword candidates](evals/runs/20261216T060452Z-exp-keyword-k20/) | 179 | 21 | 0 | 0 | 0 |
 
 ### How the numbers are measured
 

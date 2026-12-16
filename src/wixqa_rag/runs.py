@@ -25,7 +25,7 @@ from dataclasses import dataclass
 from datetime import UTC, datetime
 from pathlib import Path
 
-from wixqa_rag import cli, metrics, questionsets, reranking, settings
+from wixqa_rag import cli, keywordcandidates, metrics, questionsets, reranking, settings
 
 RUN_FILE = "run.json"
 RESULTS_FILE = "results.jsonl"
@@ -1327,16 +1327,18 @@ def _differences_of_reranking(run_document: dict, config: dict, entries: list[di
     top_k = retrieval.get("top_k") if isinstance(retrieval, dict) else None
     if not _is_whole(top_k):
         top_k = None
+    # The keyword candidates of spec 019 come on top of the recipe's candidates.
+    extra = _keyword_count(run_document, config)
 
     for entry in entries:
         question = entry.get("question_id")
         if not isinstance(question, str):
             continue
         listed = entry.get("retrieved_list")
-        if candidates is not None and isinstance(listed, list) and len(listed) > candidates:
+        if candidates is not None and isinstance(listed, list) and len(listed) > candidates + extra:
             found.append(
                 f"{question}: the retrieved list has {len(listed)} items, more than the "
-                f"{candidates} candidates of the recipe {name}"
+                f"{candidates} candidates of the recipe {name}{_and_keyword(extra)}"
             )
         if entry.get("generation_list") is None:
             continue
@@ -1454,6 +1456,7 @@ def _differences_of_selection(run_document: dict, config: dict, entries: list[di
     top_k = config["retrieval"].get("top_k")
     if not _is_whole(top_k):
         top_k = None
+    extra = _keyword_count(run_document, config)
     reranking_config = config.get("reranking")
     with_reranker = isinstance(reranking_config, dict) and isinstance(
         reranking_config.get("enabled"), str
@@ -1472,10 +1475,10 @@ def _differences_of_selection(run_document: dict, config: dict, entries: list[di
         if not isinstance(question, str):
             continue
         listed = entry.get("retrieved_list")
-        if candidates is not None and isinstance(listed, list) and len(listed) > candidates:
+        if candidates is not None and isinstance(listed, list) and len(listed) > candidates + extra:
             found.append(
                 f"{question}: the retrieved list has {len(listed)} items, more than the "
-                f"{candidates} candidates of the selection {name}"
+                f"{candidates} candidates of the selection {name}{_and_keyword(extra)}"
             )
         if entry.get("generation_list") is None:
             continue
@@ -1526,6 +1529,125 @@ def _differences_of_selection(run_document: dict, config: dict, entries: list[di
                     f"{question}: selected does not name the first passage of the article "
                     f"{item['article_id']} in the order of its candidates"
                 )
+    return found
+
+
+def _keyword_setting(config: dict) -> str | None:
+    """The value of `config.retrieval.keyword_candidates` when it is a text, else None."""
+    retrieval = config.get("retrieval")
+    value = retrieval.get("keyword_candidates") if isinstance(retrieval, dict) else None
+    return value if isinstance(value, str) else None
+
+
+def _keyword_count(run_document: dict, config: dict) -> int:
+    """How many keyword candidates a retrieved list may hold on top of the dense candidates
+    (specs/019-exp-keyword-candidates, FR-007): 0 without the setting; the recorded `count`,
+    or that of the module when none is recorded (the missing record is reported apart)."""
+    if _keyword_setting(config) is None:
+        return 0
+    recorded = run_document.get("keyword_candidates")
+    if isinstance(recorded, dict) and _is_whole(recorded.get("count")):
+        return recorded["count"]
+    return keywordcandidates.COUNT
+
+
+def _and_keyword(extra: int) -> str:
+    return f" and the {extra} keyword candidates" if extra else ""
+
+
+def _differences_of_keyword_candidates(
+    run_document: dict, config: dict, entries: list[dict]
+) -> list[str]:
+    """The check of a run whose `config.retrieval.keyword_candidates` is a text, a part of
+    difference 21 (specs/019-exp-keyword-candidates: spec.md, FR-007): `run.json` records the
+    keyword candidates under that name; every entry with a retrieved list has
+    `keyword_candidates`, which names passages of the retrieved list at their positions, with
+    keyword places 1 to n, at most `count` of them; the added ones are the last passages of
+    the retrieved list, in their keyword order; the passages that are not added are at most
+    the recipe's candidates; and no passage is retrieved twice. The fused order and the
+    selection are checked by differences 21 and 23 on the retrieved order, in which an added
+    passage has the rank of its position."""
+    name = _keyword_setting(config)
+    found = []
+    recorded = run_document.get("keyword_candidates")
+    count = keywordcandidates.COUNT
+    if not isinstance(recorded, dict):
+        found.append(
+            f"{RUN_FILE} lacks the field keyword_candidates of the keyword candidates {name}"
+        )
+    elif recorded.get("name") != name:
+        found.append(
+            f"{RUN_FILE}: the name of keyword_candidates {_show(recorded.get('name'))} is not "
+            f"config.retrieval.keyword_candidates {name}"
+        )
+    elif _is_whole(recorded.get("count")):
+        count = recorded["count"]
+    recipe = run_document.get("reranking_recipe")
+    candidates = recipe.get("candidates") if isinstance(recipe, dict) else None
+    recipe_name = recipe.get("name") if isinstance(recipe, dict) else None
+
+    for entry in entries:
+        question = entry.get("question_id")
+        retrieved = entry.get("retrieved")
+        if not isinstance(question, str) or not isinstance(retrieved, list):
+            continue
+        items = entry.get("keyword_candidates")
+        if not isinstance(items, list):
+            found.append(f"{question}: the entry has a retrieved list and no keyword_candidates")
+            continue
+        seen = set()
+        for item in retrieved:
+            if isinstance(item, dict):
+                key = (item.get("article_id"), item.get("passage_no"))
+                if key in seen:
+                    found.append(
+                        f"{question}: the retrieved list holds the passage {key[0]} {key[1]} twice"
+                    )
+                seen.add(key)
+        sound = all(
+            isinstance(item, dict)
+            and tuple(item) == keywordcandidates.ITEM_FIELDS
+            and _is_whole(item["retrieved_position"])
+            and 1 <= item["retrieved_position"] <= len(retrieved)
+            and isinstance(item["added"], bool)
+            and isinstance(retrieved[item["retrieved_position"] - 1], dict)
+            and (
+                retrieved[item["retrieved_position"] - 1].get("article_id"),
+                retrieved[item["retrieved_position"] - 1].get("passage_no"),
+            )
+            == (item["article_id"], item["passage_no"])
+            for item in items
+        )
+        if not sound:
+            found.append(
+                f"{question}: keyword_candidates does not name passages of the retrieved list "
+                "at their positions"
+            )
+            continue
+        if len(items) > count:
+            found.append(
+                f"{question}: keyword_candidates has {len(items)} passages, more than the "
+                f"{count} of {name}"
+            )
+        if [item["keyword_place"] for item in items] != list(range(1, len(items) + 1)):
+            found.append(
+                f"{question}: the keyword places of keyword_candidates are not 1 to {len(items)}"
+            )
+        added = [item["retrieved_position"] for item in items if item["added"]]
+        dense = len(retrieved) - len(added)
+        if added != list(range(dense + 1, len(retrieved) + 1)) or any(
+            item["retrieved_position"] > dense for item in items if not item["added"]
+        ):
+            found.append(
+                f"{question}: the added keyword candidates are not the last {len(added)} "
+                "passages of the retrieved list, in their keyword order"
+            )
+        if _is_whole(candidates) and dense > candidates:
+            found.append(
+                f"{question}: the retrieved list holds {dense} passages that are not added "
+                f"keyword candidates, more than the {candidates} candidates of the recipe "
+                f"{recipe_name}"
+            )
     return found
 
 
@@ -1684,6 +1806,10 @@ def _examine(
         and isinstance(config["reranking"].get("enabled"), str)
     ):
         differences.extend(_differences_of_reranking(run_document, config, entries))
+
+    # Difference 21, the keyword candidates (specs/019-exp-keyword-candidates).
+    if run_document is not None and config is not None and _keyword_setting(config) is not None:
+        differences.extend(_differences_of_keyword_candidates(run_document, config, entries))
 
     # Difference 23: a run with the selection (specs/014-exp-article-selection).
     if run_document is not None and config is not None and _has_selection(config):
