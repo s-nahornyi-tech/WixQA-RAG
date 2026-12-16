@@ -18,6 +18,13 @@ A config with the selection `articles-v1` (specs/014-exp-article-selection) read
 `article_type` of every article from the corpus file, as it reads the urls, prints the line
 `selection:`, and records the recipe in `run.json` as `selection`.
 
+A config with the setting `retrieval.queries` (specs/017-exp-query-decomposition) prints the
+lines `queries:` and `bound of a decomposition call:`, bounds an embedding call by the longest
+question or the queries of one reply, whichever is longer, counts every call to the generation
+model at the larger of the bounds of a generation call and of a decomposition call, adds the
+cost of the decomposition to `queries` of each entry, and records the recipe with the totals
+of the run in `run.json` as `queries`.
+
 `command` is the only function of this feature that writes a file, and it writes new files
 only. It reaches the store through `store.connect`, `store.state_of`, `store.search`,
 `store.longest_passage_bytes` and the audit gate, and, for a config of the method
@@ -48,6 +55,7 @@ from wixqa_rag import (
     pipeline,
     pipelineconfig,
     providers,
+    queries,
     questionsets,
     reranking,
     runs,
@@ -215,6 +223,8 @@ def _not_asked_with(question: str, config) -> dict:
         entry["reranked"] = None
     if config.selection is not None:
         entry["selected"] = None
+    if config.queries is not None:
+        entry["queries"] = None
     return entry
 
 
@@ -226,6 +236,45 @@ def _with_cost(entry: dict, prices: list[dict]) -> dict:
         if key == "tokens":
             with_cost["cost_usd"] = metrics.entry_cost(value, prices)
     return with_cost
+
+
+def _with_queries_cost(entry: dict, prices: list[dict], model: str) -> dict:
+    """The entry with `cost_usd` of its decomposition, last in `queries`, when the call
+    reported tokens, else `null` (specs/017-exp-query-decomposition, FR-006)."""
+    found = entry.get("queries")
+    if found is None:
+        return entry
+    cost = None
+    if found["input_tokens"] is not None:
+        cost = metrics.entry_cost([_decomposition_tokens(found, model)], prices)
+    return entry | {"queries": found | {"cost_usd": cost}}
+
+
+def _decomposition_tokens(found: dict, model: str) -> dict:
+    return {
+        "model": model,
+        "input_tokens": found["input_tokens"],
+        "output_tokens": found["output_tokens"],
+    }
+
+
+def queries_document(config, candidates: int, entries: list[dict]) -> dict:
+    """`queries` of `run.json`: the recipe, then the totals of the run over the entries with
+    `queries` (specs/017-exp-query-decomposition, FR-006)."""
+    recorded = [entry["queries"] for entry in entries if entry.get("queries") is not None]
+    reported = [found for found in recorded if found["input_tokens"] is not None]
+    tokens = {
+        "model": config.generation_model,
+        "input_tokens": sum(found["input_tokens"] for found in reported),
+        "output_tokens": sum(found["output_tokens"] for found in reported),
+    }
+    return queries.document(candidates, config.generation_model, config.reasoning_effort) | {
+        "decomposed": sum(1 for found in recorded if found["decomposed"]),
+        "fallbacks": sum(1 for found in recorded if not found["decomposed"]),
+        "input_tokens": tokens["input_tokens"],
+        "output_tokens": tokens["output_tokens"],
+        "cost_usd": float(metrics.exact_entry_cost([tokens], config.prices)),
+    }
 
 
 def _ask(question_id: str, question: str, of_the_run: pipeline.Settings):
@@ -597,8 +646,26 @@ def command(
         asked = [(question, texts[question]) for question, _ in the_set.questions]
         longest_question = max((_bytes(text) for _, text in asked), default=0)
         longest_url = max((_bytes(url) for url in urls.values()), default=0)
+        # With the setting `retrieval.queries`, an embedding call may carry the queries of
+        # one reply, at most `queries.MAX_BYTES` together (spec 017, FR-008).
+        longest_embedded = longest_question
+        queries_candidates = None
+        if config.queries is not None:
+            longest_embedded = max(longest_question, queries.MAX_BYTES)
+            if recipe is not None:
+                queries_candidates = recipe.candidates
+            elif config.selection is not None:
+                queries_candidates = selection.CANDIDATES
+            else:
+                queries_candidates = config.top_k
+            cli.result(
+                "queries",
+                f"{config.queries}, at most {queries.MAX_QUERIES} queries by "
+                f"{config.generation_model}, {queries_candidates} candidates per query, merged "
+                f"by {queries.MERGE}, the question on a failure",
+            )
         embedding_bound = bounds.call_bound(
-            bounds.embedding_input_limit(longest_question), 0, prices[config.embedding_model]
+            bounds.embedding_input_limit(longest_embedded), 0, prices[config.embedding_model]
         )
         generation_bound = bounds.call_bound(
             bounds.generation_input_limit(
@@ -611,6 +678,18 @@ def command(
             config.max_output_tokens,
             prices[config.generation_model],
         )
+        # The decomposition call is a call to the generation model: its instructions, the
+        # question and the allowance, and the output limit of the config. Every call to that
+        # model is counted at the larger bound, so the bound of a question holds (spec 017,
+        # FR-008).
+        decomposition_bound = None
+        if config.queries is not None:
+            decomposition_bound = bounds.call_bound(
+                _bytes(queries.INSTRUCTIONS) + longest_question + bounds.GENERATION_ALLOWANCE,
+                config.max_output_tokens,
+                prices[config.generation_model],
+            )
+            generation_bound = max(generation_bound, decomposition_bound)
         question_bound = bounds.question_bound(embedding_bound, generation_bound, config.max_calls)
 
         # Step 11: the budget covers the bound of one question.
@@ -624,6 +703,8 @@ def command(
         # Step 12: the bounds.
         cli.result("bound of an embedding call", _usd(embedding_bound))
         cli.result("bound of a generation call", _usd(generation_bound))
+        if decomposition_bound is not None:
+            cli.result("bound of a decomposition call", _usd(decomposition_bound))
         cli.result("bound of a question", _usd(question_bound))
 
         # Step 13: the questions, in the order of the set, the budget before each.
@@ -684,7 +765,10 @@ def command(
                     # A failure about the run: no record (FR-007).
                     cli.result("spent_usd", _usd(budget_of_the_run.spent))
                     return _stop(failure.reason, "not carried out")
-                entries.append(_with_cost(entry, config.prices))
+                entry = _with_cost(entry, config.prices)
+                if config.queries is not None:
+                    entry = _with_queries_cost(entry, config.prices, config.generation_model)
+                entries.append(entry)
             cli.progress(f"{number} of {len(asked)}: {question} {entries[-1]['status']}")
         if is_hybrid:
             try:
@@ -720,6 +804,12 @@ def command(
         ),
         # Only for a config with the selection (specs/014-exp-article-selection, FR-005).
         **({} if selection_document is None else {"selection": selection_document}),
+        # Only for a config with the setting `retrieval.queries` (spec 017, FR-006).
+        **(
+            {}
+            if config.queries is None
+            else {"queries": queries_document(config, queries_candidates, entries)}
+        ),
         "budget_usd": float(budget),
         "spent_usd": float(budget_of_the_run.spent),
         "bound_of_a_question_usd": float(question_bound),

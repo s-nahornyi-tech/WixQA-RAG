@@ -40,6 +40,17 @@ class EmbeddingReply:
 
 
 @dataclass(frozen=True)
+class EmbeddingsReply:
+    """The reply to the embedding of several texts in one call: one vector per text, in the
+    order of the texts (specs/017-exp-query-decomposition, FR-003)."""
+
+    vectors: list[list[float]]
+    input_tokens: int
+    # The model name in the reply.
+    model: str
+
+
+@dataclass(frozen=True)
 class GenerationReply:
     """The reply of the generation model, with what it reports besides the text."""
 
@@ -83,6 +94,10 @@ class QuestionEmbedder(Protocol):
     model: str
 
     def embed(self, text: str, time_left: float) -> EmbeddingReply: ...
+
+    # Several texts in one call (specs/017-exp-query-decomposition); only a run with the
+    # setting `retrieval.queries` calls it.
+    def embed_all(self, texts: list[str], time_left: float) -> EmbeddingsReply: ...
 
 
 class Generator(Protocol):
@@ -172,6 +187,28 @@ class OpenAIQuestionEmbedder(_OpenAI):
             )
         except Exception as error:
             raise classify(error) from None
+
+    def embed_all(self, texts: list[str], time_left: float) -> EmbeddingsReply:
+        """One request with the texts as a list; the vectors in the order of the texts, by
+        the `index` of each item (specs/017-exp-query-decomposition, FR-003)."""
+        client = self._the_client()
+        try:
+            response = client.embeddings.create(
+                model=self.model, input=list(texts), timeout=time_left
+            )
+        except Exception as error:
+            raise classify(error) from None
+        try:
+            items = sorted(response.data, key=lambda item: item.index)
+            if [item.index for item in items] != list(range(len(texts))):
+                raise ValueError("another number of vectors")
+            return EmbeddingsReply(
+                vectors=[list(item.embedding) for item in items],
+                input_tokens=response.usage.prompt_tokens,
+                model=response.model,
+            )
+        except Exception:
+            raise FailureForGood("the provider sent a reply that cannot be read") from None
 
 
 def _count(details: object, name: str) -> int:

@@ -24,17 +24,25 @@ selection is made on the candidates in their order, or on the full reranked orde
 first k that remain are placed in the request (specs/014-exp-article-selection, FR-002 to
 FR-005). The article types come in through `Settings`.
 
+With the setting `retrieval.queries` in the config, one call to the generation model first
+rewrites the question into 1 to 3 search queries; the queries are embedded in one call, each
+is searched for the candidates, and the merged list of `queries.merge` takes the place of the
+search's list; a reply that cannot be read and a failed call fall back to the question itself
+(specs/017-exp-query-decomposition, FR-002 to FR-007). The reranker and the message to the
+generation model keep the question as published.
+
 The module reads no file and prints nothing. The search, the retrieval, the wait, the clock
 and the reranker come in through `Settings`.
 """
 
+import dataclasses
 import hashlib
 import threading
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
 from fractions import Fraction
 
-from wixqa_rag import providers, reranking, selection, store
+from wixqa_rag import providers, queries, reranking, selection, store
 
 LAYOUT = "passages-question-v1"
 
@@ -58,6 +66,10 @@ class Passage:
     dense_place: int | None = None
     keyword_place: int | None = None
     fused_score: Fraction | None = None
+    # With the setting `retrieval.queries`: the place of the passage in each query's list
+    # (from 1, or None when it is not in that list); None without the setting
+    # (specs/017-exp-query-decomposition, FR-004).
+    query_places: tuple | None = None
 
 
 @dataclass(frozen=True)
@@ -154,6 +166,8 @@ class Partial:
         self.reranked: list[dict] | None = None
         # With the selection: the passages of the generation list with their positions.
         self.selected: list[dict] | None = None
+        # With the setting `retrieval.queries`: what the decomposition gave, once it ended.
+        self.queries: dict | None = None
         self.abandoned = False
         # The config and the clock of the question, and the moment it was received.
         self.config = None
@@ -314,6 +328,10 @@ def _entry(
     # (specs/014-exp-article-selection, FR-005).
     if getattr(partial.config, "selection", None) is not None:
         entry["selected"] = partial.selected
+    # An entry of a run with the setting `retrieval.queries` has `queries`, last; one without
+    # has no such key (specs/017-exp-query-decomposition, FR-006).
+    if getattr(partial.config, "queries", None) is not None:
+        entry["queries"] = partial.queries
     return entry
 
 
@@ -330,6 +348,8 @@ def _retrieved_item(passage: Passage, score: float | None = None) -> dict:
         item["dense_place"] = passage.dense_place
         item["keyword_place"] = passage.keyword_place
         item["fused_score"] = float(passage.fused_score)
+    if passage.query_places is not None:
+        item["query_places"] = list(passage.query_places)
     if score is not None:
         item["score"] = score
     return item
@@ -439,22 +459,95 @@ def answer(question_id: str, question: str, settings: Settings) -> Outcome:
             return reply
 
     try:
+        if getattr(config, "queries", None) is not None:
+            decomposed = _decompose(question, settings, partial, timed_out, left)
+            if isinstance(decomposed, Outcome):
+                return decomposed
         return _answer(question, settings, partial, attempts, ended, timed_out, left)
     except _Abandoned:
         return abandoned()
+
+
+def _decompose(question, settings, partial, timed_out, left) -> dict | Outcome:
+    """The decomposition of the question (specs/017-exp-query-decomposition, FR-002 and
+    FR-007): one call to the generation model, never tried again, within its own time limit
+    and the time left of the question. Returns what `queries` of the entry records, also
+    noted in `partial`, or the `Outcome` of a question whose time ended. A reply that cannot
+    be read and a failed call give the question itself as the one query; a failure about the
+    run is raised."""
+    config = settings.config
+    model = config.generation_model
+    time_left = left()
+    if time_left <= 0:
+        return timed_out()
+    partial._send(model, "the decomposition of the question")
+    tokens = (None, None)
+    try:
+        reply = settings.generator.generate(
+            queries.INSTRUCTIONS, question, min(time_left, queries.TIME_LIMIT_SECONDS)
+        )
+    except providers.RunFailure:
+        partial._ended(Call(model, None, None))
+        raise
+    except (providers.TemporaryFailure, providers.FailureForGood) as failure:
+        partial._ended(Call(model, None, None))
+        fallback = f"the call failed: {failure.reason}"
+    except Exception as error:
+        partial._ended(Call(model, None, None))
+        fallback = f"the call failed ({type(error).__name__})"
+    else:
+        if left() <= 0:
+            # A reply after the time limit of the question is ignored, as in `answer`.
+            partial._ended(Call(model, None, None))
+            return timed_out()
+        tokens = (reply.input_tokens, reply.output_tokens)
+        partial._ended(Call(model, *tokens))
+        fallback = None
+        if reply.cut_off:
+            fallback = "the reply was cut off at the limit on output tokens"
+        elif not isinstance(reply.text, str):
+            fallback = "the reply has no text"
+        else:
+            try:
+                found = queries.parse(reply.text)
+            except queries.NotQueries as refused:
+                fallback = refused.reason
+    if left() <= 0:
+        return timed_out()
+    record = {
+        "queries": [question] if fallback is not None else found,
+        "decomposed": fallback is None,
+        "fallback": fallback,
+        "input_tokens": tokens[0],
+        "output_tokens": tokens[1],
+    }
+    partial._set(queries=record)
+    return record
 
 
 def _answer(question, settings, partial, attempts, ended, timed_out, left) -> Outcome:
     """The steps of one question; `answer` gives the ways out."""
     config = settings.config
 
-    # Embed the question.
-    embedded = attempts(
-        config.embedding_model,
-        "the embedding of the question",
-        lambda time_left: settings.embedder.embed(question, time_left),
-        lambda reply: (reply.input_tokens, 0),
-    )
+    # Embed the question; with the setting `retrieval.queries`, its queries, several in one
+    # call (specs/017-exp-query-decomposition, FR-003).
+    texts = [question] if partial.queries is None else partial.queries["queries"]
+    if len(texts) == 1:
+        embedded = attempts(
+            config.embedding_model,
+            "the embedding of the question",
+            lambda time_left: settings.embedder.embed(texts[0], time_left),
+            lambda reply: (reply.input_tokens, 0),
+        )
+        vectors = None if isinstance(embedded, Outcome) else [embedded.vector]
+    else:
+        embedded = attempts(
+            config.embedding_model,
+            "the embedding of the queries",
+            lambda time_left: settings.embedder.embed_all(texts, time_left),
+            lambda reply: (reply.input_tokens, 0),
+        )
+        vectors = None if isinstance(embedded, Outcome) else list(embedded.vectors)
     if isinstance(embedded, Outcome):
         return embedded
 
@@ -473,10 +566,23 @@ def _answer(question, settings, partial, attempts, ended, timed_out, left) -> Ou
     else:
         wanted = config.top_k
     try:
-        if settings.retrieve is None:
-            passages = list(settings.search(embedded.vector, wanted, time_left))
+        if partial.queries is not None:
+            # Each query searched for the candidates; the merged list in place of the
+            # search's (specs/017-exp-query-decomposition, FR-004).
+            lists = []
+            for vector in vectors:
+                time_left = left()
+                if time_left <= 0:
+                    return timed_out()
+                lists.append(list(settings.search(vector, wanted, time_left)))
+            passages = [
+                dataclasses.replace(item.passage, query_places=item.places)
+                for item in queries.merge(lists, wanted)
+            ]
+        elif settings.retrieve is None:
+            passages = list(settings.search(vectors[0], wanted, time_left))
         else:
-            retrieval = settings.retrieve(question, embedded.vector, wanted, time_left)
+            retrieval = settings.retrieve(question, vectors[0], wanted, time_left)
             passages, candidates = list(retrieval.passages), retrieval.candidates
     except providers.RunFailure:
         raise

@@ -75,6 +75,16 @@ class _QuestionEmbedder:
             model=self.model,
         )
 
+    def embed_all(self, texts, time_left: float) -> providers.EmbeddingsReply:
+        """Each text as `embed` embeds it, in one call: the tokens are added
+        (specs/017-exp-query-decomposition, FR-003)."""
+        replies = [self.embed(text, time_left) for text in texts]
+        return providers.EmbeddingsReply(
+            vectors=[reply.vector for reply in replies],
+            input_tokens=sum(reply.input_tokens for reply in replies),
+            model=self.model,
+        )
+
 
 class _Generator:
     """The stand-in for the generator. It reports the service tier it was made with and no
