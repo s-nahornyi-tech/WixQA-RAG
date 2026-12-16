@@ -30,6 +30,7 @@ Marker `replacement`: it needs the new baseline run, named as the current baseli
 from fractions import Fraction
 
 import pytest
+from _held_out_runs import HELD_OUT_LINE
 from _s10_checks import (
     AC_003,
     FORMER_BASELINE,
@@ -44,7 +45,7 @@ from _s10_checks import (
 
 pytestmark = pytest.mark.replacement
 
-REGISTRY_CHECK = ("failed runs: 0", "runs on held-out sets: 0", "run check: passed")
+REGISTRY_CHECK = ("failed runs: 0", HELD_OUT_LINE, "run check: passed")
 
 
 def blocks(result) -> tuple[list[str], list[str], list[str]]:

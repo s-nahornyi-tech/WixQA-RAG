@@ -49,6 +49,7 @@ import json
 
 import pytest
 from _experiment_document_006 import EXPERIMENT_DOCUMENT, chosen_in_spec, named_line
+from _held_out_runs import HELD_OUT_LINE
 
 pytestmark = pytest.mark.experiment
 
@@ -92,7 +93,7 @@ def test_ac_008_the_experiment_run_is_recorded_checked_and_compared(run_command,
         f"AC-008: the check of the registry, the check of the run and the comparison; got {blocks}"
     )
     registry, check, comparison = blocks
-    for line in ("failed runs: 0", "runs on held-out sets: 0", "run check: passed"):
+    for line in ("failed runs: 0", HELD_OUT_LINE, "run check: passed"):
         assert line in registry, f"AC-008: the check of the registry prints `{line}`"
     assert registry[-1] == "run check: passed"
     for line in (

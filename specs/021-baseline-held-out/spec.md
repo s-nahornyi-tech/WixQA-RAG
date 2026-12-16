@@ -35,6 +35,10 @@
 - **AC-005**: the step "Make the run" of `acceptance.yml` has no fixed `--set golden-001`, and takes `--set` from the output `question_set` of the request, with `golden-001` when it is empty.
 - **AC-006** (after the runs): each record has as many entries as its set (200 and 300), passes `run check`, names no experiment and no combination, records its question set, and spent at most 1.00 US dollar.
 
+## Amended checks of earlier specs
+
+By the owner's decision of 2026-12-16, after the two runs were recorded: the acceptance checks that read `runs on held-out sets: 0` from `run check` (spec 003 AC-034, spec 004 AC-010, spec 005 AC-009, spec 006 AC-008, spec 007 AC-009, spec 008 AC-010, spec 010 AC-003) and the check of spec 003 that the registry holds no run on a held-out set (FR-027, SC-010) were written before any held-out set was run. They now expect exactly the two runs of this spec, listed in `tests/acceptance/_held_out_runs.py`; any further run on a held-out set still fails them.
+
 ## Results
 
 Both runs were made on 2026-12-16 with the owner's go-ahead of that day, and both pass `run check`.
