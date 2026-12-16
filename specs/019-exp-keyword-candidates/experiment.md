@@ -78,18 +78,29 @@ Otherwise it is **not adopted**. The cost is reported next to the verdict and is
 
 | Run | Identifier | Config | Status |
 |---|---|---|---|
-| Baseline | the run of `run:baseline-fused` | `baseline-004` | Spec 016; not made yet |
-| G | not made yet | `exp-keyword-k20` | Label `run:exp-keyword-k20`, after the baseline is replaced and with the owner's go-ahead |
+| Baseline | `20261215T223438Z-baseline-fused` | `baseline-004` | Complete, passes its check; accepted 2026-12-16 (spec 016) |
+| G | `20261216T060452Z-exp-keyword-k20` | `exp-keyword-k20` | Complete, passes its check (workflow run 49731601362) |
 
 Every attempt, also one that failed or stopped at its budget, is listed here with its outcome.
 
 ## 7. Result
 
-Not made yet.
+From `run report` and `run compare --first 20261215T223438Z-baseline-fused --second 20261216T060452Z-exp-keyword-k20` (`share_all_found` of the generation list):
+
+| | Baseline | G | Change |
+|---|---|---|---|
+| Multi-article | 0.707 (29 of 41) | 0.707 (29 of 41) | 0.000 |
+| Single-article | 0.925 (147 of 159) | 0.918 (146 of 159) | -0.006 |
+| Median latency, all | 2.45 s | 2.54 s | +0.09 s |
+| 95th percentile latency | 4.64 s | 3.54 s | |
+| Cost | 0.133 USD | 0.134 USD | |
+| "I don't know" | 24 | 21 | -3 |
+
+Gained 1 (`wixqa_simulated-037`), lost 2 (`wixqa_expertwritten-112`, `wixqa_simulated-074`). The keyword search added 5 passages per question on average (at most 10). Verdict of the rule: **not adopted** (condition 1 fails: multi-article does not rise).
 
 ## 8. Decision
 
-Not made yet.
+Not adopted, by the owner on 2026-12-16. The run is kept in the results table as a change that was not adopted; the baseline stays `20261215T223438Z-baseline-fused`.
 
 ## Amendments
 

@@ -16,6 +16,6 @@
 
 ## Phase 3: The run
 
-- [ ] T007 The baseline of spec 016 is current in `evals/baseline.json`
-- [ ] T008 💲 [US3] The owner's go-ahead, then the label `run:exp-keyword-k20` (at most 1.00 US dollar)
-- [ ] T009 [US3] Sections 6 to 8 of `experiment.md`; the pull request's closing lines name the run
+- [x] T007 The baseline of spec 016 is current in `evals/baseline.json`
+- [x] T008 💲 [US3] The owner's go-ahead, then the label `run:exp-keyword-k20` (at most 1.00 US dollar)
+- [x] T009 [US3] Sections 6 to 8 of `experiment.md`; the pull request's closing lines name the run
