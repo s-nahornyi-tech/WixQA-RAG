@@ -42,9 +42,9 @@ config:
 ---
 xychart-beta horizontal
     title "Questions with every gold article found, % (golden-001, 200 questions)"
-    x-axis ["Former baseline (5 passages)", "10 passages", "Title in passage", "Hybrid search", "Reranker", "All four combined", "Former baseline (10 passages)", "20 passages (ARGO)", "Baseline (20 passages)", "Article selection", "Fused int8 reranker", "Article selection + fused int8 reranker"]
+    x-axis ["Former baseline (5 passages)", "10 passages", "Title in passage", "Hybrid search", "Reranker", "All four combined", "Former baseline (10 passages)", "20 passages (ARGO)", "Former baseline (20 passages)", "Article selection", "Fused int8 reranker", "Article selection + fused int8 reranker", "Baseline (selection + fused reranker)"]
     y-axis "%" 0 --> 100
-    bar [59.0, 70.5, 57.5, 53.0, 55.0, 68.5, 70.5, 79.0, 79.0, 85.0, 81.5, 88.0]
+    bar [59.0, 70.5, 57.5, 53.0, 55.0, 68.5, 70.5, 79.0, 79.0, 85.0, 81.5, 88.0, 88.0]
 ```
 
 Each change alters **one** setting of the baseline it names and is compared with it; the combination row alters all four changes together. The row of the baseline compares it with the former baseline that it replaced and carries no decision; each change and the combination stay compared with the baseline that they name.
@@ -60,10 +60,11 @@ Each change alters **one** setting of the baseline it names and is compared with
 | [All four combined](evals/runs/20261130T162118Z-exp-combination/) | the four changes together | [Former baseline (5 passages)](evals/runs/20261129T223523Z-baseline/) | 68.5% | +9.5 pp | 74.3% | 30 / 11 | [❌ not adopted](specs/008-exp-combination/experiment.md) |
 | [Former baseline (10 passages)](evals/runs/20261203T154719Z-baseline-k10/) | the former baseline's config with 10 passages, adopted on 2026-11-30 | [Former baseline (5 passages)](evals/runs/20261129T223523Z-baseline/) | 70.5% | +11.5 pp | 75.2% | 23 / 0 | — |
 | [20 passages (ARGO)](evals/runs/20261215T113636Z-argo-retrieval-top-k-20/) | 20 passages instead of 10, run by an ARGO session | [Former baseline (10 passages)](evals/runs/20261203T154719Z-baseline-k10/) | 79.0% | +8.5 pp | 81.6% | 17 / 0 | [✅ adopted](specs/013-baseline-k20/spec.md) |
-| [Baseline (20 passages)](evals/runs/20261215T142345Z-baseline-k20/) | the config of the baseline of 2026-12-03 (baseline-002) with 20 passages, adopted on 2026-12-15 | [Former baseline (10 passages)](evals/runs/20261203T154719Z-baseline-k10/) | 79.0% | +8.5 pp | 81.6% | 17 / 0 | — |
-| [Article selection](evals/runs/20261215T171657Z-exp-select-k20/) | 50 candidates; feature-request articles left out, one passage per article, first 20 to generation | [Baseline (20 passages)](evals/runs/20261215T142345Z-baseline-k20/) | 85.0% | +6.0 pp | 87.4% | 12 / 0 | [✅ adopted](specs/014-exp-article-selection/experiment.md) |
-| [Fused int8 reranker](evals/runs/20261215T171658Z-exp-rrf-int8-k20/) | int8 cross-encoder over 50 candidates, its order fused with the search order by RRF, first 20 to generation | [Baseline (20 passages)](evals/runs/20261215T142345Z-baseline-k20/) | 81.5% | +2.5 pp | 84.5% | 8 / 3 | [❌ not adopted](specs/015-exp-fused-rerank/experiment.md) |
-| [Article selection + fused int8 reranker](evals/runs/20261215T174007Z-exp-fused-k20/) | the two changes together: the fused order of search and reranker, then the article selection | [Baseline (20 passages)](evals/runs/20261215T142345Z-baseline-k20/) | 88.0% | +9.0 pp | 90.1% | 18 / 0 | [✅ adopted](specs/015-exp-fused-rerank/experiment.md) |
+| [Former baseline (20 passages)](evals/runs/20261215T142345Z-baseline-k20/) | the config of the baseline of 2026-12-03 (baseline-002) with 20 passages, adopted on 2026-12-15 | [Former baseline (10 passages)](evals/runs/20261203T154719Z-baseline-k10/) | 79.0% | +8.5 pp | 81.6% | 17 / 0 | — |
+| [Article selection](evals/runs/20261215T171657Z-exp-select-k20/) | 50 candidates; feature-request articles left out, one passage per article, first 20 to generation | [Former baseline (20 passages)](evals/runs/20261215T142345Z-baseline-k20/) | 85.0% | +6.0 pp | 87.4% | 12 / 0 | [✅ adopted](specs/014-exp-article-selection/experiment.md) |
+| [Fused int8 reranker](evals/runs/20261215T171658Z-exp-rrf-int8-k20/) | int8 cross-encoder over 50 candidates, its order fused with the search order by RRF, first 20 to generation | [Former baseline (20 passages)](evals/runs/20261215T142345Z-baseline-k20/) | 81.5% | +2.5 pp | 84.5% | 8 / 3 | [❌ not adopted](specs/015-exp-fused-rerank/experiment.md) |
+| [Article selection + fused int8 reranker](evals/runs/20261215T174007Z-exp-fused-k20/) | the two changes together: the fused order of search and reranker, then the article selection | [Former baseline (20 passages)](evals/runs/20261215T142345Z-baseline-k20/) | 88.0% | +9.0 pp | 90.1% | 18 / 0 | [✅ adopted](specs/015-exp-fused-rerank/experiment.md) |
+| [Baseline (selection + fused reranker)](evals/runs/20261215T223438Z-baseline-fused/) | the config of the adopted combination exp-fused-k20 (baseline-004), adopted on 2026-12-16 | [Former baseline (20 passages)](evals/runs/20261215T142345Z-baseline-k20/) | 88.0% | +9.0 pp | 90.1% | 18 / 0 | — |
 
 ### Single-article vs multi-article questions
 
@@ -78,10 +79,11 @@ Each change alters **one** setting of the baseline it names and is compared with
 | [All four combined](evals/runs/20261130T162118Z-exp-combination/) | 76.7% | 65.0% | 36.6% |
 | [Former baseline (10 passages)](evals/runs/20261203T154719Z-baseline-k10/) | 78.6% | 62.2% | 39.0% |
 | [20 passages (ARGO)](evals/runs/20261215T113636Z-argo-retrieval-top-k-20/) | 83.0% | 76.0% | 63.4% |
-| [Baseline (20 passages)](evals/runs/20261215T142345Z-baseline-k20/) | 83.0% | 76.0% | 63.4% |
+| [Former baseline (20 passages)](evals/runs/20261215T142345Z-baseline-k20/) | 83.0% | 76.0% | 63.4% |
 | [Article selection](evals/runs/20261215T171657Z-exp-select-k20/) | 89.3% | 80.1% | 68.3% |
 | [Fused int8 reranker](evals/runs/20261215T171658Z-exp-rrf-int8-k20/) | 86.2% | 78.0% | 63.4% |
 | [Article selection + fused int8 reranker](evals/runs/20261215T174007Z-exp-fused-k20/) | 92.5% | 80.9% | 70.7% |
+| [Baseline (selection + fused reranker)](evals/runs/20261215T223438Z-baseline-fused/) | 92.5% | 80.9% | 70.7% |
 
 ### Cost and latency
 
@@ -96,10 +98,11 @@ Each change alters **one** setting of the baseline it names and is compared with
 | [All four combined](evals/runs/20261130T162118Z-exp-combination/) | $0.0752 | $0.00038 | 4.07 s | 9.51 s |
 | [Former baseline (10 passages)](evals/runs/20261203T154719Z-baseline-k10/) | $0.0650 | $0.00032 | 1.61 s | 2.38 s |
 | [20 passages (ARGO)](evals/runs/20261215T113636Z-argo-retrieval-top-k-20/) | $0.1208 | $0.00060 | 1.53 s | 2.55 s |
-| [Baseline (20 passages)](evals/runs/20261215T142345Z-baseline-k20/) | $0.1209 | $0.00060 | 1.86 s | 4.18 s |
+| [Former baseline (20 passages)](evals/runs/20261215T142345Z-baseline-k20/) | $0.1209 | $0.00060 | 1.86 s | 4.18 s |
 | [Article selection](evals/runs/20261215T171657Z-exp-select-k20/) | $0.1275 | $0.00064 | 2.39 s | 10.09 s |
 | [Fused int8 reranker](evals/runs/20261215T171658Z-exp-rrf-int8-k20/) | $0.1265 | $0.00063 | 3.29 s | 9.87 s |
 | [Article selection + fused int8 reranker](evals/runs/20261215T174007Z-exp-fused-k20/) | $0.1325 | $0.00066 | 2.28 s | 4.99 s |
+| [Baseline (selection + fused reranker)](evals/runs/20261215T223438Z-baseline-fused/) | $0.1327 | $0.00066 | 2.45 s | 4.64 s |
 
 Budget of one run: $1.00.
 
@@ -118,10 +121,11 @@ Counted apart from retrieval misses. "No answer" means the model declined to ans
 | [All four combined](evals/runs/20261130T162118Z-exp-combination/) | 173 | 27 | 0 | 0 | 0 |
 | [Former baseline (10 passages)](evals/runs/20261203T154719Z-baseline-k10/) | 178 | 22 | 0 | 0 | 0 |
 | [20 passages (ARGO)](evals/runs/20261215T113636Z-argo-retrieval-top-k-20/) | 184 | 16 | 0 | 0 | 0 |
-| [Baseline (20 passages)](evals/runs/20261215T142345Z-baseline-k20/) | 183 | 17 | 0 | 0 | 0 |
+| [Former baseline (20 passages)](evals/runs/20261215T142345Z-baseline-k20/) | 183 | 17 | 0 | 0 | 0 |
 | [Article selection](evals/runs/20261215T171657Z-exp-select-k20/) | 175 | 25 | 0 | 0 | 0 |
 | [Fused int8 reranker](evals/runs/20261215T171658Z-exp-rrf-int8-k20/) | 171 | 27 | 0 | 0 | 2 |
 | [Article selection + fused int8 reranker](evals/runs/20261215T174007Z-exp-fused-k20/) | 176 | 24 | 0 | 0 | 0 |
+| [Baseline (selection + fused reranker)](evals/runs/20261215T223438Z-baseline-fused/) | 176 | 24 | 0 | 0 | 0 |
 
 ### How the numbers are measured
 
