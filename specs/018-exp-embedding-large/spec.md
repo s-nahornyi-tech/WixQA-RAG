@@ -4,7 +4,7 @@
 
 **Created**: 2026-12-15
 
-**Status**: Requested by the owner on 2026-12-15 as experiment J, after experiment E became the baseline config `baseline-004` (`specs/016-baseline-fused`). No index and no run of this spec is made yet. The run needs an owner's decision first (Clarification 4).
+**Status**: Requested by the owner on 2026-12-15 as experiment J, after experiment E became the baseline config `baseline-004` (`specs/016-baseline-fused`). No index and no run of this spec is made yet. The owner's decision of Clarification 4 is made: option A, on 2026-12-16, built and tested (T012).
 
 **Input**: Experiment J of 2026-12-15. A new index `wixqa-003`: the corpus and the splitting of `wixqa-001`, embedded with OpenAI `text-embedding-3-large` at its full 3072 numbers per vector (owner's decision of 2026-12-15). A config `exp-large-k20` = `baseline-004` with `index` = `wixqa-003`, `models.embedding` = `text-embedding-3-large` and that model's price.
 
@@ -15,7 +15,7 @@
 1. **Same corpus, same splitting.** `wixqa-003` is built from the pinned dataset (revision `d662dc42479c14e202eccd832f8c4b66a035c4cc`, corpus SHA-256 `46b852c6…`) with the rule `line-pack-v1`, `max_chars` 2000, as `evals/indexes/wixqa-001/build.json` records. Only the embedding fields and their price and cost differ.
 2. **Full size, 3072.** No `dimensions` parameter is sent to the provider; the model's default is its full size. The size is a property of the model in a table of the code, not an option of the command: no shortened vector is asked for, so none needs to be named.
 3. **pgvector.** The schema stores a vector in a column `vector(<dimensions>)` and the search is exact, with no index on the column (spec 3, research.md, section 10). pgvector's limit of 2,000 numbers applies to an HNSW or IVFFlat index, not to the column, so 3072 works with the search as it is (checked locally: a column `vector(3072)` stores and searches; `CREATE INDEX ... USING hnsw` on it is refused with "column cannot have more than 2000 dimensions for hnsw index").
-4. **One change, and what the code counts.** The index and the embedding model of the questions change together: a question embedded with one model cannot be compared with passages embedded with another, and `run make` refuses a config whose `models.embedding` is not the model of its index's build record (spec 3, step 10). The price entry follows the model. So the one thing that changes is the embedding model (experiment.md, section 2). The code of `run make` (step 10a, `runs.against_baseline`) and the check of an experiment run (difference 16) count leaves of the config: `index`, `models.embedding` and `prices`, three parameters, and refuse the run as neither an experiment run (one parameter) nor a combination run (each parameter measured alone, which is impossible here). This spec does not change that rule; how the run is to be counted is the owner's decision (plan.md, "The owner's decision"). Spec 010 foresaw the same question for a change of the generation model (`specs/010-baseline-k10-judged/research.md`, line 108).
+4. **One change, and what the code counts.** The index and the embedding model of the questions change together: a question embedded with one model cannot be compared with passages embedded with another, and `run make` refuses a config whose `models.embedding` is not the model of its index's build record (spec 3, step 10). The price entry follows the model. So the one thing that changes is the embedding model (experiment.md, section 2). The code of `run make` (step 10a, `runs.against_baseline`) and the check of an experiment run (difference 16) count leaves of the config: `index`, `models.embedding` and `prices`, three parameters, and refuse the run as neither an experiment run (one parameter) nor a combination run (each parameter measured alone, which is impossible here). How the run is to be counted was left to the owner (plan.md, "The owner's decision"). Spec 010 foresaw the same question for a change of the generation model (`specs/010-baseline-k10-judged/research.md`, line 108). **Decided by the owner on 2026-12-16: option A.** A change of the embedding model counts as the one parameter `models.embedding` when the config differs from its baseline's in exactly `index`, `models.embedding` and `prices`, the build records of the two indexes under `evals/indexes` name the two models and the same corpus and splitting, and the prices differ only by the entry of the embedding model; the experiment block records the two indexes next to the two models (`baseline_index`, `index`). Step 10a of `run make` and difference 16 of `run check` apply it; every other config is counted leaf by leaf, as before. The rule and its reason lines are in plan.md, "The owner's decision".
 
 ## User Scenarios & Testing *(mandatory)*
 
@@ -37,12 +37,12 @@ With the owner's go-ahead, the workflow `acceptance`, scope `full`, builds `wixq
 
 ### User Story 3 - The run (Priority: P3)
 
-After the owner's decision of Clarification 4 and the go-ahead, the run `exp-large-k20` on `golden-001`, compared with the baseline run.
+After the owner's decision of Clarification 4 (option A, 2026-12-16) and the go-ahead, the run `exp-large-k20` on `golden-001`, compared with the baseline run.
 
 ### Edge Cases
 
 - The provider answers with vectors of another size than the model's: the build stops with an error; nothing is stored, nothing is recorded.
-- A label `run:exp-large-k20` before the owner's decision: `run make` refuses at step 10a, before any question is asked or anything is spent.
+- A label `run:exp-large-k20` before the owner's decision: `run make` refuses at step 10a, before any question is asked or anything is spent. Since option A (2026-12-16), step 10a refuses only while the rule does not hold, for example while `evals/indexes/wixqa-003/build.json` is missing: row g's line and `the index wixqa-003 has no build record in evals/indexes`.
 - A label `run:exp-large-k20` before `wixqa-003` is recorded on the branch: `run make` stops at the audit, the index does not exist; nothing is spent.
 
 ## Requirements *(mandatory)*

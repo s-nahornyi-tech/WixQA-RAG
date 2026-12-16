@@ -21,7 +21,7 @@
 - [ ] T009 💲 [US2] The owner's go-ahead, then the label `acceptance:full` on the pull request (about 0.38 US dollar for `wixqa-003`, estimate; plan.md, "The labels, in order", 1); the workflow adds the three records of `wixqa-003`
 - [ ] T010 [US2] Pull the branch; report every line of AC-004 as printed, the audit, the release `index-wixqa-003`, and `tokens_embedded` and `cost_usd` against the estimate
 - [ ] T011 [US2] Acceptance test of AC-005 in `tests/acceptance/test_s18_ac_005_index_records.py`, written now and shown green on the records (plan.md, Decision 5)
-- [ ] T012 [US3] The owner's decision on how the run is counted (plan.md, "The owner's decision"); for option A, its amendment and its tests first
+- [x] T012 [US3] The owner's decision on how the run is counted (plan.md, "The owner's decision"); for option A, its amendment and its tests first. Option A, chosen by the owner on 2026-12-16: `tests/unit/test_embedding_model_one_parameter.py` (26 tests, shown red: every test failed on the missing argument `indexes_dir` or the missing `settings.INDEXES_DIR`), then the rule in `src/wixqa_rag/runs.py` and `settings.INDEXES_DIR`; green with the tests of `runs.py`, of step 10a and of specs 2, 4, 8, 13, 16 and 18 that are not paid
 - [ ] T013 [US3] Merge `main` once spec 016 is merged, so that the current baseline of `evals/baseline.json` is the run of `baseline-004`; AC-003 names it
 - [ ] T014 💲 [US3] The owner's go-ahead, then the label `run:exp-large-k20` (at most 1.00 US dollar); the workflow adds the record
 - [ ] T015 [US3] Sections 6 and 7 of `experiment.md` from `run report` and `run compare`; the pull request's closing lines `Run:` and `Compared-With:`

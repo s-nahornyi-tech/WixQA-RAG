@@ -4,7 +4,7 @@
 
 **Created**: 2026-12-15
 
-**Status**: Planned. No index and no run of this document is made yet. The run waits for the owner's decision on how it is counted (section 2, "What the code counts").
+**Status**: Planned. No index and no run of this document is made yet. The owner decided on 2026-12-16 how the run is counted: option A, the embedding model as one parameter (section 2, "What the code counts").
 
 Experiment J of 2026-12-15. Sections 1 to 6 are written before the run and are not changed after it except by an amendment that the owner approves. Sections 7 and 8 are written after the run.
 
@@ -45,6 +45,8 @@ the config differs from the baseline 20261215T174007Z-exp-fused-k20 in 3 paramet
 ```
 
 The rule of spec 004 (step 10a) and spec 008 (row g) counts each leaf of the config: one leaf is an experiment run, two or more are a combination run, which is made only when each leaf was measured alone against the same baseline. Here no leaf can be measured alone, so the run is refused whatever is recorded first. The refusal comes after the audit and before any question is asked, so a label would spend nothing; it would still not make the run. This spec does not change the rule and does not go around it: how this run is counted is the owner's decision (plan.md, "The owner's decision").
+
+**The owner's decision of 2026-12-16: option A.** The rule counts a change of the embedding model as one parameter, `models.embedding`, when the config differs from its baseline's in exactly `index`, `models.embedding` and `prices`, the build records of the two indexes name the two models and the same corpus and splitting, and the prices differ only by the entry of the embedding model (plan.md, "The owner's decision", "Decided"). Checked on 2026-12-16 with `runs.against_baseline` on the config `exp-large-k20` against the baseline `20261215T223438Z-baseline-fused`, in unit tests, no run: with a record of `wixqa-003` made from `wixqa-001`'s as AC-005 states it, the step gives the experiment block `models.embedding`, `"text-embedding-3-small"` -> `"text-embedding-3-large"`, with `baseline_index` `wixqa-001` and `index` `wixqa-003`; while `wixqa-003` has no build record, it refuses with row g's line and `the index wixqa-003 has no build record in evals/indexes`.
 
 ### Everything else that the change touches
 
@@ -87,7 +89,7 @@ The decision is the owner's; the rule gives a verdict.
 |---|---|---|---|
 | Baseline | the run of `baseline-004` (spec 016) | `baseline-004` | Not recorded yet; becomes the baseline on 2026-12-16 |
 | The index `wixqa-003` | workflow run not made yet | `index build --index wixqa-003 --embedding-model text-embedding-3-large` | Label `acceptance:full`, after the owner's go-ahead |
-| J | not made yet | `exp-large-k20` | Label `run:exp-large-k20`, after the index is recorded, the owner's decision of section 2 and the go-ahead |
+| J | not made yet | `exp-large-k20` | Label `run:exp-large-k20`, after the index is recorded and the go-ahead; the owner's decision of section 2 is made (option A, 2026-12-16) |
 
 Every attempt, also one that failed or stopped at its budget, is listed here with its outcome.
 
