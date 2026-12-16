@@ -8,14 +8,19 @@ REPOSITORY = Path(__file__).resolve().parents[2]
 RUNS = REPOSITORY / "evals" / "runs"
 MANIFEST = REPOSITORY / "evals" / "results-manifest.json"
 EVALS_README = REPOSITORY / "evals" / "README.md"
+BASELINE_FILE = REPOSITORY / "evals" / "baseline.json"
 
 FIRST_BASELINE = "20261129T223523Z-baseline"
 K10_BASELINE = "20261203T154719Z-baseline-k10"
 ARGO_RUN = "20261215T113636Z-argo-retrieval-top-k-20"
 SPEC = "specs/013-baseline-k20/spec.md"
 
-# The assignment of "Acceptance Checks", first paragraph, exactly as the spec writes it.
-N = "N=$(jq -r '.baselines[] | select(.replaced == null) | .run' evals/baseline.json)"
+# The assignment of "Acceptance Checks", first paragraph. Changed by spec 016
+# (specs/016-baseline-fused/spec.md, FR-009, approved by the owner on 2026-12-15): `N` names the
+# third baseline of `evals/baseline.json`, the new run of this spec, and no longer the current
+# baseline, which spec 016 replaces; it is found by its place in the order of acceptance. It was:
+#     N=$(jq -r '.baselines[] | select(.replaced == null) | .run' evals/baseline.json)
+N = "N=$(jq -r '.baselines[2].run // empty' evals/baseline.json)"
 
 AC_001 = (
     f"python -m wixqa_rag run check --run {ARGO_RUN} && jq -e '.config.experiment == "
@@ -35,7 +40,9 @@ AC_003 = (
 )
 AC_004 = "LABEL=run:baseline-k20 BRANCH=013-baseline-k20 bash .github/scripts/read-run-request.sh"
 AC_006 = (
-    f'{N}; test "$N" != {K10_BASELINE} && jq -e \'[.baselines[].run] == ["{FIRST_BASELINE}", '
+    # Spec 016, FR-009: the first three entries (it was: `[.baselines[].run]`, all of them).
+    f'{N}; test -n "$N" && test "$N" != {K10_BASELINE} && jq -e \'[.baselines[:3][].run] == '
+    f'["{FIRST_BASELINE}", '
     f'"{K10_BASELINE}", "\'"$N"\'"]\' evals/baseline.json && jq -e \'.pipeline_config == '
     '"baseline-003" and .config.experiment == null and .config.combination == null\' '
     '"evals/runs/$N/run.json" && python -m wixqa_rag run check --run "$N" '
@@ -50,11 +57,18 @@ AC_009 = (
     f'--first {ARGO_RUN} --second "$N" && python -m wixqa_rag run compare --first '
     f'{K10_BASELINE} --second "$N"'
 )
+# Changed by spec 016 (FR-009, approved by the owner on 2026-12-15): the two earlier baselines
+# and, once spec 016 has replaced it, the new run of this spec (`N`) are among the former
+# baselines, which a later replacement extends. It was:
+#     ... '.baseline == $n and ([.runs[] | select(.role == "former-baseline") | .id] | sort ==
+#     ["20261129T223523Z-baseline", "20261203T154719Z-baseline-k10"])' ...
+# with `$n` the current baseline of evals/baseline.json.
 AC_010 = (
-    "python scripts/render_results.py --check && jq -e --arg n \"$(jq -r '.baselines[] | "
-    "select(.replaced == null) | .run' evals/baseline.json)\" '.baseline == $n and ([.runs[] | "
-    'select(.role == "former-baseline") | .id] | sort == '
-    f'["{FIRST_BASELINE}", "{K10_BASELINE}"])\' evals/results-manifest.json'
+    f'{N}; python scripts/render_results.py --check && jq -e --arg n "$N" --arg c '
+    "\"$(jq -r '.baselines[] | select(.replaced == null) | .run' evals/baseline.json)\" "
+    f'\'.baseline == $c and ((["{FIRST_BASELINE}", "{K10_BASELINE}"] + '
+    '(if $n == $c then [] else [$n] end)) - [.runs[] | select(.role == "former-baseline") '
+    "| .id] == [])' evals/results-manifest.json"
 )
 
 
