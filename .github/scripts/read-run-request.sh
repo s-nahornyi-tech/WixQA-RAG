@@ -121,7 +121,7 @@ else
           and (.question_set | type == "string")
           and (.size | type == "number" and . == floor and . >= 2 and . % 2 == 0)
           and (.seed | type == "number" and . == floor and . >= 0))
-        or ((keys - ["other_than_baseline", "run"]) == ["judge_config", "kind", "name"]
+        or ((keys - ["budget_usd", "other_than_baseline", "run"]) == ["judge_config", "kind", "name"]
           and .kind == "judging" and (.judge_config | type == "string"))
       ))
     and ([.runs[].name] | length == (unique | length))
@@ -199,11 +199,20 @@ else
     calibration="$(sed -n 's/^- Calibration set: `\([^`]*\)`.*$/\1/p' PROJECT.md)"
     is_a_name "${calibration}" \
       || refuse "the line \"- Calibration set:\" of PROJECT.md does not have the form of AC-016 of specs/009-judge-and-calibration/spec.md."
+    # The budget of the judging (specs/022-judge-correct-j-vs-k20, FR-010): optional, a number
+    # above 0 and at most 2.00; passed to "judge make --budget-usd". Without it, the outputs of
+    # before and the budget of "judge make" when none is given, 2.00.
+    budget="$(jq --raw-output --arg name "${name}" '.runs[] | select(.name == $name) | if has("budget_usd") then (if (.budget_usd | type) == "number" and .budget_usd > 0 and .budget_usd <= 2 then "ok \(.budget_usd)" else "bad" end) else "absent" end' "${requests}")"
+    [ "${budget}" != "bad" ] \
+      || refuse "the field \"budget_usd\" of the entry ${name} is not a number above 0 and at most 2.00 (specs/022-judge-correct-j-vs-k20, FR-010)."
     artifact="judging-${name}"
     {
       echo "kind=judging"
       echo "name=${name}"
       echo "judge_config=${judge_config}"
+      if [ "${budget}" != "absent" ]; then
+        echo "budget_usd=${budget#ok }"
+      fi
       echo "artifact=${artifact}"
     } >> "${output}"
     echo "::notice title=judging::label ${LABEL}: judging ${name} of the run ${run}, judge config ${judge_config}, artifact ${artifact}"

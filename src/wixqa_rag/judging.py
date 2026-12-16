@@ -689,7 +689,10 @@ def make(
 
     # Step 12: every request can be made.
     made = checked.made
-    items = record["items"]
+    # Only the items of the criteria that the judge config judges (specs/022-judge-correct-
+    # j-vs-k20, FR-004).
+    criteria = config.criteria
+    items = [item for item in record["items"] if item["criterion"] in criteria]
     requests: dict[str, Request] = {}
     for item in items:
         answer, context = made.texts[item["id"]]
@@ -717,7 +720,7 @@ def make(
                 "not carried out",
             )
         shown[question_id] = (data.question(question_id), data.gold_answer(question_id))
-        for criterion in CRITERIA:
+        for criterion in criteria:
             reference = shown[question_id][1] if criterion == "correct" else entry["context"]
             requests[f"{question_id}/{criterion}"] = Request(
                 unit=question_id,
@@ -776,7 +779,7 @@ def make(
     item_bound = {item["id"]: max_calls * requests[item["id"]].bound for item in items}
     answer_bound = {
         question: max_calls
-        * sum(requests[f"{question}/{criterion}"].bound for criterion in CRITERIA)
+        * sum(requests[f"{question}/{criterion}"].bound for criterion in criteria)
         for question in answered
     }
     largest = max((request.bound for request in requests.values()), default=Fraction(0))
@@ -832,9 +835,9 @@ def make(
                 if stopped_before is not None:
                     question_entries.append(question_entry(question_id, run_entry, NOT_JUDGED))
                 else:
-                    outcomes: dict[str, Outcome | None] = dict.fromkeys(CRITERIA)
+                    outcomes: dict[str, Outcome | None] = dict.fromkeys(criteria)
                     status = JUDGED
-                    for criterion in CRITERIA:
+                    for criterion in criteria:
                         outcome = ask(judge, requests[f"{question_id}/{criterion}"], config, spent)
                         outcomes[criterion] = outcome
                         if outcome.status != JUDGED:
@@ -1149,8 +1152,9 @@ def _fields_of_tokens(where: str, tokens: object) -> list[str]:
     return found
 
 
-def _fields_of_judging(judging: Judging) -> list[str]:
-    """J1 for the fields of the four files."""
+def _fields_of_judging(judging: Judging, criteria: tuple[str, ...] = CRITERIA) -> list[str]:
+    """J1 for the fields of the four files; `criteria` are those of the recorded judge config
+    (specs/022-judge-correct-j-vs-k20, FR-006)."""
     found = []
     document = judging.document
     if document is not None:
@@ -1194,10 +1198,10 @@ def _fields_of_judging(judging: Judging) -> list[str]:
                 _fields(
                     f"{where}: verdicts",
                     verdicts,
-                    {criterion: (_OBJECT, _NULL) for criterion in CRITERIA},
+                    {criterion: (_OBJECT, _NULL) for criterion in criteria},
                 )
             )
-            for criterion in CRITERIA:
+            for criterion in criteria:
                 shown = verdicts.get(criterion)
                 if isinstance(shown, dict):
                     found.extend(_fields(f"{where}: {criterion}", shown, _VERDICT_FIELDS))
@@ -1260,7 +1264,10 @@ def examine_judging(
     difference, without the judging in front. `record` is the calibration set the judging
     names when the caller has read it; without it, it is read from `calibration_dir`."""
     judging, differences = read(directory)
-    differences.extend(_fields_of_judging(judging))
+    recorded = (judging.document or {}).get("judge_config")
+    criteria = judgeconfig.criteria_of(recorded) if isinstance(recorded, dict) else ()
+    criteria = criteria or CRITERIA
+    differences.extend(_fields_of_judging(judging, criteria))
     document, items, questions, summary = (
         judging.document,
         judging.items,
@@ -1312,7 +1319,9 @@ def examine_judging(
                     f"the calibration set {named['name']} was not made from the run's question "
                     "set and revision"
                 )
-            set_items = found.document["items"]
+            set_items = [
+                item for item in found.document["items"] if item.get("criterion") in criteria
+            ]
 
     # J5 and J6: the items.
     if items is not None and set_items is not None:
@@ -1399,7 +1408,7 @@ def examine_judging(
                 differences.append(f"{unit}: the entry is {status} and has a verdict")
             continue
         verdicts = verdicts if isinstance(verdicts, dict) else {}
-        for criterion in CRITERIA:
+        for criterion in criteria:
             shown = verdicts.get(criterion)
             if status == JUDGED and (not isinstance(shown, dict) or shown.get("verdict") is None):
                 differences.append(f"{unit}: the entry is judged and has no verdict of {criterion}")

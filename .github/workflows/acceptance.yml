@@ -2012,6 +2012,7 @@ jobs:
           OTHER_THAN_BASELINE: ${{ steps.judged.outputs.other_than_baseline }}
           CALIBRATION_SET: ${{ steps.judged.outputs.calibration_set }}
           JUDGE_CONFIG: ${{ steps.request.outputs.judge_config }}
+          BUDGET_USD: ${{ steps.request.outputs.budget_usd }}
           NAME: ${{ steps.request.outputs.name }}
         run: |
           folder="${RUNNER_TEMP}/judging-record/output"
@@ -2019,6 +2020,10 @@ jobs:
           arguments=(judge make --run "${RUN_ID}" --calibration-set "${CALIBRATION_SET}" --judge-config "${JUDGE_CONFIG}" --name "${NAME}")
           if [ "${OTHER_THAN_BASELINE}" = "true" ]; then
             arguments+=(--other-than-baseline)
+          fi
+          # specs/022-judge-correct-j-vs-k20, FR-010: the budget of the entry, when it has one.
+          if [ -n "${BUDGET_USD}" ]; then
+            arguments+=(--budget-usd "${BUDGET_USD}")
           fi
           echo "The command typed: python -m wixqa_rag ${arguments[*]}"
           code=0

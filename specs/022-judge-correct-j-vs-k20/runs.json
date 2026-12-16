@@ -1,0 +1,19 @@
+{
+  "runs": [
+    {
+      "kind": "judging",
+      "name": "judge-002-large",
+      "judge_config": "judge-002",
+      "run": "20261216T125736Z-baseline-large",
+      "budget_usd": 1.00
+    },
+    {
+      "kind": "judging",
+      "name": "judge-002-k20",
+      "judge_config": "judge-002",
+      "run": "20261215T142345Z-baseline-k20",
+      "budget_usd": 1.00,
+      "other_than_baseline": true
+    }
+  ]
+}

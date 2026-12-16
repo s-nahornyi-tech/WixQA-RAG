@@ -16,7 +16,7 @@ from dataclasses import dataclass
 from fractions import Fraction
 from pathlib import Path
 
-from wixqa_rag import calibration, cli, judging, settings
+from wixqa_rag import calibration, cli, judgeconfig, judging, settings
 
 NAME = "judge report"
 
@@ -231,7 +231,9 @@ def report(
     read, _ = judging.read(directory)
     document, summary = read.document, read.summary
     record = calibration.read(document["calibration_set"]["name"], context.calibration_dir)
-    items = record.document["items"]
+    # The criteria of the recorded judge config (specs/022-judge-correct-j-vs-k20, FR-007).
+    criteria = judgeconfig.criteria_of(document["judge_config"])
+    items = [item for item in record.document["items"] if item["criterion"] in criteria]
     complete = summary["complete"]
 
     cli.result("run", run_id)
@@ -267,7 +269,7 @@ def report(
     # TPR and TNR, only for a complete judging (FR-015: never calibrated otherwise).
     of_rates = rates(items, read.items) if complete else None
     if of_rates is not None:
-        for criterion in CRITERIA:
+        for criterion in criteria:
             for label, _ in _BREAKDOWNS:
                 tpr, tnr = of_rates[criterion]["breakdowns"][label]
                 cli.result(f"{criterion}, {label} items", f"TPR {_share(tpr)}, TNR {_share(tnr)}")
@@ -296,6 +298,9 @@ def report(
         )
     of_figures = figures(context.run, read.questions)
     for criterion in CRITERIA:
+        if criterion not in criteria:
+            cli.result(criterion, "not judged in this judging")
+            continue
         tpr = tnr = None
         if of_rates is not None:
             of_tpr, of_tnr = of_rates[criterion]["breakdowns"]["all"]
