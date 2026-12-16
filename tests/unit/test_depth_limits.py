@@ -228,9 +228,13 @@ def test_a_held_out_set_is_not_written_to_evals_diagnostics(monkeypatch, capsys)
     no store answers; the store, the audit gate and the embedder are replaced by stand-ins
     that record a call. See the module docstring for the set: T058 names `harness-hxc` of
     `tests/data/sets`, which cannot pass step 5 with the pinned dataset."""
-    from wixqa_rag import audit, providers, store
+    from wixqa_rag import audit, index, providers, store
 
     monkeypatch.chdir(REPOSITORY_ROOT)
+    # Step 3 reads the working tree; a run of `acceptance:full` that builds a new index leaves
+    # its records untracked before this test, so the checkout is taken as clean here.
+    commit, _ = index._code_commit()
+    monkeypatch.setattr(index, "_code_commit", lambda: (commit, False))
     monkeypatch.setenv("OPENAI_API_KEY", "not-a-key")
     monkeypatch.setenv("DATABASE_URL", "postgresql://nobody@/none?host=/nonexistent-depth-5a")
     reached: list[str] = []
