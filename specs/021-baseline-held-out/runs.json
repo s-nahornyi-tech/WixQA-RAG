@@ -1,0 +1,16 @@
+{
+  "runs": [
+    {
+      "name": "baseline-large-held-out",
+      "config": "baseline-005",
+      "question_set": "held-out-001",
+      "baseline": false
+    },
+    {
+      "name": "baseline-large-synthetic",
+      "config": "baseline-005",
+      "question_set": "synthetic-001",
+      "baseline": false
+    }
+  ]
+}
