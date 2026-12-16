@@ -41,12 +41,24 @@ def _checkout(folder: Path, entry: dict) -> Path:
 @pytest.mark.parametrize(
     "entry",
     [
-        {"name": "held-out-with-baseline", "config": "baseline-005",
-         "question_set": "held-out-001", "baseline": True},
-        {"name": "set-without-record", "config": "baseline-005",
-         "question_set": "held-out-999", "baseline": False},
-        {"name": "set-not-a-name", "config": "baseline-005",
-         "question_set": "../golden-001", "baseline": False},
+        {
+            "name": "held-out-with-baseline",
+            "config": "baseline-005",
+            "question_set": "held-out-001",
+            "baseline": True,
+        },
+        {
+            "name": "set-without-record",
+            "config": "baseline-005",
+            "question_set": "held-out-999",
+            "baseline": False,
+        },
+        {
+            "name": "set-not-a-name",
+            "config": "baseline-005",
+            "question_set": "../golden-001",
+            "baseline": False,
+        },
     ],
     ids=lambda entry: entry["name"],
 )
@@ -63,8 +75,12 @@ def test_ac_004_entry_is_refused(run_command, tmp_path, entry):
 
 
 def test_ac_004_golden_001_with_baseline_is_accepted(run_command, tmp_path):
-    entry = {"name": "golden-with-baseline", "config": "baseline-005",
-             "question_set": "golden-001", "baseline": True}
+    entry = {
+        "name": "golden-with-baseline",
+        "config": "baseline-005",
+        "question_set": "golden-001",
+        "baseline": True,
+    }
     folder = _checkout(tmp_path, entry)
     result = run_command(
         f"LABEL=run:{entry['name']} BRANCH={BRANCH} bash {SCRIPT}",

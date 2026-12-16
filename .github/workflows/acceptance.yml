@@ -46,7 +46,8 @@
 #
 # Label "run:<name>", after the owner's go-ahead for that run: the job "make a run" reads the
 # request of the label, restores every index that has a snapshot record, fetches the dataset, and
-# types one command once, "run make" on the question set golden-001. For "run:baseline" the request
+# types one command once, "run make" on the question set of the request, golden-001 unless its
+# entry names another in "question_set" (specs/021-baseline-held-out). For "run:baseline" the request
 # is fixed: the config baseline-001, named "baseline", as in spec 3. For any other name it is the
 # entry of that name in specs/<branch>/runs.json: its config and, when the entry says so, the
 # current baseline of evals/baseline.json (specs/004-exp-more-passages/contracts/workflow.md). A label whose
@@ -1245,10 +1246,12 @@ jobs:
           CONFIG: ${{ steps.request.outputs.config }}
           NAME: ${{ steps.request.outputs.name }}
           BASELINE: ${{ steps.request.outputs.baseline }}
+          QUESTION_SET: ${{ steps.request.outputs.question_set }}
         run: |
           folder="${RUNNER_TEMP}/run-record/output"
           mkdir -p "${folder}"
-          arguments=(run make --config "${CONFIG}" --set golden-001 --name "${NAME}")
+          # The question set of the request, golden-001 when it names none (spec 021).
+          arguments=(run make --config "${CONFIG}" --set "${QUESTION_SET:-golden-001}" --name "${NAME}")
           if [ -n "${BASELINE}" ]; then
             arguments+=(--baseline "${BASELINE}")
           fi

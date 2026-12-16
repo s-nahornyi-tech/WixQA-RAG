@@ -16,7 +16,7 @@ NAME = "      - name: Make the run (the one command of the request)"
 def _step() -> str:
     lines = WORKFLOW.read_text(encoding="utf-8").split("\n")
     starts = [number for number, line in enumerate(lines) if line == NAME]
-    assert len(starts) == 1, f"one step \"Make the run\" expected, found {len(starts)}"
+    assert len(starts) == 1, f'one step "Make the run" expected, found {len(starts)}'
     start = starts[0]
     end = next(
         (n for n in range(start + 1, len(lines)) if re.match(r"      - name: |  \S", lines[n])),
