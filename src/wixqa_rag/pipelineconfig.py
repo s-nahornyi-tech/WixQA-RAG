@@ -50,6 +50,13 @@ class NotSound(Exception):
         self.reason = reason
 
 
+# The values of `context.passages` (specs/024-exp-whole-articles, FR-001 and choice 2).
+ALL_RETRIEVED = "all-retrieved"
+ARTICLES_WHOLE = "articles-whole-v1"
+CONTEXT_PASSAGES = (ALL_RETRIEVED, ARTICLES_WHOLE)
+WHOLE_ARTICLE_PASSAGES = 6
+
+
 @dataclass(frozen=True)
 class PipelineConfig:
     """A sound pipeline config."""
@@ -79,6 +86,10 @@ class PipelineConfig:
     # The selection of `retrieval.selection`, or None without the setting
     # (specs/014-exp-article-selection, FR-001).
     selection: str | None = None
+    # `context.passages` (specs/024-exp-whole-articles, FR-001): `all-retrieved`, or
+    # `articles-whole-v1`, which passes for each article of the generation list its first
+    # `WHOLE_ARTICLE_PASSAGES` passages by `passage_no`.
+    context_passages: str = ALL_RETRIEVED
 
 
 def _is_text(value: object) -> bool:
@@ -144,7 +155,11 @@ _FIELDS = (
         _is_reranking,
         "false or the name of a reranking recipe of lower-case letters, digits and single hyphens",
     ),
-    ("context.passages", _the_text("all-retrieved"), "all-retrieved"),
+    (
+        "context.passages",
+        lambda value: value in CONTEXT_PASSAGES,
+        "all-retrieved or articles-whole-v1",
+    ),
     ("context.passage_text", _the_text("whole"), "whole"),
     ("generation.reasoning_effort", _is_filled_text, "a text"),
     (
@@ -305,6 +320,7 @@ def read(file: Path) -> PipelineConfig:
         prices=ordered["prices"],
         method=method,
         reranking=None if values["reranking.enabled"] is False else values["reranking.enabled"],
+        context_passages=values["context.passages"],
         selection=chosen,
     )
 

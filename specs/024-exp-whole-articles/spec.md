@@ -4,7 +4,7 @@
 
 **Created**: 2026-12-17
 
-**Status**: Draft, waiting for the owner's approval. Nothing of FR-001 to FR-008 is made before it; the paid run and its judging need the owner's go-ahead. The branch starts from `022-judge-correct-j-vs-k20`, whose `judge-002` the judging uses.
+**Status**: Approved by the owner on 2026-12-17 (in chat, in Russian: "Да"), with the go-ahead for the run and its judging. The branch starts from `022-judge-correct-j-vs-k20`, whose `judge-002` the judging uses.
 
 **Input**: The owner's request of 2026-12-17 (technique 1 of the list given in chat, "small-to-big"): give the generator more of the articles that the search found. The judgings of spec 022 show that 19 of the 22 questions that J (`20261216T125736Z-baseline-large`) lost on *correct* against k20 have every gold article in J's generation list, and the judge's reasons name conditions that the answer left out. J passes one passage per article (selection `articles-v1`, spec 014); an article of the corpus is split into passages of at most 2,000 characters (`line-pack-v1`), so a condition in a later passage of an article never reaches generation. Spec 023 measures the plain removal of the selection; this spec keeps the selection of articles and passes each selected article whole.
 

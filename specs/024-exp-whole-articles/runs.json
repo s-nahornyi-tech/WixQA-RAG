@@ -1,0 +1,9 @@
+{
+  "runs": [
+    {
+      "name": "exp-whole-articles",
+      "config": "exp-whole-articles",
+      "baseline": true
+    }
+  ]
+}

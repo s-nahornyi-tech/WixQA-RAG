@@ -603,7 +603,13 @@ def command(
         generation_bound = bounds.call_bound(
             bounds.generation_input_limit(
                 _bytes(config.instructions),
-                config.top_k,
+                # specs/024-exp-whole-articles, FR-004: up to that many passages per article.
+                config.top_k
+                * (
+                    pipelineconfig.WHOLE_ARTICLE_PASSAGES
+                    if config.context_passages == pipelineconfig.ARTICLES_WHOLE
+                    else 1
+                ),
                 longest_passage,
                 longest_url,
                 longest_question,
@@ -664,6 +670,18 @@ def command(
             retrieve=retrieve if is_hybrid else None,
             reranker=reranker,
             article_types=article_types,
+            article_passages=(
+                (
+                    lambda article_ids: store.passages_of_articles(
+                        connection,
+                        config.index,
+                        article_ids,
+                        pipelineconfig.WHOLE_ARTICLE_PASSAGES,
+                    )
+                )
+                if config.context_passages == pipelineconfig.ARTICLES_WHOLE
+                else None
+            ),
         )
         budget_of_the_run = Budget(budget, question_bound, config.prices)
         entries: list[dict] = []

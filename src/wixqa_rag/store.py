@@ -219,6 +219,35 @@ def search(
     return [(row[0], row[1], row[2], float(row[3])) for row in rows]
 
 
+def passages_of_articles(
+    connection: psycopg.Connection, index: str, article_ids: Sequence[str], limit: int
+) -> dict[str, list[str]]:
+    """For each article id, the texts of its first `limit` passages by `passage_no`, in that
+    order (specs/024-exp-whole-articles, FR-002). An article without passages is absent."""
+    if not article_ids:
+        return {}
+    table = sql.Identifier(schema_name(index), "passages")
+    try:
+        rows = connection.execute(
+            sql.SQL(
+                "SELECT article_id, text FROM ("
+                " SELECT article_id, passage_no, text,"
+                " row_number() OVER (PARTITION BY article_id ORDER BY passage_no) AS place"
+                " FROM {} WHERE article_id = ANY(%s)) AS numbered"
+                " WHERE place <= %s ORDER BY article_id, passage_no"
+            ).format(table),
+            (list(article_ids), limit),
+        ).fetchall()
+    except psycopg.errors.QueryCanceled:
+        raise Unreachable(STATEMENT_SECONDS) from None
+    except psycopg.OperationalError:
+        raise Unreachable() from None
+    found: dict[str, list[str]] = {}
+    for article_id, text in rows:
+        found.setdefault(article_id, []).append(text)
+    return found
+
+
 def longest_passage_bytes(connection: psycopg.Connection, index: str) -> int:
     """The largest number of UTF-8 bytes of a passage text of an index; 0 for an index
     without passages."""
