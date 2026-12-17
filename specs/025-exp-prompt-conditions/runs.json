@@ -4,6 +4,14 @@
       "name": "exp-prompt-conditions",
       "config": "exp-prompt-conditions",
       "baseline": true
+    },
+    {
+      "kind": "judging",
+      "name": "judge-002-prompt",
+      "judge_config": "judge-002",
+      "run": "20261217T054555Z-exp-prompt-conditions",
+      "budget_usd": 1.00,
+      "other_than_baseline": true
     }
   ]
 }
