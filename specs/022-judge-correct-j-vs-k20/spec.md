@@ -4,7 +4,7 @@
 
 **Created**: 2026-12-16
 
-**Status**: Draft, waiting for the owner's approval. Nothing of FR-002 to FR-022 is made before the owner approves this spec, with the amendment of the constitution and the changes to `PROJECT.md` that it proposes, and answers the choices under "Clarifications". Each of the two paid judgings needs, after the approval, the owner's go-ahead for its own label. No judging, no test and no implementation exists for this spec yet; neither run named below has a judging.
+**Status**: Approved by the owner: the choice of *correct* alone and the go-ahead for the two paid judgings on 2026-12-16 (in chat, in Russian, with the recommended answers of the open choices), the amendment of the constitution to version 2.4.0 on 2026-12-17. Made in this pull request: FR-002 to FR-012 (`judge-002`, a judging of the criteria of its config, `budget_usd` of a judging entry), both judgings, the amendment and P1 to P4. The command `judge compare` of FR-013 to FR-018 is not made yet; the comparison in "Results" is computed from the records.
 
 **Input**: The owner's decisions of 2026-12-16, given in chat (in Russian; recorded here in English under "Clarifications", "Decisions of the owner of 2026-12-16"): judge the quality of the answers, not only the retrieval, of two recorded runs on `golden-001`, from their saved answers only, with no new run of retrieval or generation: the current baseline J, `20261216T125736Z-baseline-large`, and the former baseline k20, `20261215T142345Z-baseline-k20`. Judge only the criterion *correct*, then compare the two runs question by question: which questions became better or worse, with special attention to the answers "I don't know" (status `no_answer`). The comparison is a report and not a decision.
 

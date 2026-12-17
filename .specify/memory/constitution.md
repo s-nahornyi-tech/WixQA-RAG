@@ -87,10 +87,14 @@ golden set by a fixed rule with a recorded seed, whose right verdict is known by
 made: gold answers (to be accepted) and gold answers damaged on purpose or set against unrelated
 articles (to be rejected). `PROJECT.md` names the calibration set in use.
 
-- Every judging of a run MUST also judge every item of that calibration set with the same judge
-  config.
-- The rubric has two criteria, *correct* and *grounded*, each a verdict of its own.
-- For every judging the report MUST carry TPR and TNR of each criterion on the calibration set.
+- Every judging of a run MUST also judge, with the same judge config, every item of that
+  calibration set that belongs to a criterion its judge config judges.
+- The rubric has two criteria, *correct* and *grounded*, each a verdict of its own. A judge config
+  judges both criteria or one of them, and names the ones it judges; a criterion that a judging
+  does not judge has no verdict, no rate and no score in that judging, and its report says that
+  it was not judged.
+- For every judging the report MUST carry TPR and TNR on the calibration set of each criterion it
+  judges.
 - Judge scores of a criterion MUST NOT be reported unless its TPR and TNR are reported next to
   them and both reach the calibration threshold.
 - Wherever TPR, TNR or a judge score appears, it MUST be stated that the calibration set's errors
@@ -230,7 +234,7 @@ Decided (recorded under "Decided" in `PROJECT.md`):
 - Source code on GitHub; work items in a GitHub Project.
 - Language of specs, README and UI: English.
 
-Judge model of `judge-001`: OpenAI `gpt-6.1-terra` (owner's decision of 2026-11-30). The judge
+Judge model of `judge-001` and `judge-002`: OpenAI `gpt-6.1-terra` (owner's decision of 2026-11-30). The judge
 model of a judging is never the generation model of the run it judges.
 
 Rules for every feature:
@@ -488,4 +492,4 @@ been measured yet. A public text claims only what the repository contains at tha
   review agent checks every pull request against the principles. A violation blocks the merge
   until the change is corrected or the constitution is amended.
 
-**Version**: 2.3.0 | **Ratified**: 2026-11-23 | **Last Amended**: 2026-12-05
+**Version**: 2.4.0 | **Ratified**: 2026-11-23 | **Last Amended**: 2026-12-17
