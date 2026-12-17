@@ -4,7 +4,7 @@
 
 **Created**: 2026-12-17
 
-**Status**: Draft, waiting for the owner's approval. The paid run and its judging need the owner's go-ahead. The branch starts from `022-judge-correct-j-vs-k20`, whose `judge-002` the judging uses.
+**Status**: Approved by the owner on 2026-12-17 (in chat, in Russian: "Да"), with the go-ahead for the run and its judging. The branch starts from `022-judge-correct-j-vs-k20`, whose `judge-002` the judging uses.
 
 **Input**: The owner's request of 2026-12-17 (technique 2 of the list given in chat): improve the answers through the instruction of the generator. The judgings of spec 022 show that the answers of the baseline J (`20261216T125736Z-baseline-large`) are rejected on *correct* mostly for leaving out an essential condition (a period, a plan, a requirement of a document), and that J answers "I don't know." for 9 questions whose gold articles all reached generation. The instruction of `baseline-005` says "Do not add anything that the passages do not say" and asks for "I don't know." whenever the passages do not hold what is needed, which favours short answers and refusals.
 
