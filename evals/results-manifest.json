@@ -136,6 +136,14 @@
       "compared_with": "20261215T223438Z-baseline-fused"
     },
     {
+      "id": "20261217T052126Z-exp-noselect-large",
+      "role": "change",
+      "label": "No article selection",
+      "change": "retrieval.selection articles-v1 removed: the first 20 reranked passages reach generation, several per article",
+      "decision": "adopted",
+      "spec": "specs/023-exp-no-selection/experiment.md"
+    },
+    {
       "id": "20261216T175230Z-baseline-large-held-out",
       "role": "held-out",
       "label": "Baseline on held-out-001",
