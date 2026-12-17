@@ -4,7 +4,7 @@
 
 **Created**: 2026-12-17
 
-**Status**: Run and judged; waiting for the owner's decision.
+**Status**: Run, judged and decided: adopted by the owner on 2026-12-17.
 
 ## 1. Hypothesis
 
@@ -76,7 +76,7 @@ Verdict of the rule: **adopted** (condition 1: +0.115 over all questions; condit
 
 ## 8. Decision
 
-Waiting for the owner.
+**Adopted**, by the owner on 2026-12-17 (in chat, in Russian: "Принимаю"), as the rule says. The baseline stays `20261216T125736Z-baseline-large` until a run of a config without the selection is accepted as the baseline.
 
 ## Amendments
 
