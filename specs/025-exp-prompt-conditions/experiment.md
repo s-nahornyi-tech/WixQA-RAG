@@ -4,7 +4,7 @@
 
 **Created**: 2026-12-17
 
-**Status**: Planned. Sections 1 to 6 are written before the run; sections 7 and 8 after it.
+**Status**: Run and judged; waiting for the owner's decision.
 
 ## 1. Hypothesis
 
@@ -35,13 +35,27 @@ As in the spec, chosen as a starting point, no run: adopted when *correct* over 
 | Run | Identifier | Config | Status |
 |---|---|---|---|
 | Baseline | `20261216T125736Z-baseline-large` | `baseline-005` | Complete; judged with `judge-002` |
-| The experiment | not made yet | `exp-prompt-conditions` | |
-| Its judging | not made yet | `judge-002` | |
+| The experiment | `20261217T054555Z-exp-prompt-conditions` | `exp-prompt-conditions` | Complete, passes its check; spent 0.14361018 US dollar |
+| Its judging | `20261217T055637Z-judge-002-prompt` | `judge-002` | Complete, passes its check; spent 0.371629 US dollar |
 
 ## 7. Result
 
-Not made yet.
+Computed from the records of the two judgings, `evals/golden/golden-001.json` and each run's `results.jsonl`. Calibration on the 200 items of *correct*: TPR 1.0000 (100 of 100), TNR 0.9500 (95 of 100), the same as J's judging; both reach the threshold of 0.90. Note: the errors in the calibration set are made on purpose and are easier to find than the errors of real answers, so TPR and TNR are likely higher than on real answers.
+
+| | J | New instruction | Change |
+|---|---|---|---|
+| *correct*, all (200) | 75 (0.375) | 76 (0.380) | +1 |
+| *correct*, single-article (159) | 67 (0.421) | 71 (0.447) | +4 |
+| *correct*, multi-article (41) | 8 (0.195) | 5 (0.122) | -3 |
+| `no_answer` | 20 | 0 | -20 |
+| Mean length of an answer, characters | 449 | 758 | +309 |
+| Median latency, all | 2.68 s | 2.68 s | 0.00 s |
+| Cost of the run | 0.13535478 USD | 0.14361018 USD | |
+
+Gained on *correct* 12, lost 11 (exact sign test p = 1.0). The generation lists are those of J (180 of 200 with every gold article). The new instruction removed every refusal, but the answers it gave in their place were mostly rejected, and longer answers did not gain overall.
+
+Verdict of the rule: **not adopted** (condition 1 fails: +0.005 over all questions; conditions 2 and 3 hold).
 
 ## 8. Decision
 
-Not made yet.
+Waiting for the owner.
