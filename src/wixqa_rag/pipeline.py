@@ -34,7 +34,7 @@ from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
 from fractions import Fraction
 
-from wixqa_rag import providers, reranking, selection, store
+from wixqa_rag import pipelineconfig, providers, reranking, selection, store
 
 LAYOUT = "passages-question-v1"
 
@@ -77,6 +77,53 @@ def compose_context(passages: Sequence[Passage]) -> str:
     blocks = [
         f"[{number}] {passage.url}\n{passage.text}" for number, passage in enumerate(passages, 1)
     ]
+    return "\n\n".join([_FIRST_LINE, *blocks])
+
+
+def neighbor_spans(passages: Sequence[Passage], window: int) -> list[tuple[Passage, list[int]]]:
+    """The spans of `neighbors-<w>-v1` (specs/027-exp-neighbor-passages, FR-002): for each
+    passage the numbers from `max(0, p - window)` to `p + window` of its article; the windows of
+    one article that overlap or touch merged into one span. Each span comes with the first
+    passage of `passages` that it holds, and the spans are in the order of that passage."""
+    windows: dict[str, list[tuple[int, int, int]]] = {}
+    for place, passage in enumerate(passages):
+        low = max(0, passage.passage_no - window)
+        windows.setdefault(passage.article_id, []).append((low, passage.passage_no + window, place))
+    spans: list[tuple[int, Passage, list[int]]] = []
+    for found in windows.values():
+        found.sort()
+        merged: list[list[int]] = []
+        for low, high, place in found:
+            if merged and low <= merged[-1][1] + 1:
+                merged[-1][1] = max(merged[-1][1], high)
+                merged[-1][2] = min(merged[-1][2], place)
+            else:
+                merged.append([low, high, place])
+        for low, high, place in merged:
+            spans.append((place, passages[place], list(range(low, high + 1))))
+    spans.sort(key=lambda span: span[0])
+    return [(first, numbers) for _, first, numbers in spans]
+
+
+def compose_neighbors(
+    passages: Sequence[Passage],
+    spans: Sequence[tuple[Passage, Sequence[int]]],
+    texts: Mapping[tuple[str, int], str],
+) -> str:
+    """The context of `neighbors-<w>-v1` (FR-002): the line `Passages:`, and for each span the
+    line `[i] <url>` and the texts of its passages that `texts` holds, in the order of
+    `passage_no`, joined by a line feed. A passage of `passages` that `texts` does not hold
+    keeps its own text."""
+    own = {(passage.article_id, passage.passage_no): passage.text for passage in passages}
+    blocks: list[str] = []
+    for first, numbers in spans:
+        lines = []
+        for number in numbers:
+            key = (first.article_id, number)
+            text = texts.get(key, own.get(key))
+            if text is not None:
+                lines.append(text)
+        blocks.append(f"[{len(blocks) + 1}] {first.url}\n" + "\n".join(lines))
     return "\n\n".join([_FIRST_LINE, *blocks])
 
 
@@ -231,6 +278,12 @@ class Settings:
     # Article id -> `article_type` of the corpus file, for a run with the selection
     # (specs/014-exp-article-selection, FR-003); None without it.
     article_types: Mapping[str, str] | None = None
+    # `numbered_passages(wanted)` returns the texts of the asked `(article_id, passage_no)`
+    # pairs that the index holds, for a run of `context.passages` `neighbors-<w>-v1`
+    # (specs/027-exp-neighbor-passages, FR-002); None otherwise.
+    numbered_passages: (
+        Callable[[Sequence[tuple[str, int]]], Mapping[tuple[str, int], str]] | None
+    ) = None
 
 
 def _tokens(calls: Sequence[Call], models: Sequence[str]) -> list[dict]:
@@ -553,7 +606,24 @@ def _answer(question, settings, partial, attempts, ended, timed_out, left) -> Ou
     # Compose the context and send the request. The generation list and the context come
     # into being when the first request is sent, from the passages placed in it, or when it
     # would have been sent and no call is left for it.
-    context = compose_context(passages)
+    window = pipelineconfig.neighbor_window(getattr(config, "context_passages", ""))
+    if window:
+        # specs/027-exp-neighbor-passages, FR-002 and FR-004.
+        if settings.numbered_passages is None:
+            return ended("error", "the run has no reader of the neighbor passages")
+        spans = neighbor_spans(passages, window)
+        wanted = [(first.article_id, number) for first, numbers in spans for number in numbers]
+        try:
+            texts = settings.numbered_passages(wanted)
+        except Exception as error:
+            if isinstance(error, store.Unreachable):
+                return ended("error", f"the neighbor passages could not be read: {error}")
+            return ended(
+                "error", f"the neighbor passages could not be read ({type(error).__name__})"
+            )
+        context = compose_neighbors(passages, spans, texts)
+    else:
+        context = compose_context(passages)
     message = compose_message(context, question)
     reply = attempts(
         config.generation_model,

@@ -1,0 +1,9 @@
+{
+  "runs": [
+    {
+      "name": "exp-neighbor-passages",
+      "config": "exp-neighbor-passages",
+      "baseline": true
+    }
+  ]
+}

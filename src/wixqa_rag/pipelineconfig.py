@@ -50,6 +50,25 @@ class NotSound(Exception):
         self.reason = reason
 
 
+# The values of `context.passages` (specs/027-exp-neighbor-passages, FR-001):
+# `all-retrieved`, or `neighbors-<w>-v1`, which passes, around each passage of the generation
+# list, the passages of its article at most `w` away by `passage_no`.
+ALL_RETRIEVED = "all-retrieved"
+NEIGHBOR_WINDOWS = {"neighbors-1-v1": 1, "neighbors-2-v1": 2}
+CONTEXT_PASSAGES = (ALL_RETRIEVED, *NEIGHBOR_WINDOWS)
+
+
+def neighbor_window(context_passages: str) -> int:
+    """The window `w` of a value of `context.passages`; 0 for `all-retrieved`."""
+    return NEIGHBOR_WINDOWS.get(context_passages, 0)
+
+
+def passages_per_place(context_passages: str) -> int:
+    """How many passages of the index one place of the generation list can bring into the
+    context: `2w + 1` (specs/027-exp-neighbor-passages, FR-005)."""
+    return 2 * neighbor_window(context_passages) + 1
+
+
 @dataclass(frozen=True)
 class PipelineConfig:
     """A sound pipeline config."""
@@ -79,6 +98,8 @@ class PipelineConfig:
     # The selection of `retrieval.selection`, or None without the setting
     # (specs/014-exp-article-selection, FR-001).
     selection: str | None = None
+    # `context.passages` (specs/027-exp-neighbor-passages, FR-001).
+    context_passages: str = ALL_RETRIEVED
 
 
 def _is_text(value: object) -> bool:
@@ -144,7 +165,11 @@ _FIELDS = (
         _is_reranking,
         "false or the name of a reranking recipe of lower-case letters, digits and single hyphens",
     ),
-    ("context.passages", _the_text("all-retrieved"), "all-retrieved"),
+    (
+        "context.passages",
+        lambda value: isinstance(value, str) and value in CONTEXT_PASSAGES,
+        "all-retrieved, neighbors-1-v1 or neighbors-2-v1",
+    ),
     ("context.passage_text", _the_text("whole"), "whole"),
     ("generation.reasoning_effort", _is_filled_text, "a text"),
     (
@@ -306,6 +331,7 @@ def read(file: Path) -> PipelineConfig:
         method=method,
         reranking=None if values["reranking.enabled"] is False else values["reranking.enabled"],
         selection=chosen,
+        context_passages=values["context.passages"],
     )
 
 

@@ -55,9 +55,7 @@ def test_the_values_are_read(tmp_path, value):
     assert pipelineconfig().read(written(tmp_path, value)).context_passages == value
 
 
-@pytest.mark.parametrize(
-    "value", ["neighbors-3-v1", "neighbors-0-v1", "neighbors-1", "", None, 1]
-)
+@pytest.mark.parametrize("value", ["neighbors-3-v1", "neighbors-0-v1", "neighbors-1", "", None, 1])
 def test_another_value_is_refused_naming_the_field(tmp_path, value):
     module = pipelineconfig()
     with pytest.raises(module.NotSound) as raised:
@@ -135,9 +133,7 @@ def test_window_one_merges_touching_spans_and_keeps_the_order_of_the_generation_
     entry = world("neighbors-1-v1", reader).answer().entry
     assert entry["status"] == "answered", entry
     # hx-002/4 -> 3..5, hx-001/0 -> 0..1, hx-002/1 -> 0..2; 0..2 touches 3..5 -> 0..5.
-    assert reader.asked == [
-        [("hx-002", n) for n in range(6)] + [("hx-001", 0), ("hx-001", 1)]
-    ]
+    assert reader.asked == [[("hx-002", n) for n in range(6)] + [("hx-001", 0), ("hx-001", 1)]]
     assert blocks_of(entry["context"]) == [
         [f"[1] {urls()['hx-002']}", *(index_text("hx-002", n) for n in range(5))],
         [f"[2] {urls()['hx-001']}", index_text("hx-001", 0), index_text("hx-001", 1)],
@@ -171,9 +167,7 @@ def test_window_two_reaches_two_passages_away():
 def test_a_placed_passage_that_the_read_misses_keeps_its_own_text():
     def misses_the_placed(wanted):
         return {
-            pair: text
-            for pair, text in Reader()(wanted).items()
-            if pair not in {("hx-001", 0)}
+            pair: text for pair, text in Reader()(wanted).items() if pair not in {("hx-001", 0)}
         }
 
     entry = world("neighbors-1-v1", misses_the_placed).answer().entry
