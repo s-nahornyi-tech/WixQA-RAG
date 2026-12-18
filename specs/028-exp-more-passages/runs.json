@@ -17,6 +17,14 @@
       "run": "20261218T060835Z-exp-passages-k30",
       "budget_usd": 1.00,
       "other_than_baseline": true
+    },
+    {
+      "kind": "judging",
+      "name": "judge-002-k40",
+      "judge_config": "judge-002",
+      "run": "20261218T064925Z-exp-passages-k40",
+      "budget_usd": 1.00,
+      "other_than_baseline": true
     }
   ]
 }
