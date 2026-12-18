@@ -1,0 +1,14 @@
+{
+  "runs": [
+    {
+      "name": "exp-passages-k30",
+      "config": "exp-passages-k30",
+      "baseline": true
+    },
+    {
+      "name": "exp-passages-k40",
+      "config": "exp-passages-k40",
+      "baseline": true
+    }
+  ]
+}
