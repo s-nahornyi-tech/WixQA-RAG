@@ -4,7 +4,7 @@
 
 **Created**: 2026-12-18
 
-**Status**: Runs requested.
+**Status**: Run and judged; the rule's verdict for both values is *not adopted*. The decision waits for the owner.
 
 ## 1. Hypothesis
 
@@ -49,9 +49,36 @@ When both values pass, the one with the higher *correct* over all questions is p
 | Run | Identifier | Config | Status |
 |---|---|---|---|
 | Baseline | `20261217T055646Z-baseline-noselect` | `baseline-006` | Complete; accepted 2026-12-18 |
-| k = 30 | — | `exp-passages-k30` | Requested by the label `run:exp-passages-k30` |
-| k = 40 | — | `exp-passages-k40` | Requested by the label `run:exp-passages-k40` |
+| Judged run of the baseline's config | `20261217T052126Z-exp-noselect-large` | `exp-noselect-large` | Judged `20261217T053234Z-judge-002-noselect` (spec 023) |
+| k = 30 | `20261218T060835Z-exp-passages-k30` | `exp-passages-k30` | Complete, passes its check (workflow run 50237448653); spent 0.19020018 US dollar |
+| Its judging | `20261218T062955Z-judge-002-k30` | `judge-002` | Complete, passes its check (workflow run 50240377782); spent 0.341202 US dollar |
+| k = 40, first attempt | `20261218T061932Z-exp-passages-k40` | `exp-passages-k40` | Complete and checked on the runner (workflow run 50237461516), spent 0.24642918 US dollar, **not recorded**: the branch moved while it ran (the record of k = 30 was pushed first), so the workflow refused to push. Its artifact `run-exp-passages-k40` holds the files; it takes no part in the result |
+| k = 40 | `20261218T064925Z-exp-passages-k40` | `exp-passages-k40` | Complete, passes its check (workflow run 50242964784); spent 0.24690148 US dollar |
+| Its judging | `20261218T070034Z-judge-002-k40` | `judge-002` | Complete, passes its check (workflow run 50244449733); spent 0.345696 US dollar |
+
+Spent in all by this experiment: 1.37 US dollar (three runs and two judgings).
 
 ## 7. Result
 
-Pending the runs and their judgings.
+Computed from the records of the three judgings (`questions.jsonl`), `evals/golden/golden-001.json` and each run's `results.jsonl` and `summary.json`.
+
+Calibration on the 200 items of *correct*: both new judgings TPR 1.0000 (100 of 100), TNR 0.9500 (95 of 100), as the comparison judging. All reach the threshold of 0.90. Note: the errors in the calibration set are made on purpose and are easier to find than the errors of real answers, so TPR and TNR are likely higher than on real answers.
+
+| | k = 20 (98) | k = 30 | k = 40 |
+|---|---|---|---|
+| *correct*, all questions | 98 of 200 | 97 | 92 |
+| *correct*, single-article | 88 of 159 | 86 | 80 |
+| *correct*, multi-article | 10 of 41 | 11 | 12 |
+| gained / lost against k = 20 | — | 15 / 16 (sign test p = 1.0) | 10 / 16 (p = 0.33) |
+| `no_answer` | 11 | 17 | 12 |
+| every gold article in the generation list | 172 | 183 | 188 |
+| cost of answering per run, US dollar | 0.132 | 0.190 | 0.247 |
+| latency median / p95, seconds | 2.73 / 3.55 | 2.57 / 4.35 | 2.51 / 5.77 |
+
+The k = 20 column is the run `20261217T052126Z-exp-noselect-large`, the judged run of the same config as the baseline.
+
+**By the rule of section 5:** k = 30 does not raise *correct* by 2 (−1): not adopted. k = 40 lowers *correct* by 6 and single-article *correct* by 8 of 159 (more than 0.01): not adopted.
+
+**The questions that more passages were meant to help.** At k = 30 the gold articles reach generation for 11 more questions; 3 of them were gained (`wixqa_expertwritten-070`, `wixqa_simulated-115`, `wixqa_simulated-156`) and 1 lost (`wixqa_simulated-144`). At k = 40 for 16 more; 4 gained (the three above and `wixqa_simulated-110`) and 2 lost (`wixqa_simulated-144`, `wixqa_expertwritten-102`). The other gained and lost questions already had their gold articles at k = 20: most of the flips are the variation of generation between runs (two runs of the same config in spec 026 gave the same answer text for only 10 of 200 questions), and at k = 40 the losses lean to single-article questions, where the extra passages add only noise.
+
+**Reading.** Coverage of the gold articles is no longer what limits *correct* at k = 20: the few questions it recovers are offset by losses elsewhere. Multi-article questions rise slightly (10, 11, 12), too few to carry a decision. The 28 questions without every gold article in the first 20 are not answered by putting more of the same ranked list in front of the generator.
