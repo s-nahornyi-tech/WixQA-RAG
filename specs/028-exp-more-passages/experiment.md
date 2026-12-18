@@ -4,7 +4,7 @@
 
 **Created**: 2026-12-18
 
-**Status**: Run and judged; the rule's verdict for both values is *not adopted*. The decision waits for the owner.
+**Status**: Run, judged and decided: not adopted by the owner on 2026-12-18, for both values.
 
 ## 1. Hypothesis
 
@@ -82,3 +82,7 @@ The k = 20 column is the run `20261217T052126Z-exp-noselect-large`, the judged r
 **The questions that more passages were meant to help.** At k = 30 the gold articles reach generation for 11 more questions; 3 of them were gained (`wixqa_expertwritten-070`, `wixqa_simulated-115`, `wixqa_simulated-156`) and 1 lost (`wixqa_simulated-144`). At k = 40 for 16 more; 4 gained (the three above and `wixqa_simulated-110`) and 2 lost (`wixqa_simulated-144`, `wixqa_expertwritten-102`). The other gained and lost questions already had their gold articles at k = 20: most of the flips are the variation of generation between runs (two runs of the same config in spec 026 gave the same answer text for only 10 of 200 questions), and at k = 40 the losses lean to single-article questions, where the extra passages add only noise.
 
 **Reading.** Coverage of the gold articles is no longer what limits *correct* at k = 20: the few questions it recovers are offset by losses elsewhere. Multi-article questions rise slightly (10, 11, 12), too few to carry a decision. The 28 questions without every gold article in the first 20 are not answered by putting more of the same ranked list in front of the generator.
+
+## 8. Decision
+
+The owner decided on 2026-12-18 (in chat, in Russian, the option "Не принимать ни 30, ни 40" of the question "Принять ли 30 или 40 пассажей вместо 20?"): neither k = 30 nor k = 40 is adopted, as the rule says. The baseline keeps k = 20. The results manifest records both runs as *not adopted*.

@@ -153,6 +153,22 @@
       "compared_with": "20261216T125736Z-baseline-large"
     },
     {
+      "id": "20261218T060835Z-exp-passages-k30",
+      "role": "change",
+      "label": "30 passages",
+      "change": "30 passages of the reranked order instead of 20",
+      "decision": "not adopted",
+      "spec": "specs/028-exp-more-passages/experiment.md"
+    },
+    {
+      "id": "20261218T064925Z-exp-passages-k40",
+      "role": "change",
+      "label": "40 passages",
+      "change": "40 passages of the reranked order instead of 20",
+      "decision": "not adopted",
+      "spec": "specs/028-exp-more-passages/experiment.md"
+    },
+    {
       "id": "20261216T175230Z-baseline-large-held-out",
       "role": "held-out",
       "label": "Baseline on held-out-001",
