@@ -4,7 +4,7 @@
 
 **Created**: 2026-12-17
 
-**Status**: Approved by the owner on 2026-12-17 (in chat, in Russian: "Принимаю", in answer to the proposal to adopt the experiment of spec 023 and make a new baseline run of about 0.13 US dollar). The decision that this spec applies is recorded in section 8 of `specs/023-exp-no-selection/experiment.md`: the owner adopted `exp-noselect-large` on 2026-12-17 on the run `20261217T052126Z-exp-noselect-large` and its judging `20261217T053234Z-judge-002-noselect`, compared with `20261216T125736Z-baseline-large`.
+**Status**: Run made; the run accepted as the baseline by the owner on 2026-12-18 (in chat, in Russian: "Твои рекомендации", in answer to the proposal to base the next experiments on this run instead of J). Approved by the owner on 2026-12-17 (in chat, in Russian: "Принимаю", in answer to the proposal to adopt the experiment of spec 023 and make a new baseline run of about 0.13 US dollar). The decision that this spec applies is recorded in section 8 of `specs/023-exp-no-selection/experiment.md`: the owner adopted `exp-noselect-large` on 2026-12-17 on the run `20261217T052126Z-exp-noselect-large` and its judging `20261217T053234Z-judge-002-noselect`, compared with `20261216T125736Z-baseline-large`.
 
 **Input**: Make the adopted experiment of spec 023 the next baseline, as spec 020 did for J: a new baseline run on `golden-001` with the config of the experiment under a new name; the owner accepts it as the baseline; the next experiments are compared with it.
 
