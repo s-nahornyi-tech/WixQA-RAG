@@ -91,6 +91,12 @@ class Config:
         return self.document["rubric"][criterion]
 
     @property
+    def criteria(self) -> tuple[str, ...]:
+        """The criteria that the config judges, in the order of `CRITERIA`
+        (specs/022-judge-correct-j-vs-k20, FR-003)."""
+        return criteria_of(self.document)
+
+    @property
     def request(self) -> dict:
         return self.document["request"]
 
@@ -105,6 +111,16 @@ class Config:
     @property
     def price(self) -> dict:
         return self.document["prices"][0]
+
+
+def criteria_of(document: dict) -> tuple[str, ...]:
+    """The criteria whose rubric a judge config document holds, in the order of `CRITERIA`.
+    A document of spec 009 holds both; `judge-002` holds *correct* alone (specs/022-judge-
+    correct-j-vs-k20, FR-002 and FR-003)."""
+    rubric = document.get("rubric")
+    if not isinstance(rubric, dict):
+        return ()
+    return tuple(criterion for criterion in CRITERIA if criterion in rubric)
 
 
 def _is_whole(value: object) -> bool:
@@ -183,8 +199,13 @@ def why_not(document: object, file: str) -> str | None:
     if not isinstance(document, dict):
         return f"{of} cannot be read"
 
-    # A field is missing.
+    # A field is missing. A rubric holds one criterion or both (specs/022-judge-correct-j-vs-k20,
+    # FR-003); with neither, the field missing is named as before.
+    rubric = document.get("rubric")
+    some_criterion = isinstance(rubric, dict) and any(c in rubric for c in CRITERIA)
     for field in _FIELDS:
+        if field.startswith("rubric.") and some_criterion:
+            continue
         present, _ = _value(document, field)
         if not present:
             return f"{of} lacks {field}"
@@ -233,8 +254,11 @@ def why_not(document: object, file: str) -> str | None:
                 if not keeps(document["prices"][0][name]):
                     return f"{of} has a prices[0].{name} that is not {rule}"
         else:
+            present, value = _value(document, field)
+            if field.startswith("rubric.") and not present:
+                continue
             keeps, rule = _RULES[field]
-            if not keeps(_value(document, field)[1]):
+            if not keeps(value):
                 return f"{of} has a {field} that is not {rule}"
     return None
 

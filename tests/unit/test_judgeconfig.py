@@ -254,7 +254,13 @@ BROKEN = [
     ("model", "", f"{FILE} has a model that is not a text that is not empty"),
     ("layout", "judge-v2", f"{FILE} has a layout that is not judge-v1"),
     ("rubric.correct", "", f"{FILE} has a rubric.correct that is not a text that is not empty"),
-    ("rubric.grounded", ..., f"{FILE} lacks rubric.grounded"),
+    # specs/022-judge-correct-j-vs-k20, FR-003: a rubric with no criterion is refused.
+    ("rubric", {}, f"{FILE} lacks rubric.correct"),
+    (
+        "rubric.style",
+        "a text",
+        f"{FILE} has the field rubric.style, which is not a field of a judge config",
+    ),
     ("reply_format", "free-text", f"{FILE} has a reply_format that is not verdict-reason-v1"),
     (
         "request.reasoning_effort",
@@ -518,3 +524,26 @@ def test_the_example_config_reads_with_the_prices_of_its_model():
     assert module.request_bound(10**6, config) == Fraction(1) + Fraction(400, 10**6)
     assert json.loads(SCHEMA_TEXT)["properties"]["verdict"]["enum"] == ["accept", "reject"]
     assert isinstance(Path(JUDGES / "harness.json"), Path)
+
+
+# specs/022-judge-correct-j-vs-k20, FR-002 and FR-003: a judge config of one criterion.
+
+
+def test_a_config_of_correct_alone_is_accepted_and_judges_correct_alone():
+    from wixqa_rag import judgeconfig
+
+    document = read_json(JUDGES / "harness-correct.json")
+    assert judgeconfig.why_not(document, "data/judges/harness-correct.json") is None
+    assert judgeconfig.criteria_of(document) == ("correct",)
+    assert judgeconfig.criteria_of(read_json(JUDGES / "harness.json")) == ("correct", "grounded")
+
+
+def test_judge_002_is_judge_001_without_grounded():
+    one = read_json(JUDGE_001)
+    two = read_json(JUDGE_001.parent / "judge-002.json")
+    assert two["name"] == "judge-002"
+    assert list(two["rubric"]) == ["correct"]
+    one.pop("name")
+    two.pop("name")
+    one["rubric"].pop("grounded")
+    assert one == two
