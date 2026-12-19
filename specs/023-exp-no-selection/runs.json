@@ -1,0 +1,17 @@
+{
+  "runs": [
+    {
+      "name": "exp-noselect-large",
+      "config": "exp-noselect-large",
+      "baseline": true
+    },
+    {
+      "kind": "judging",
+      "name": "judge-002-noselect",
+      "judge_config": "judge-002",
+      "run": "20261217T052126Z-exp-noselect-large",
+      "budget_usd": 1.00,
+      "other_than_baseline": true
+    }
+  ]
+}
