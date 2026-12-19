@@ -1,0 +1,17 @@
+{
+  "runs": [
+    {
+      "name": "exp-neighbor-passages",
+      "config": "exp-neighbor-passages",
+      "baseline": true
+    },
+    {
+      "kind": "judging",
+      "name": "judge-002-neighbors",
+      "judge_config": "judge-002",
+      "run": "20261218T060332Z-exp-neighbor-passages",
+      "budget_usd": 1.00,
+      "other_than_baseline": true
+    }
+  ]
+}

@@ -219,6 +219,31 @@ def search(
     return [(row[0], row[1], row[2], float(row[3])) for row in rows]
 
 
+def passages_by_number(
+    connection: psycopg.Connection, index: str, wanted: Sequence[tuple[str, int]]
+) -> dict[tuple[str, int], str]:
+    """The texts of the asked `(article_id, passage_no)` pairs that the index holds, keyed by
+    the pair (specs/027-exp-neighbor-passages, FR-002). A pair the index does not hold is
+    absent; no pairs, no query. Raises `Unreachable` when the store cannot be read."""
+    if not wanted:
+        return {}
+    table = sql.Identifier(schema_name(index), "passages")
+    try:
+        rows = connection.execute(
+            sql.SQL(
+                "SELECT p.article_id, p.passage_no, p.text FROM {} AS p"
+                " JOIN unnest(%s::text[], %s::integer[]) AS w(article_id, passage_no)"
+                " USING (article_id, passage_no)"
+            ).format(table),
+            ([pair[0] for pair in wanted], [pair[1] for pair in wanted]),
+        ).fetchall()
+    except psycopg.errors.QueryCanceled:
+        raise Unreachable(STATEMENT_SECONDS) from None
+    except psycopg.OperationalError:
+        raise Unreachable() from None
+    return {(article_id, passage_no): text for article_id, passage_no, text in rows}
+
+
 def longest_passage_bytes(connection: psycopg.Connection, index: str) -> int:
     """The largest number of UTF-8 bytes of a passage text of an index; 0 for an index
     without passages."""

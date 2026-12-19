@@ -20,6 +20,43 @@ File formats are fixed by the specs, not here: the records of indexes in `specs/
 
 The baseline was replaced on 2026-12-03 (spec 010, [`specs/010-baseline-k10-judged`](../specs/010-baseline-k10-judged/spec.md)): the new baseline is `20261203T154719Z-baseline-k10`, the run of `baseline-002` (the former baseline's config with 10 passages); the former baseline is `20261129T223523Z-baseline`. The experiments of 2026-11-30 stay compared with the former baseline. The comparison of the two baselines and the judging of the new one are added here when they are made.
 
+### Fifth replacement (2026-12-18)
+
+The baseline was replaced a fifth time, accepted on 2026-12-18 (spec 026, [`specs/026-baseline-noselect`](../specs/026-baseline-noselect/spec.md)): the owner adopted leaving out the article selection `articles-v1`, measured by the experiment run `20261217T052126Z-exp-noselect-large` against `20261216T125736Z-baseline-large` and judged on *correct* (spec 023: 98 of 200 against 75), and accepted `20261217T055646Z-baseline-noselect`, the run of `baseline-006` (`exp-noselect-large` with its name), as the baseline. The owner's answer of 2026-12-18 (in chat, in Russian, to the proposal "База для обоих: «без отбора» (PR 67), а не J?": "Твои рекомендации") makes it the baseline of the next experiments. The run is not judged; the judging of the experiment run of the same config stands for its answers.
+
+`python -m wixqa_rag run report --run 20261217T055646Z-baseline-noselect`:
+
+```text
+status, all questions: 200 questions, answered 189, no_answer 11, error 0, timeout 0, call_limit 0
+status, single-article: 159 questions, answered 156, no_answer 3, error 0, timeout 0, call_limit 0
+status, multi-article: 41 questions, answered 33, no_answer 8, error 0, timeout 0, call_limit 0
+generation list, all questions: 200 questions, mean share_found 0.8900, all_found 172 of 200 (0.8600)
+generation list, single-article: 159 questions, mean share_found 0.9057, all_found 144 of 159 (0.9057)
+generation list, multi-article: 41 questions, mean share_found 0.8293, all_found 28 of 41 (0.6829)
+cost_usd answering, all questions: 200 questions, total 0.13223098, per question 0.00066115
+cost_usd answering, single-article: 159 questions, total 0.10464213, per question 0.00065813
+cost_usd answering, multi-article: 41 questions, total 0.02758885, per question 0.00067290
+latency_seconds, all questions: 200 questions, median 2.462, p95 3.734
+latency_seconds, single-article: 159 questions, median 2.458, p95 3.816
+latency_seconds, multi-article: 41 questions, median 2.523, p95 3.184
+```
+
+`python -m wixqa_rag run compare --first 20261217T052126Z-exp-noselect-large --second 20261217T055646Z-baseline-noselect` (the same config as the experiment run, run a second time; `all_found` of the generation list):
+
+```text
+gained: 0
+lost: 0
+```
+
+`python -m wixqa_rag run compare --first 20261216T125736Z-baseline-large --second 20261217T055646Z-baseline-noselect`:
+
+```text
+gained: 1
+lost: 9
+```
+
+Against `20261216T125736Z-baseline-large` the median latency fell from 2.68 to 2.46 seconds and the 95th percentile from 4.38 to 3.73 seconds; the cost of answering fell from 0.1354 to 0.1322 US dollar per run. `all_found` of the generation list falls, as spec 023 expected, because several passages of one article now reach generation; *correct* rose.
+
 ### Fourth replacement (2026-12-17)
 
 The baseline was replaced a fourth time, accepted on 2026-12-17 (spec 020, [`specs/020-baseline-large`](../specs/020-baseline-large/spec.md)): the owner adopted the large embedding model `text-embedding-3-large` with its index `wixqa-003`, measured by the experiment run `20261216T093041Z-exp-large-k20` against `20261215T223438Z-baseline-fused` (spec 018), and accepted `20261216T125736Z-baseline-large`, the run of `baseline-005` (`exp-large-k20` with its name), as the baseline. Its record states 0.13535478 US dollar spent of a budget of 1.00 (workflow run 49801814099), with no call charged at its bound. The former baselines are `20261215T223438Z-baseline-fused`, `20261215T142345Z-baseline-k20`, `20261203T154719Z-baseline-k10` and `20261129T223523Z-baseline`; every experiment stays compared with the baseline it names. The new baseline is not judged.

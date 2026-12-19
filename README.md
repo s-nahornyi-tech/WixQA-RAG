@@ -42,9 +42,9 @@ config:
 ---
 xychart-beta horizontal
     title "Questions with every gold article found, % (golden-001, 200 questions)"
-    x-axis ["Former baseline (5 passages)", "10 passages", "Title in passage", "Hybrid search", "Reranker", "All four combined", "Former baseline (10 passages)", "20 passages (ARGO)", "Former baseline (20 passages)", "Article selection", "Fused int8 reranker", "Article selection + fused int8 reranker", "Former baseline (selection + fused reranker)", "Large embedding model", "Baseline (large embedding model)"]
+    x-axis ["Former baseline (5 passages)", "10 passages", "Title in passage", "Hybrid search", "Reranker", "All four combined", "Former baseline (10 passages)", "20 passages (ARGO)", "Former baseline (20 passages)", "Article selection", "Fused int8 reranker", "Article selection + fused int8 reranker", "Former baseline (selection + fused reranker)", "Large embedding model", "Former baseline (large embedding model)", "No article selection", "Baseline (no article selection)"]
     y-axis "%" 0 --> 100
-    bar [59.0, 70.5, 57.5, 53.0, 55.0, 68.5, 70.5, 79.0, 79.0, 85.0, 81.5, 88.0, 88.0, 90.0, 90.0]
+    bar [59.0, 70.5, 57.5, 53.0, 55.0, 68.5, 70.5, 79.0, 79.0, 85.0, 81.5, 88.0, 88.0, 90.0, 90.0, 86.0, 86.0]
 ```
 
 Each change alters **one** setting of the baseline it names and is compared with it; the combination row alters all four changes together. The row of the baseline compares it with the former baseline that it replaced and carries no decision; each change and the combination stay compared with the baseline that they name.
@@ -66,7 +66,9 @@ Each change alters **one** setting of the baseline it names and is compared with
 | [Article selection + fused int8 reranker](evals/runs/20261215T174007Z-exp-fused-k20/) | the two changes together: the fused order of search and reranker, then the article selection | [Former baseline (20 passages)](evals/runs/20261215T142345Z-baseline-k20/) | 88.0% | +9.0 pp | 90.1% | 18 / 0 | [✅ adopted](specs/015-exp-fused-rerank/experiment.md) |
 | [Former baseline (selection + fused reranker)](evals/runs/20261215T223438Z-baseline-fused/) | the config of the adopted combination exp-fused-k20 (baseline-004), adopted on 2026-12-16 | [Former baseline (20 passages)](evals/runs/20261215T142345Z-baseline-k20/) | 88.0% | +9.0 pp | 90.1% | 18 / 0 | — |
 | [Large embedding model](evals/runs/20261216T093041Z-exp-large-k20/) | text-embedding-3-large at 3072 dimensions in place of text-embedding-3-small, with its index wixqa-003 | [Former baseline (selection + fused reranker)](evals/runs/20261215T223438Z-baseline-fused/) | 90.0% | +2.0 pp | 93.1% | 6 / 2 | [✅ adopted](specs/018-exp-embedding-large/experiment.md) |
-| [Baseline (large embedding model)](evals/runs/20261216T125736Z-baseline-large/) | the config of the adopted change exp-large-k20 (baseline-005) | [Former baseline (selection + fused reranker)](evals/runs/20261215T223438Z-baseline-fused/) | 90.0% | +2.0 pp | 93.1% | 6 / 2 | — |
+| [Former baseline (large embedding model)](evals/runs/20261216T125736Z-baseline-large/) | the config of the adopted change exp-large-k20 (baseline-005), adopted on 2026-12-16 | [Former baseline (selection + fused reranker)](evals/runs/20261215T223438Z-baseline-fused/) | 90.0% | +2.0 pp | 93.1% | 6 / 2 | — |
+| [No article selection](evals/runs/20261217T052126Z-exp-noselect-large/) | retrieval.selection articles-v1 removed: the first 20 reranked passages reach generation, several per article | [Former baseline (large embedding model)](evals/runs/20261216T125736Z-baseline-large/) | 86.0% | -4.0 pp | 89.0% | 1 / 9 | [✅ adopted](specs/023-exp-no-selection/experiment.md) |
+| [Baseline (no article selection)](evals/runs/20261217T055646Z-baseline-noselect/) | the config of the adopted change exp-noselect-large (baseline-006) | [Former baseline (large embedding model)](evals/runs/20261216T125736Z-baseline-large/) | 86.0% | -4.0 pp | 89.0% | 1 / 9 | — |
 
 ### Single-article vs multi-article questions
 
@@ -87,7 +89,9 @@ Each change alters **one** setting of the baseline it names and is compared with
 | [Article selection + fused int8 reranker](evals/runs/20261215T174007Z-exp-fused-k20/) | 92.5% | 80.9% | 70.7% |
 | [Former baseline (selection + fused reranker)](evals/runs/20261215T223438Z-baseline-fused/) | 92.5% | 80.9% | 70.7% |
 | [Large embedding model](evals/runs/20261216T093041Z-exp-large-k20/) | 95.0% | 85.8% | 70.7% |
-| [Baseline (large embedding model)](evals/runs/20261216T125736Z-baseline-large/) | 95.0% | 85.8% | 70.7% |
+| [Former baseline (large embedding model)](evals/runs/20261216T125736Z-baseline-large/) | 95.0% | 85.8% | 70.7% |
+| [No article selection](evals/runs/20261217T052126Z-exp-noselect-large/) | 90.6% | 82.9% | 68.3% |
+| [Baseline (no article selection)](evals/runs/20261217T055646Z-baseline-noselect/) | 90.6% | 82.9% | 68.3% |
 
 ### Cost and latency
 
@@ -108,7 +112,9 @@ Each change alters **one** setting of the baseline it names and is compared with
 | [Article selection + fused int8 reranker](evals/runs/20261215T174007Z-exp-fused-k20/) | $0.1325 | $0.00066 | 2.28 s | 4.99 s |
 | [Former baseline (selection + fused reranker)](evals/runs/20261215T223438Z-baseline-fused/) | $0.1327 | $0.00066 | 2.45 s | 4.64 s |
 | [Large embedding model](evals/runs/20261216T093041Z-exp-large-k20/) | $0.1354 | $0.00068 | 2.34 s | 3.46 s |
-| [Baseline (large embedding model)](evals/runs/20261216T125736Z-baseline-large/) | $0.1354 | $0.00068 | 2.68 s | 4.38 s |
+| [Former baseline (large embedding model)](evals/runs/20261216T125736Z-baseline-large/) | $0.1354 | $0.00068 | 2.68 s | 4.38 s |
+| [No article selection](evals/runs/20261217T052126Z-exp-noselect-large/) | $0.1323 | $0.00066 | 2.73 s | 3.55 s |
+| [Baseline (no article selection)](evals/runs/20261217T055646Z-baseline-noselect/) | $0.1322 | $0.00066 | 2.46 s | 3.73 s |
 
 Budget of one run: $1.00.
 
@@ -133,7 +139,9 @@ Counted apart from retrieval misses. "No answer" means the model declined to ans
 | [Article selection + fused int8 reranker](evals/runs/20261215T174007Z-exp-fused-k20/) | 176 | 24 | 0 | 0 | 0 |
 | [Former baseline (selection + fused reranker)](evals/runs/20261215T223438Z-baseline-fused/) | 176 | 24 | 0 | 0 | 0 |
 | [Large embedding model](evals/runs/20261216T093041Z-exp-large-k20/) | 182 | 18 | 0 | 0 | 0 |
-| [Baseline (large embedding model)](evals/runs/20261216T125736Z-baseline-large/) | 180 | 20 | 0 | 0 | 0 |
+| [Former baseline (large embedding model)](evals/runs/20261216T125736Z-baseline-large/) | 180 | 20 | 0 | 0 | 0 |
+| [No article selection](evals/runs/20261217T052126Z-exp-noselect-large/) | 189 | 11 | 0 | 0 | 0 |
+| [Baseline (no article selection)](evals/runs/20261217T055646Z-baseline-noselect/) | 189 | 11 | 0 | 0 | 0 |
 
 ### Held-out sets
 

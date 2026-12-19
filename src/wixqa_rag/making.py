@@ -603,7 +603,8 @@ def command(
         generation_bound = bounds.call_bound(
             bounds.generation_input_limit(
                 _bytes(config.instructions),
-                config.top_k,
+                # specs/027-exp-neighbor-passages, FR-005: the window of every placed passage.
+                config.top_k * pipelineconfig.passages_per_place(config.context_passages),
                 longest_passage,
                 longest_url,
                 longest_question,
@@ -664,6 +665,11 @@ def command(
             retrieve=retrieve if is_hybrid else None,
             reranker=reranker,
             article_types=article_types,
+            numbered_passages=(
+                (lambda wanted: store.passages_by_number(connection, config.index, wanted))
+                if pipelineconfig.neighbor_window(config.context_passages)
+                else None
+            ),
         )
         budget_of_the_run = Budget(budget, question_bound, config.prices)
         entries: list[dict] = []
