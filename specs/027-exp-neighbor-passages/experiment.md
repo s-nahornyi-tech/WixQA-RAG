@@ -4,7 +4,7 @@
 
 **Created**: 2026-12-18
 
-**Status**: Run and judged; waiting for the owner's decision.
+**Status**: Run, judged and decided: not adopted by the owner on 2026-12-19.
 
 ## 1. Hypothesis
 
@@ -59,4 +59,4 @@ Verdict of the rule: **not adopted** (condition 1: -0.005, below +0.01; conditio
 
 ## 8. Decision
 
-Waiting for the owner.
+Not adopted by the owner on 2026-12-19 (in chat, the answer "Не принято" to the question whether to record the decision as not adopted), as the rule says. `baseline-006` stays the baseline config; the run is kept in the registry as a measurement, with the decision in `evals/results-manifest.json`.

@@ -153,6 +153,14 @@
       "compared_with": "20261216T125736Z-baseline-large"
     },
     {
+      "id": "20261218T060332Z-exp-neighbor-passages",
+      "role": "change",
+      "label": "Neighbor passages (±1)",
+      "change": "context.passages neighbors-1-v1: around each passage of the generation list, the passages one place before and after it in its article",
+      "decision": "not adopted",
+      "spec": "specs/027-exp-neighbor-passages/experiment.md"
+    },
+    {
       "id": "20261216T175230Z-baseline-large-held-out",
       "role": "held-out",
       "label": "Baseline on held-out-001",
