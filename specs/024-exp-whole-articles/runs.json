@@ -1,0 +1,17 @@
+{
+  "runs": [
+    {
+      "name": "exp-whole-articles",
+      "config": "exp-whole-articles",
+      "baseline": true
+    },
+    {
+      "kind": "judging",
+      "name": "judge-002-whole",
+      "judge_config": "judge-002",
+      "run": "20261217T055912Z-exp-whole-articles",
+      "budget_usd": 1.00,
+      "other_than_baseline": true
+    }
+  ]
+}

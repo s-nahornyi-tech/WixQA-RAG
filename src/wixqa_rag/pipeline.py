@@ -80,6 +80,26 @@ def compose_context(passages: Sequence[Passage]) -> str:
     return "\n\n".join([_FIRST_LINE, *blocks])
 
 
+def compose_whole_articles(
+    passages: Sequence[Passage], article_passages: Mapping[str, Sequence[str]]
+) -> str:
+    """The context of `articles-whole-v1` (specs/024-exp-whole-articles, FR-002): the line
+    `Passages:`, and for each distinct article of the passages, in the order of its first
+    passage, the line `[i] <url>` and the texts of its first passages, joined by a line feed.
+    An article that `article_passages` does not hold keeps the texts of its passages."""
+    blocks: list[str] = []
+    seen: dict[str, None] = {}
+    for passage in passages:
+        if passage.article_id in seen:
+            continue
+        seen[passage.article_id] = None
+        texts = article_passages.get(passage.article_id) or [
+            p.text for p in passages if p.article_id == passage.article_id
+        ]
+        blocks.append(f"[{len(blocks) + 1}] {passage.url}\n" + "\n".join(texts))
+    return "\n\n".join([_FIRST_LINE, *blocks])
+
+
 def compose_message(context: str, question: str) -> str:
     """The message of the request: the context, an empty line, and the question as
     published."""
@@ -231,6 +251,10 @@ class Settings:
     # Article id -> `article_type` of the corpus file, for a run with the selection
     # (specs/014-exp-article-selection, FR-003); None without it.
     article_types: Mapping[str, str] | None = None
+    # `article_passages(article_ids)` returns, for each article id, the texts of its first
+    # passages by `passage_no`, for a run of `context.passages` `articles-whole-v1`
+    # (specs/024-exp-whole-articles, FR-002); None otherwise.
+    article_passages: Callable[[Sequence[str]], Mapping[str, Sequence[str]]] | None = None
 
 
 def _tokens(calls: Sequence[Call], models: Sequence[str]) -> list[dict]:
@@ -553,7 +577,23 @@ def _answer(question, settings, partial, attempts, ended, timed_out, left) -> Ou
     # Compose the context and send the request. The generation list and the context come
     # into being when the first request is sent, from the passages placed in it, or when it
     # would have been sent and no call is left for it.
-    context = compose_context(passages)
+    if (
+        getattr(config, "context_passages", None) == "articles-whole-v1"
+        and settings.article_passages is not None
+    ):
+        try:
+            whole = settings.article_passages(
+                list(dict.fromkeys(passage.article_id for passage in passages))
+            )
+        except Exception as error:
+            if isinstance(error, store.Unreachable):
+                return ended("error", f"the passages of the articles could not be read: {error}")
+            return ended(
+                "error", f"the passages of the articles could not be read ({type(error).__name__})"
+            )
+        context = compose_whole_articles(passages, whole)
+    else:
+        context = compose_context(passages)
     message = compose_message(context, question)
     reply = attempts(
         config.generation_model,
