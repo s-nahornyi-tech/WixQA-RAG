@@ -36,3 +36,19 @@
 ## Assumptions
 
 - The cost is an estimate from the judging of the same config; no judging of this run exists yet.
+
+## Result
+
+Judging `20261221T201625Z-judge-002-baseline-noselect` of `20261217T055646Z-baseline-noselect`, made once by its label (workflow run 50889547678): complete, 0.34675 US dollar (0.168679 on the answers, 0.178071 on the calibration set). Calibration on the 200 items of *correct*: TPR 1.0000 (100 of 100), TNR 0.9500 (95 of 100); both reach the threshold of 0.90. Note: the errors in the calibration set are made on purpose and are easier to find than the errors of real answers, so TPR and TNR are likely higher than on real answers.
+
+Compared with `20261217T053234Z-judge-002-noselect` of `20261217T052126Z-exp-noselect-large`, the run of the same config with the same 200 contexts:
+
+| breakdown | exp-noselect-large | baseline-noselect | accepted only in exp-noselect-large | accepted only in baseline-noselect | exact sign test |
+|---|---|---|---|---|---|
+| all (200) | 98 (0.490) | 89 (0.445) | 17 | 8 | p = 0.108 |
+| single-article (159) | 88 (0.553) | 78 (0.491) | 16 | 6 | p = 0.052 |
+| multi-article (41) | 10 (0.244) | 11 (0.268) | 1 | 2 | p = 1.0 |
+
+The outcome (accept, reject or `no_answer`) is the same for 171 of 200 questions. `no_answer`: 11 in each run. Of the 172 questions with every gold article in the generation list, 75 are accepted in both judgings and 98 in at least one.
+
+Reading (FR-004, no rule of decision): a plain repeat of the same config, with the same contexts, moved 25 questions (17 one way, 8 the other) and *correct* over all questions by 9 of 200 (0.045). The experiments of specs 024 to 028 moved 10 to 33 questions in each direction, which is the same order. The rules of those experiments, which ask for a rise of at least 0.01, can be met or missed by a repeat alone.
