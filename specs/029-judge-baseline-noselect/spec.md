@@ -4,7 +4,7 @@
 
 **Created**: 2026-12-21
 
-**Status**: Draft, waiting for the owner's approval. Nothing of FR-001 to FR-005 is done before it. The paid judging starts only after the owner's separate go-ahead for its label.
+**Status**: Approved by the owner on 2026-12-21 (in chat, in Russian: "Ок", in answer to the request for two go-aheads: the approval of this spec and the paid label `run:judge-002-baseline-noselect`), with the go-ahead for the judging.
 
 **Input**: The owner's request of 2026-12-21 (in chat, in Russian): judge the current baseline run on *correct* to measure how much *correct* moves between two runs of the same config. The baseline `20261217T055646Z-baseline-noselect` (config `baseline-006`) is not judged. The run `20261217T052126Z-exp-noselect-large` has the same config but for its name, and it was judged as `20261217T053234Z-judge-002-noselect`: 98 of 200. The two runs pass the same context to generation for 200 of 200 questions, byte for byte, and give the same answer for only 10 of 200 (computed from both `results.jsonl`, no run). The experiments of specs 024 to 028 moved 10 to 33 questions in each direction against their references, with net changes of -6 to +22. What a repeat alone moves is not known, so a net change of a few questions cannot be told apart from a repeat.
 
