@@ -1,0 +1,11 @@
+{
+  "runs": [
+    {
+      "kind": "judging",
+      "name": "judge-002-baseline-noselect",
+      "judge_config": "judge-002",
+      "run": "20261217T055646Z-baseline-noselect",
+      "budget_usd": 1.00
+    }
+  ]
+}

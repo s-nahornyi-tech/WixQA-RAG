@@ -1,0 +1,26 @@
+{
+  "items": {
+    "total": 200,
+    "judged": 200,
+    "error": 0,
+    "timeout": 0,
+    "call_limit": 0,
+    "not_judged": 0
+  },
+  "questions": {
+    "total": 200,
+    "judged": 189,
+    "not_answered": 11,
+    "error": 0,
+    "timeout": 0,
+    "call_limit": 0,
+    "not_judged": 0
+  },
+  "complete": true,
+  "cost": {
+    "answers_total_usd": 0.168679,
+    "answers_per_question_usd": 0.0008434,
+    "calibration_total_usd": 0.178071,
+    "calibration_per_item_usd": 0.00089036
+  }
+}
