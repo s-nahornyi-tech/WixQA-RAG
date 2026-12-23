@@ -30,6 +30,14 @@
       "name": "argo-prompt-all-parts",
       "config": "argo-prompt-all-parts",
       "baseline": true
+    },
+    {
+      "kind": "judging",
+      "name": "judge-argo-prompt-all-parts",
+      "judge_config": "judge-002",
+      "run": "20261223T024423Z-argo-prompt-all-parts",
+      "budget_usd": 0.5,
+      "other_than_baseline": true
     }
   ]
 }
