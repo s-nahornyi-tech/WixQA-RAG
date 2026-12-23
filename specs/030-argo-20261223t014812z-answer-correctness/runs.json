@@ -51,6 +51,11 @@
       "run": "20261223T030943Z-argo-reranking-off",
       "budget_usd": 0.5,
       "other_than_baseline": true
+    },
+    {
+      "name": "argo-prompt-situation",
+      "config": "argo-prompt-situation",
+      "baseline": true
     }
   ]
 }
