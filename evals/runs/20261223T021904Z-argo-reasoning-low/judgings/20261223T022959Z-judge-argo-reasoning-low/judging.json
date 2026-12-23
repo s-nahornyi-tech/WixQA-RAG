@@ -1,0 +1,57 @@
+{
+  "judging_id": "20261223T022959Z-judge-argo-reasoning-low",
+  "run_id": "20261223T021904Z-argo-reasoning-low",
+  "started_at": "2026-12-23T02:29:59Z",
+  "commit": "f22581918dda9eb14cd0b226c1d9adfc04150698",
+  "uncommitted_changes": false,
+  "stand_ins": false,
+  "calibration_set": {
+    "name": "calibration-001",
+    "fingerprint": "bb098f9ce86e848cca8e3f39ffdbd0d549d9ebfec6066c19faaafea56193f81e"
+  },
+  "question_set": {
+    "version": "golden-001",
+    "role": "golden",
+    "fingerprint": "c5c7e3997778cd85cfb824c4605e771354a9c929ec061e5c06a3b62ebb71a2fa"
+  },
+  "dataset": {
+    "name": "Wix/WixQA",
+    "revision": "d662dc42479c14e202eccd832f8c4b66a035c4cc"
+  },
+  "judge_config_file": "evals/judges/judge-002.json",
+  "judge_config": {
+    "name": "judge-002",
+    "model": "gpt-6.1-terra",
+    "layout": "judge-v1",
+    "rubric": {
+      "correct": "You check one answer of a support assistant for Wix, a website builder, against a reference answer written by a Wix expert. The message gives the user's question, the reference answer and the answer to check.\n\nAccept the answer only when both of these hold:\n1. Nothing in the answer contradicts the reference answer: no wrong place in the product, setting, limit, price, condition or availability, and no order of steps that would not work.\n2. The answer contains every essential part of the reference answer: for a procedure, every step without which the user could not complete the task, in an order that works; for a fact, the fact.\n\nThese are not required: the same wording, the same number of steps, optional tips, links, and parts of the reference answer that concern another situation than the question's. A statement that the reference answer does not contain is not a reason to reject unless it contradicts the reference answer. An answer that is right in part and misses an essential part is rejected; so is an answer that stops before its essential steps.\n\nWhen the reference answer gives several ways for different situations, accept an answer that gives the way that fits the situation the question describes. When the question does not say, accept an answer that gives one of the ways and states which situation it is for, and reject one that presents it as the only way when another way of the reference answer applies.\n\nGive a reason of a few sentences that names what decided the verdict; for a reject, name the missing or contradicting part. Then give the verdict: accept or reject."
+    },
+    "reply_format": "verdict-reason-v1",
+    "request": {
+      "reasoning_effort": "none",
+      "max_output_tokens": 400,
+      "temperature": null,
+      "prompt_cache": "off",
+      "service_tier": "default"
+    },
+    "limits": {
+      "timeout_seconds": 60,
+      "max_calls": 3,
+      "retry_wait_seconds": 2
+    },
+    "concurrency": 1,
+    "prices": [
+      {
+        "model": "gpt-6.1-terra",
+        "usd_per_million_input_tokens": 1.0,
+        "usd_per_million_output_tokens": 5.0
+      }
+    ]
+  },
+  "budget_usd": 0.5,
+  "spent_usd": 0.345564,
+  "bound_of_the_judging_usd": 6.257946,
+  "calls_at_bound": 0,
+  "calls_above_bound": 0,
+  "replies_off_price": 0
+}
