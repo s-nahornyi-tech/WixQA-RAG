@@ -25,6 +25,11 @@
       "run": "20261223T021904Z-argo-reasoning-low",
       "budget_usd": 0.5,
       "other_than_baseline": true
+    },
+    {
+      "name": "argo-prompt-all-parts",
+      "config": "argo-prompt-all-parts",
+      "baseline": true
     }
   ]
 }
