@@ -1,0 +1,9 @@
+{
+  "runs": [
+    {
+      "name": "argo-prompt-complete",
+      "config": "argo-prompt-complete",
+      "baseline": true
+    }
+  ]
+}
