@@ -12,6 +12,11 @@
       "run": "20261223T015101Z-argo-prompt-complete",
       "budget_usd": 0.5,
       "other_than_baseline": true
+    },
+    {
+      "name": "argo-reasoning-low",
+      "config": "argo-reasoning-low",
+      "baseline": true
     }
   ]
 }
