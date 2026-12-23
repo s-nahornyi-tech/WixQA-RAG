@@ -4,6 +4,14 @@
       "name": "argo-prompt-complete",
       "config": "argo-prompt-complete",
       "baseline": true
+    },
+    {
+      "kind": "judging",
+      "name": "judge-argo-prompt-complete",
+      "judge_config": "judge-002",
+      "run": "20261223T015101Z-argo-prompt-complete",
+      "budget_usd": 0.5,
+      "other_than_baseline": true
     }
   ]
 }
