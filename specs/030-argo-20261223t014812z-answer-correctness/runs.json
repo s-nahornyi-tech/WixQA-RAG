@@ -56,6 +56,14 @@
       "name": "argo-prompt-situation",
       "config": "argo-prompt-situation",
       "baseline": true
+    },
+    {
+      "kind": "judging",
+      "name": "judge-argo-prompt-situation",
+      "judge_config": "judge-002",
+      "run": "20261223T032921Z-argo-prompt-situation",
+      "budget_usd": 0.5,
+      "other_than_baseline": true
     }
   ]
 }
