@@ -43,6 +43,14 @@
       "name": "argo-reranking-off",
       "config": "argo-reranking-off",
       "baseline": true
+    },
+    {
+      "kind": "judging",
+      "name": "judge-argo-reranking-off",
+      "judge_config": "judge-002",
+      "run": "20261223T030943Z-argo-reranking-off",
+      "budget_usd": 0.5,
+      "other_than_baseline": true
     }
   ]
 }
